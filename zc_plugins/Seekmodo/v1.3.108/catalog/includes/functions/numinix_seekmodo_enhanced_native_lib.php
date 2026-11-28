@@ -22,6 +22,12 @@ if (!function_exists('numinix_seekmodo_href_link_raw')) {
 if (!function_exists('numinix_seekmodo_enhanced_native_enabled')) {
     function numinix_seekmodo_enhanced_native_enabled(): bool
     {
+        if (defined('NUMINIX_SEEKMODO_UI_CONFIG') && NUMINIX_SEEKMODO_UI_CONFIG !== '') {
+            $decoded = json_decode((string)NUMINIX_SEEKMODO_UI_CONFIG, true);
+            if (is_array($decoded) && isset($decoded['settings']['enhanced_native'])) {
+                return (bool)$decoded['settings']['enhanced_native'];
+            }
+        }
         return true;
     }
 }

@@ -212,8 +212,8 @@ final class AdminApi
         if (defined('NUMINIX_SEEKMODO_AUTO_PROMOTE')) {
             $cfg['settings']['auto_promote'] = strtolower((string)NUMINIX_SEEKMODO_AUTO_PROMOTE) === 'true';
         }
-        if (defined('NUMINIX_SEEKMODO_INDEX_SCHEDULE') && NUMINIX_SEEKMODO_INDEX_SCHEDULE !== '') {
-            $cfg['settings']['index_schedule'] = (string)NUMINIX_SEEKMODO_INDEX_SCHEDULE;
+        if (defined('NUMINIX_SEEKMODO_INDEXER_SCHEDULE') && NUMINIX_SEEKMODO_INDEXER_SCHEDULE !== '') {
+            $cfg['settings']['index_schedule'] = (string)NUMINIX_SEEKMODO_INDEXER_SCHEDULE;
         }
         if (defined('NUMINIX_SEEKMODO_SUGGEST_ENABLED')) {
             $cfg['typeahead']['enabled'] = strtolower((string)NUMINIX_SEEKMODO_SUGGEST_ENABLED) === 'true';
@@ -257,7 +257,7 @@ final class AdminApi
         $sched = in_array($merged['settings']['index_schedule'], $allowedSchedules, true)
             ? $merged['settings']['index_schedule']
             : 'daily';
-        self::upsertConfigValue('NUMINIX_SEEKMODO_INDEX_SCHEDULE', $sched);
+        self::upsertConfigValue('NUMINIX_SEEKMODO_INDEXER_SCHEDULE', $sched);
         self::upsertConfigValue('NUMINIX_SEEKMODO_SUGGEST_ENABLED', $merged['typeahead']['enabled'] ? 'true' : 'false');
         self::upsertConfigValue('NUMINIX_SEEKMODO_RECOMMENDATIONS_ENABLED', $merged['recommendations']['enabled'] ? 'true' : 'false');
 
@@ -471,7 +471,17 @@ final class AdminApi
                     $current = $defaults;
                 }
                 $saved = self::saveUiConfig($current);
-                return ['ok' => true, 'config' => $saved];
+                $synced = false;
+                if ($isPaired) {
+                    $res = self::gatewayPost('/v1/tenant.config_set', [
+                        'mode'           => $saved['settings']['mode'],
+                        'auto_promote'   => $saved['settings']['auto_promote'],
+                        'index_schedule' => $saved['settings']['index_schedule'],
+                        'ui_config'      => $saved,
+                    ], 4000);
+                    $synced = $res['ok'];
+                }
+                return ['ok' => true, 'config' => $saved, 'gateway_synced' => $synced];
 
             case 'mode_set':
                 $mode = isset($payload['mode']) ? (string)$payload['mode'] : 'active';
