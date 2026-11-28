@@ -1007,13 +1007,27 @@ class NuminixSeekmodoObserver extends \base
             return;
         }
         $opts = [];
-        if (isset($orderProductsArray['qty']) && is_numeric($orderProductsArray['qty'])) {
-            $opts['qty'] = max(1, (int) $orderProductsArray['qty']);
+        $qty = 1.0;
+        if (isset($orderProductsArray['qty']) && is_numeric($orderProductsArray['qty']) && (float) $orderProductsArray['qty'] > 0) {
+            $qty = (float) $orderProductsArray['qty'];
+        } elseif (isset($orderProductsArray['products_quantity']) && is_numeric($orderProductsArray['products_quantity']) && (float) $orderProductsArray['products_quantity'] > 0) {
+            $qty = (float) $orderProductsArray['products_quantity'];
         }
+        $opts['qty'] = max(1, (int) round($qty));
+
+        $unitPrice = null;
         if (isset($orderProductsArray['final_price']) && is_numeric($orderProductsArray['final_price'])) {
-            $opts['price'] = (float) $orderProductsArray['final_price'];
+            $unitPrice = (float) $orderProductsArray['final_price'];
         } elseif (isset($orderProductsArray['price']) && is_numeric($orderProductsArray['price'])) {
-            $opts['price'] = (float) $orderProductsArray['price'];
+            $unitPrice = (float) $orderProductsArray['price'];
+        }
+        if ($unitPrice !== null) {
+            $onetime = (isset($orderProductsArray['onetime_charges']) && is_numeric($orderProductsArray['onetime_charges']))
+                ? (float) $orderProductsArray['onetime_charges']
+                : 0.0;
+            // Gateway RevenueRollup sums price_cents directly per purchase event
+            // without multiplying by qty, so send the full line total here.
+            $opts['price'] = round(($unitPrice * $qty) + $onetime, 2);
         }
         if ($ordersId > 0) {
             $opts['extra'] = ['order_id' => (string) (int) $ordersId];
