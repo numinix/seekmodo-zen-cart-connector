@@ -329,10 +329,27 @@
     }
 
     if (state.page === 'analytics') {
-      var d = state.analyticsData || {};
-      var tq = (d.top_queries && (d.top_queries.items || d.top_queries.queries || d.top_queries)) || [];
-      var zr = (d.zero_results && (d.zero_results.items || d.zero_results.queries || d.zero_results)) || [];
-      return '<div class="sm-card"><div class="sm-card-head"><div><div class="sm-card-title">Search Analytics</div><div class="sm-card-sub">Live metrics from Seekmodo Gateway</div></div>'
+      var d = state.analyticsData;
+      var loadingA = paired && d === null;
+      var dataA = d || {};
+      var tq = (dataA.top_queries && (dataA.top_queries.rows || dataA.top_queries.queries || dataA.top_queries.items || (Array.isArray(dataA.top_queries) ? dataA.top_queries : []))) || [];
+      var zr = (dataA.zero_results && (dataA.zero_results.rows || dataA.zero_results.queries || dataA.zero_results.items || (Array.isArray(dataA.zero_results) ? dataA.zero_results : []))) || [];
+      var tp = (dataA.top_products && (dataA.top_products.rows || dataA.top_products.products || dataA.top_products.items || (Array.isArray(dataA.top_products) ? dataA.top_products : []))) || [];
+      var revRows = (dataA.revenue && (dataA.revenue.rows || dataA.revenue.queries || [])) || [];
+      var st = dataA.search_types || {};
+      var totalSearches = Number(st.total || 0) || tq.reduce(function (a, x) { return a + Number(x.search_count || x.count || x.searches || 0); }, 0);
+      var totalClicks = tq.reduce(function (a, x) { return a + Number(x.click_count || x.clicks || 0); }, 0);
+      var avgCtr = totalSearches > 0 ? ((totalClicks / totalSearches) * 100).toFixed(1) + '%' : '0.0%';
+      var totalZero = zr.reduce(function (a, x) { return a + Number(x.count || x.search_count || 0); }, 0);
+      var zeroRate = totalSearches > 0 ? ((totalZero / totalSearches) * 100).toFixed(1) + '%' : '0.0%';
+      var revCents = (dataA.revenue && dataA.revenue.totals && dataA.revenue.totals.revenue_cents != null)
+        ? Number(dataA.revenue.totals.revenue_cents)
+        : revRows.reduce(function (a, r) { return a + Number(r.revenue_cents || 0); }, 0);
+      var revOrders = (dataA.revenue && dataA.revenue.totals && dataA.revenue.totals.orders != null)
+        ? Number(dataA.revenue.totals.orders)
+        : revRows.reduce(function (a, r) { return a + Number(r.orders || r.conversions || 0); }, 0);
+      var revStr = '$' + (revCents / 100).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      return '<div class="sm-card"><div class="sm-card-head"><div><div class="sm-card-title">Search Analytics (' + esc(state.analyticsWindow) + ')</div><div class="sm-card-sub">Live metrics from Seekmodo Gateway</div></div>'
         + '<div style="display:flex;gap:8px;align-items:center">'
         + '<div class="sm-seg">'
         + ['7d', '30d', '90d'].map(function (w) { return '<button type="button" data-analytics-window="' + w + '" class="' + (state.analyticsWindow === w ? 'active' : '') + '">' + w + '</button>'; }).join('')
@@ -340,10 +357,33 @@
         + '<a class="sm-btn sm-btn-sm" href="' + esc(boot.portalUrl) + '/analytics" target="_blank" rel="noopener">Full Analytics ↗</a>'
         + '</div></div>'
         + (!paired ? '<div class="sm-banner warn">Pair your store with Seekmodo to view live search analytics.</div>' : '')
-        + '<div class="sm-grid-2">'
-        + '<div><h4 style="margin-bottom:10px">Top Search Queries</h4>' + renderSimpleTable(['Query', 'Count'], Array.isArray(tq) ? tq.slice(0, 10).map(function (x) { return [x.query || x.q || '-', x.count || x.searches || 0]; }) : []) + '</div>'
-        + '<div><h4 style="margin-bottom:10px">Zero-Result Queries</h4>' + renderSimpleTable(['Query', 'Count'], Array.isArray(zr) ? zr.slice(0, 10).map(function (x) { return [x.query || x.q || '-', x.count || x.searches || 0]; }) : []) + '</div>'
-        + '</div></div>';
+        + (loadingA ? '<p style="color:#64748b;padding:12px 0">Loading live analytics from Seekmodo Gateway...</p>' : (
+          '<div class="sm-grid-4" style="margin-bottom:20px">'
+          + '<div class="sm-kpi"><div class="sm-kpi-label">Total Searches</div><div class="sm-kpi-val">' + totalSearches.toLocaleString() + '</div><div class="sm-kpi-meta">Keyword: ' + Number(st.keyword || 0).toLocaleString() + ' · Vehicle: ' + Number(st.vehicle || 0).toLocaleString() + ' · Hybrid: ' + Number(st.hybrid || 0).toLocaleString() + '</div></div>'
+          + '<div class="sm-kpi"><div class="sm-kpi-label">Click-Through Rate</div><div class="sm-kpi-val">' + esc(avgCtr) + '</div><div class="sm-kpi-meta">' + totalClicks.toLocaleString() + ' tracked clicks</div></div>'
+          + '<div class="sm-kpi"><div class="sm-kpi-label">Zero-Result Rate</div><div class="sm-kpi-val">' + esc(zeroRate) + '</div><div class="sm-kpi-meta">' + zr.length + ' unique zero-result queries</div></div>'
+          + '<div class="sm-kpi"><div class="sm-kpi-label">Attributed Revenue</div><div class="sm-kpi-val">' + esc(revStr) + '</div><div class="sm-kpi-meta">' + revOrders.toLocaleString() + ' orders attributed</div></div>'
+          + '</div>'
+          + '<div class="sm-grid-2">'
+          + '<div><h4 style="margin-bottom:10px">Top Search Queries</h4>' + renderSimpleTable(['Query', 'Searches', 'Clicks', 'CTR'], tq.slice(0, 10).map(function (x) {
+            var ctrN = Number(x.ctr || 0);
+            var ctrPct = (ctrN <= 1 ? ctrN * 100 : ctrN).toFixed(1) + '%';
+            return [x.keyword || x.query || x.q || '-', Number(x.search_count || x.count || x.searches || 0).toLocaleString(), Number(x.click_count || x.clicks || 0).toLocaleString(), ctrPct];
+          })) + '</div>'
+          + '<div><h4 style="margin-bottom:10px">Zero-Result Queries</h4>' + renderSimpleTable(['Query', 'Count', 'Last Seen'], zr.slice(0, 10).map(function (x) {
+            return [x.keyword || x.query || x.q || '-', Number(x.count || x.search_count || x.searches || 0).toLocaleString(), (x.last_seen_at || '').slice(0, 10) || '-'];
+          })) + '</div>'
+          + '</div>'
+          + '<div class="sm-grid-2" style="margin-top:22px">'
+          + '<div><h4 style="margin-bottom:10px">Top Clicked Products</h4>' + renderSimpleTable(['Product', 'SKU', 'Clicks'], tp.slice(0, 10).map(function (x) {
+            return [x.title || ('Product #' + (x.product_id || '')), x.sku || '-', Number(x.click_count || x.clicks || 0).toLocaleString()];
+          })) + '</div>'
+          + '<div><h4 style="margin-bottom:10px">Revenue by Query</h4>' + renderSimpleTable(['Query', 'Orders', 'Revenue'], revRows.slice(0, 10).map(function (x) {
+            return [x.keyword || x.query || '-', Number(x.orders || x.conversions || 0).toLocaleString(), '$' + (Number(x.revenue_cents || 0) / 100).toFixed(2)];
+          })) + '</div>'
+          + '</div>'
+        ))
+        + '</div>';
     }
 
     if (state.page === 'settings') {
@@ -593,7 +633,7 @@
       });
     } else if (state.page === 'merchandising' && boot.isPaired) {
       apiCall('merchandising_list', { kind: state.merchTab }).then(function (res) {
-        if (res && res.ok) { state.merchItems = Array.isArray(res.data) ? res.data : (res.data && res.data.items ? res.data.items : []); render(); }
+        if (res && res.ok) { var md = res.data || {}; state.merchItems = Array.isArray(md) ? md : (md.rows || md.items || md[state.merchTab] || []); render(); }
       });
     } else if (state.page === 'install' && !state.installHealth) {
       apiCall('install_status', {}).then(function (res) {
@@ -663,6 +703,7 @@
     root.querySelectorAll('[data-analytics-window]').forEach(function (el) {
       el.addEventListener('click', function () {
         state.analyticsWindow = el.getAttribute('data-analytics-window');
+        state.analyticsData = null;
         render();
         loadPageData();
       });
