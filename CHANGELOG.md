@@ -12,6 +12,19 @@
 ### Fixed
 - **Storefront page loads no longer wait on the chatbot session.** Chat list, status, and reply requests release the Zen Cart PHP session before the Seekmodo call. A fee added to the cart reopens the session only for that update.
 
+## v1.3.108 — 2026-11-28
+
+### Added
+- **Redesigned Zen Cart Admin UI (SM-173 / SM-169 Concept 4 Parity).** Replaced the read-only snapshot screen with a full 11-screen Seekmodo Concept 4 admin workspace (`224px` sidebar, white surfaces, `#111827` charcoal, `#10B981` emerald, `#06B6D4` aqua, `SectionCard` layout):
+  - **Workspace:** Overview, Analytics (`7d`/`30d`/`90d`), Settings
+  - **Search & Discovery:** Search & Ranking (SERP), Typeahead / Suggest (with 5-layout visual picker), Recommendations (per-placement controls), Ask AI & Shopper Chat, Vehicle Fitment (YMM/VIN), Merchandising (Synonyms, Pins, Deboosts, Redirects, Banners)
+  - **Manage:** Guided Installation Setup (PHP runtime, gateway pairing, storefront shims, Search Mode rollout) and Indexing & Sync
+- **Live Desktop / Mobile (`350px`) previews & `Restore default`.** SERP, Typeahead, Recommendations, and Ask AI & Chat include live sandboxed `srcdoc` iframe previews and per-section `Restore default`.
+- **In-admin config persistence & Gateway sync (`Numinix\Seekmodo\AdminApi`).** Persists UI/widget settings to `NUMINIX_SEEKMODO_UI_CONFIG`, syncs core `NUMINIX_SEEKMODO_*` configuration rows, and pushes updates to `/v1/tenant.config_set` when paired.
+
+### Changed
+- **Centralized Chat Inbox & Tickets cleanup.** Removed legacy embedded Chat Inbox / Tickets admin page registrations on install/upgrade; retained storefront Ask AI & Shopper Chat widget configuration with quick-launch links to the centralized Seekmodo Chat Inbox and Seekmodo Tickets on `admin.seekmodo.com`.
+
 ## v1.3.107 — 2026-11-21
 
 ### Fixed

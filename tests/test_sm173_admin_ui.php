@@ -1,0 +1,76 @@
+<?php
+/**
+ * SM-173 smoke test: verifies AdminApi defaults/merge/validation,
+ * all 11 Concept 4 admin screens, Desktop/Mobile 350px preview,
+ * Restore default, and absence of legacy embedded Chat Inbox/Tickets pages.
+ *
+ *     php tests/test_sm173_admin_ui.php
+ */
+declare(strict_types=1);
+
+$repoRoot = dirname(__DIR__);
+$vDir = $repoRoot . '/zc_plugins/Seekmodo/v1.3.108';
+$errors = [];
+$passed = 0;
+
+function sm_assert(string $label, bool $cond, array &$errors, int &$passed): void
+{
+    if ($cond) {
+        $passed++;
+        echo "  PASS {$label}\n";
+    } else {
+        $errors[] = "FAIL {$label}";
+        echo "  FAIL {$label}\n";
+    }
+}
+
+require_once $vDir . '/catalog/includes/library/Numinix/Seekmodo/AdminApi.php';
+
+use Numinix\Seekmodo\AdminApi;
+
+$defaults = AdminApi::defaultUiConfig();
+foreach (['settings', 'serp', 'typeahead', 'recommendations', 'chat', 'fitment'] as $section) {
+    sm_assert("default_section_{$section}", isset($defaults[$section]) && is_array($defaults[$section]), $errors, $passed);
+}
+
+$merged = AdminApi::mergeUiConfig([
+    'serp' => ['desktop_cols' => '5', 'typo_tolerance' => false, 'unknown_key' => 'drop'],
+    'typeahead' => ['layout' => 'cinema-grid', 'max_products' => '12'],
+    'unknown_top' => ['foo' => 'bar'],
+]);
+sm_assert('merge_int_coercion', $merged['serp']['desktop_cols'] === 5, $errors, $passed);
+sm_assert('merge_bool_override', $merged['serp']['typo_tolerance'] === false, $errors, $passed);
+sm_assert('merge_drops_unknown_nested', !array_key_exists('unknown_key', $merged['serp']), $errors, $passed);
+sm_assert('merge_drops_unknown_top', !array_key_exists('unknown_top', $merged), $errors, $passed);
+sm_assert('merge_layout_preserved', $merged['typeahead']['layout'] === 'cinema-grid', $errors, $passed);
+
+$badMode = AdminApi::handleAction('mode_set', ['mode' => 'bogus'], ['is_paired' => false]);
+sm_assert('rejects_invalid_mode', $badMode['ok'] === false, $errors, $passed);
+
+$badMerch = AdminApi::handleAction('merchandising_list', ['kind' => 'invalid'], ['is_paired' => true]);
+sm_assert('rejects_invalid_merch_kind', $badMerch['ok'] === false, $errors, $passed);
+
+$unpairedMerch = AdminApi::handleAction('merchandising_list', ['kind' => 'synonyms'], ['is_paired' => false]);
+sm_assert('rejects_unpaired_merch', $unpairedMerch['ok'] === false, $errors, $passed);
+
+$js = (string)file_get_contents($vDir . '/admin/includes/seekmodo/admin.js');
+foreach (['overview', 'analytics', 'settings', 'serp', 'typeahead', 'recommendations', 'chat', 'fitment', 'merchandising', 'install', 'indexing'] as $screen) {
+    sm_assert("js_screen_{$screen}", strpos($js, "id: '{$screen}'") !== false, $errors, $passed);
+}
+sm_assert('js_has_mobile_350px', strpos($js, 'Mobile (350px)') !== false, $errors, $passed);
+sm_assert('js_has_restore_default', strpos($js, 'Restore default') !== false, $errors, $passed);
+sm_assert('js_has_portal_inbox_link', strpos($js, 'portalInboxUrl') !== false, $errors, $passed);
+sm_assert('js_has_portal_tickets_link', strpos($js, 'portalTicketsUrl') !== false, $errors, $passed);
+
+$css = (string)file_get_contents($vDir . '/admin/includes/seekmodo/admin.css');
+sm_assert('css_concept4_charcoal', stripos($css, '#111827') !== false, $errors, $passed);
+sm_assert('css_concept4_emerald', stripos($css, '#10b981') !== false, $errors, $passed);
+sm_assert('css_concept4_aqua', stripos($css, '#06b6d4') !== false, $errors, $passed);
+sm_assert('css_sidebar_224px', strpos($css, '224px') !== false, $errors, $passed);
+sm_assert('css_mobile_350px', strpos($css, '350px') !== false, $errors, $passed);
+
+$installer = (string)file_get_contents($vDir . '/Installer/ScriptedInstaller.php');
+sm_assert('installer_cleans_legacy_chat_tickets', strpos($installer, 'removeLegacyChatTicketAdminPages') !== false, $errors, $passed);
+
+echo "\nPassed: {$passed}, Failed: " . count($errors) . "\n";
+exit(count($errors) === 0 ? 0 : 1);
