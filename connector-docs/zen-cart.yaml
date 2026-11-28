@@ -163,7 +163,7 @@ sections:
     nav_label: Configuration
     blocks:
       - type: paragraph
-        text: "Most settings are managed remotely from <a href=\"https://admin.seekmodo.com\">admin.seekmodo.com</a> and pulled into your store via <code>tenant.snapshot</code> every 5 minutes. You rarely need to change local constants by hand."
+        text: "All connector settings are customizable directly inside Zen Cart Admin under <strong>Tools → Connect to Seekmodo</strong> (11-screen Concept 4 workspace covering Overview, Analytics, Settings, Search &amp; Ranking, Typeahead / Suggest, Recommendations, Ask AI &amp; Chat, Vehicle Fitment, Merchandising, Installation Setup, and Indexing &amp; Sync) and automatically sync to <a href=\"https://admin.seekmodo.com\">admin.seekmodo.com</a> when paired. Live Chat Inbox and Tickets are centralized in the Seekmodo Portal."
       - type: heading
         level: 3
         text: Connection (local)
