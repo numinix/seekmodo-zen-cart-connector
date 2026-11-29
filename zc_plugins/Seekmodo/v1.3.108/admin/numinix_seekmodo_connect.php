@@ -159,13 +159,24 @@ if ($action === 'push_catalog' && _seekmodo_check_csrf() && $isPaired) {
     if (!class_exists(Pairing::class) || !method_exists(Pairing::class, 'request_catalog_push')) {
         $messages[] = ['type' => 'error', 'text' => 'This connector build cannot fork a catalog push from admin.'];
     } else {
-        $result = Pairing::request_catalog_push(true);
+        // Respect APCu throttle (force = false) to prevent concurrent full pushes (SM-173 QA #4).
+        $result = Pairing::request_catalog_push(false);
         if (!empty($result['forked'])) {
             $messages[] = ['type' => 'success', 'text' => 'Catalog push started in the background.'];
         } else {
-            $messages[] = ['type' => 'error', 'text' => 'Catalog push did not start: ' . (string)($result['err'] ?? 'unknown error')];
+            $messages[] = ['type' => 'error', 'text' => 'Catalog push did not start: ' . (string)($result['err'] ?? 'throttled or already running')];
         }
     }
+}
+
+// Post/Redirect/Get (PRG) so F5 never resubmits destructive or heavy POST actions (SM-173 QA #4).
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && in_array($action, ['apply_update', 'refresh', 'push_catalog'], true)) {
+    $_SESSION['sm_flash_messages'] = $messages;
+    zen_redirect(zen_href_link(FILENAME_NUMINIX_SEEKMODO_CONNECT, '', 'SSL'));
+}
+if (!empty($_SESSION['sm_flash_messages']) && is_array($_SESSION['sm_flash_messages'])) {
+    $messages = array_merge($messages, $_SESSION['sm_flash_messages']);
+    unset($_SESSION['sm_flash_messages']);
 }
 
 $uiConfig = AdminApi::loadUiConfig();
@@ -175,6 +186,13 @@ $storeName = defined('STORE_NAME') ? (string)STORE_NAME : 'Zen Cart Store';
 $securityToken = isset($_SESSION['securityToken']) ? (string)$_SESSION['securityToken'] : '';
 $apiUrl = zen_href_link(FILENAME_NUMINIX_SEEKMODO_CONNECT, 'sm_api=1', 'SSL');
 
+$installHealth = AdminApi::checkInstallHealth($isPaired);
+$subState = function_exists('numinix_seekmodo_subscription_state') ? numinix_seekmodo_subscription_state() : 'unknown';
+$planLabel = defined('NUMINIX_SEEKMODO_PLAN') && trim((string) NUMINIX_SEEKMODO_PLAN) !== ''
+    ? ucfirst((string) NUMINIX_SEEKMODO_PLAN)
+    : ($subState === 'cancelled' ? 'Paused' : ($isPaired ? 'Active' : 'Unpaired'));
+$lastIndexedAt = defined('NUMINIX_TYPESENSE_LAST_INDEXED_AT') ? (string) NUMINIX_TYPESENSE_LAST_INDEXED_AT : '';
+
 $bootData = [
     'apiUrl'           => html_entity_decode((string)$apiUrl, ENT_QUOTES, 'UTF-8'),
     'securityToken'    => $securityToken,
@@ -183,6 +201,11 @@ $bootData = [
     'storeName'        => $storeName,
     'mode'             => $mode,
     'autoState'        => $autoState,
+    'plan'             => $planLabel,
+    'billingStatus'    => $subState,
+    'lastIndexedAt'    => $lastIndexedAt,
+    'installHealth'    => $installHealth,
+    'flashMessages'    => $messages,
     'currentVersion'   => $currentVersion,
     'latestVersion'    => $latestVersion,
     'updateAvailable'  => $updateAvailable,

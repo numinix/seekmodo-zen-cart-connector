@@ -1,61 +1,73 @@
 (function () {
   'use strict';
 
-  var boot = window.__SEEKMODO_ADMIN__ || {};
-  var state = {
-    page: (window.location.hash || '#overview').replace('#', '') || 'overview',
-    config: JSON.parse(JSON.stringify(boot.config || {})),
-    previewDevice: 'desktop',
-    analyticsWindow: '30d',
-    analyticsData: null,
-    merchTab: 'synonyms',
-    merchItems: [],
-    installHealth: boot.installHealth || null,
-    fitmentStats: null,
-    busy: false
-  };
+  var boot = window.__SEEKMODO_ADMIN_BOOT__ || {};
+  var root = document.getElementById('seekmodo-admin-root');
+  if (!root) return;
 
-  var NAV_GROUPS = [
-    {
-      label: 'Workspace',
-      items: [
-        { id: 'overview',  label: 'Overview' },
-        { id: 'analytics', label: 'Analytics' },
-        { id: 'settings',  label: 'Settings' }
-      ]
-    },
-    {
-      label: 'Search & Discovery',
-      items: [
-        { id: 'serp',            label: 'Search & Ranking' },
-        { id: 'typeahead',       label: 'Typeahead / Suggest', dotKey: 'typeahead.enabled' },
-        { id: 'recommendations', label: 'Recommendations',     dotKey: 'recommendations.enabled' },
-        { id: 'chat',            label: 'Ask AI & Chat',       dotKey: 'chat.shopper_chat_enabled' },
-        { id: 'fitment',         label: 'Vehicle Fitment',     dotKey: 'fitment.enabled' },
-        { id: 'merchandising',   label: 'Merchandising' }
-      ]
-    },
-    {
-      label: 'Manage',
-      items: [
-        { id: 'install',  label: 'Installation setup' },
-        { id: 'indexing', label: 'Indexing & Sync' }
-      ]
-    }
+  var NAV_ITEMS = [
+    { id: 'overview', label: 'Overview', group: 'Workspace' },
+    { id: 'analytics', label: 'Analytics', group: 'Workspace' },
+    { id: 'settings', label: 'Settings', group: 'Workspace' },
+    { id: 'search-ranking', label: 'Search & Ranking', group: 'Search & Discovery' },
+    { id: 'typeahead', label: 'Typeahead / Suggest', group: 'Search & Discovery', feat: 'typeahead' },
+    { id: 'recommendations', label: 'Recommendations', group: 'Search & Discovery', feat: 'recommendations' },
+    { id: 'chat', label: 'Ask AI & Chat', group: 'Search & Discovery', feat: 'chat' },
+    { id: 'vehicle-fitment', label: 'Vehicle Fitment', group: 'Search & Discovery', feat: 'fitment' },
+    { id: 'merchandising', label: 'Merchandising', group: 'Search & Discovery' },
+    { id: 'install', label: 'Installation setup', group: 'Manage' },
+    { id: 'indexing', label: 'Indexing & Sync', group: 'Manage' }
   ];
 
   var PAGE_META = {
-    overview:        { crumb: 'Workspace',          title: 'Overview',              intro: 'Storefront search status, pairing health, and quick actions for your Zen Cart store.' },
-    analytics:       { crumb: 'Workspace',          title: 'Analytics',             intro: 'Search volume, click-through rate, zero-result queries, and conversion attribution.' },
-    settings:        { crumb: 'Workspace',          title: 'Settings',              intro: 'Storefront origin, search rollout mode, billing status, and connection controls.' },
-    serp:            { crumb: 'Search & Discovery', title: 'Search & Ranking',      intro: 'Customize storefront search results layout, stock availability policy, and empty-state copy.' },
-    typeahead:       { crumb: 'Search & Discovery', title: 'Typeahead / Suggest',   intro: 'Choose a visual layout, tune colors and labels, and preview the live suggest dropdown.' },
-    recommendations: { crumb: 'Search & Discovery', title: 'Recommendations',       intro: 'Configure related products, cross-sells, and trending carousels across PDP, cart, and homepage.' },
-    chat:            { crumb: 'Search & Discovery', title: 'Ask AI & Shopper Chat', intro: 'Configure the storefront AI assistant and launcher. Live Inbox & Tickets run in the centralized Seekmodo Portal.' },
-    fitment:         { crumb: 'Search & Discovery', title: 'Vehicle Fitment',       intro: 'Optional Year / Make / Model / Submodel picker, VIN lookup, and VLP SEO sitemap.' },
-    merchandising:   { crumb: 'Search & Discovery', title: 'Merchandising',         intro: 'Manage synonyms, pinned products, deboosts, query redirects, and promotional banners.' },
-    install:         { crumb: 'Manage',             title: 'Installation setup',    intro: 'Live health checklist for PHP extensions, gateway pairing, storefront shims, and Search Mode rollout.' },
-    indexing:        { crumb: 'Manage',             title: 'Indexing & Sync',       intro: 'Control catalog sync schedule, trigger manual full reindexes, and inspect FSM history.' }
+    'overview':        { group: 'Workspace', title: 'Overview', intro: 'Health, search mode, and live module status for your Zen Cart storefront.' },
+    'analytics':       { group: 'Workspace', title: 'Analytics', intro: 'Search volume, click-through rate, zero-result queries, and conversion attribution.' },
+    'settings':        { group: 'Workspace', title: 'Settings', intro: 'Connection, search mode, billing status, and indexing schedule.' },
+    'search-ranking':  { group: 'Search & Discovery', title: 'Search & Ranking', intro: 'Configure SERP layout, ranking rules, stock policy, and zero-results copy.' },
+    'typeahead':       { group: 'Search & Discovery', title: 'Typeahead / Suggest', intro: 'Choose a dropdown layout, tune colors and labels, and preview live.' },
+    'recommendations': { group: 'Search & Discovery', title: 'Recommendations', intro: 'Enable product carousels across PDP, Cart, and Homepage placements.' },
+    'chat':            { group: 'Search & Discovery', title: 'Ask AI & Shopper Chat', intro: 'Configure the storefront AI assistant and jump into centralized Inbox & Tickets.' },
+    'vehicle-fitment': { group: 'Search & Discovery', title: 'Vehicle Fitment', intro: 'Configure Year / Make / Model fitment filtering and inspect catalog coverage.' },
+    'merchandising':   { group: 'Search & Discovery', title: 'Merchandising', intro: 'Manage Synonyms, Pins, Deboosts, Redirects, and Promotional Banners.' },
+    'install':         { group: 'Manage', title: 'Installation setup', intro: 'Verify PHP runtime, storefront shims, and gateway pairing step by step.' },
+    'indexing':        { group: 'Manage', title: 'Indexing & Sync', intro: 'Trigger catalog pushes and review sync schedule and last-indexed status.' }
+  };
+
+  var VALID_PAGES = Object.keys(PAGE_META);
+  function resolveHashPage() {
+    var raw = (window.location.hash || '#overview').replace(/^#/, '').split('?')[0];
+    return VALID_PAGES.indexOf(raw) !== -1 ? raw : 'overview';
+  }
+
+  var state = {
+    page: resolveHashPage(),
+    config: JSON.parse(JSON.stringify(boot.config || {})),
+    mode: boot.mode || 'active',
+    previewDevice: 'desktop',
+    serpPreviewEmpty: false,
+    analyticsWindow: '30d',
+    analyticsData: null,
+    analyticsErrors: null,
+    analyticsError: null,
+    analyticsLoading: false,
+    unauthorized: false,
+    fitmentStats: null,
+    fitmentLoading: false,
+    merchTab: 'synonyms',
+    merchItems: [],
+    merchCounts: {},
+    merchError: null,
+    merchLoading: false,
+    merchPrefill: null,
+    merchEditing: null,
+    installHealth: boot.installHealth || null,
+    lastIndexedAt: boot.lastIndexedAt || '',
+    fieldErrors: {},
+    dirtySections: {},
+    busy: false,
+    reindexing: false,
+    modeMenuOpen: false,
+    modalOpen: false
   };
 
   function esc(s) {
@@ -65,9 +77,8 @@
   }
 
   function getPath(obj, path) {
-    return path.split('.').reduce(function (o, k) { return o && o[k] !== undefined ? o[k] : undefined; }, obj);
+    return path.split('.').reduce(function (a, k) { return a && a[k] !== undefined ? a[k] : undefined; }, obj);
   }
-
   function setPath(obj, path, val) {
     var parts = path.split('.');
     var cur = obj;
@@ -78,632 +89,1010 @@
     cur[parts[parts.length - 1]] = val;
   }
 
-  function toast(msg, kind) {
+  function showToast(msg, type) {
     var el = document.getElementById('sm-toast');
     if (!el) return;
     el.textContent = msg;
-    el.className = 'sm-toast show ' + (kind || 'ok');
-    clearTimeout(el._t);
-    el._t = setTimeout(function () { el.className = 'sm-toast'; }, 3400);
+    el.className = 'sm-toast show ' + (type || 'ok');
+    clearTimeout(showToast._t);
+    showToast._t = setTimeout(function () { el.className = 'sm-toast'; }, 3400);
   }
 
   function apiCall(action, payload) {
+    var body = Object.assign({ action: action, securityToken: boot.securityToken || '' }, payload || {});
     return fetch(boot.apiUrl, {
       method: 'POST',
+      credentials: 'same-origin',
       headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
-      body: JSON.stringify({
-        securityToken: boot.securityToken || '',
-        action: action,
-        payload: payload || {}
-      })
-    }).then(function (r) { return r.json(); });
+      body: JSON.stringify(body)
+    }).then(function (r) {
+      var ct = (r.headers.get('content-type') || '').toLowerCase();
+      if (ct.indexOf('application/json') === -1) {
+        if (r.status === 401 || r.status === 403 || r.redirected) {
+          showToast('Admin session expired — reloading login page…', 'err');
+          setTimeout(function () { window.location.reload(); }, 900);
+          return Promise.reject(new Error('Admin session expired'));
+        }
+        return Promise.reject(new Error('Unexpected server response (' + r.status + ')'));
+      }
+      return r.json().then(function (data) {
+        if (!r.ok && (!data || data.ok !== false)) {
+          return Promise.reject(new Error((data && data.error) || ('HTTP ' + r.status)));
+        }
+        if (data && data.unauthorized) {
+          state.unauthorized = true;
+        }
+        return data;
+      });
+    });
   }
 
-  function saveConfig(sectionLabel) {
+  function hasDirty() {
+    return Object.keys(state.dirtySections).some(function (k) { return !!state.dirtySections[k]; });
+  }
+
+  window.addEventListener('beforeunload', function (e) {
+    if (hasDirty()) {
+      e.preventDefault();
+      e.returnValue = '';
+    }
+  });
+
+  window.addEventListener('hashchange', function () {
+    var next = resolveHashPage();
+    if (next !== state.page) {
+      state.page = next;
+      render();
+      loadPageData();
+    }
+  });
+
+  function saveConfig(section) {
+    if (state.busy) return;
     state.busy = true;
-    return apiCall('settings_save', { config: state.config })
-      .then(function (res) {
-        state.busy = false;
-        if (res && res.ok) {
-          if (res.config) state.config = res.config;
-          toast((sectionLabel || 'Settings') + ' saved' + (res.gateway_synced ? ' & synced to Seekmodo.' : ' locally.'), 'ok');
-          render();
-        } else {
-          toast((res && res.error) || 'Failed to save settings.', 'err');
-        }
-      })
-      .catch(function (e) {
-        state.busy = false;
-        toast('Network error: ' + e.message, 'err');
-      });
+    state.fieldErrors = {};
+    render();
+    var payload = section && state.config[section]
+      ? { section: section, data: state.config[section] }
+      : { config: state.config };
+    apiCall('settings_save', payload).then(function (res) {
+      state.busy = false;
+      if (res && res.ok) {
+        state.config = res.config || state.config;
+        if (section) delete state.dirtySections[section];
+        else state.dirtySections = {};
+        if (state.config.settings && state.config.settings.mode) state.mode = state.config.settings.mode;
+        showToast(res.gateway_synced ? 'Saved & synced to Seekmodo Gateway' : 'Saved to Zen Cart', 'ok');
+      } else {
+        state.fieldErrors = (res && res.errors) || {};
+        showToast((res && res.error) || 'Failed to save settings', 'err');
+      }
+      render();
+    }).catch(function (err) {
+      state.busy = false;
+      showToast('Error saving: ' + err.message, 'err');
+      render();
+    });
   }
 
   function restoreDefault(section) {
-    if (!window.confirm('Restore default settings for this section?')) return;
-    apiCall('settings_restore_default', { section: section })
-      .then(function (res) {
-        if (res && res.ok && res.config) {
+    var msg = section === 'settings'
+      ? 'Restore default settings for this section? (Your current Search Mode and Auto-Promote setting will be preserved.)'
+      : 'Restore default settings for this section?';
+    if (!window.confirm(msg)) return;
+    state.busy = true;
+    render();
+    apiCall('settings_restore_default', { section: section }).then(function (res) {
+      state.busy = false;
+      if (res && res.ok) {
+        if (section && res.config && res.config[section]) {
+          state.config[section] = res.config[section];
+          delete state.dirtySections[section];
+        } else if (res.config) {
           state.config = res.config;
-          toast('Restored defaults.', 'ok');
-          render();
-        } else {
-          toast((res && res.error) || 'Restore failed.', 'err');
+          state.dirtySections = {};
         }
-      });
+        state.fieldErrors = {};
+        showToast('Restored defaults for ' + (section || 'all sections'), 'ok');
+      } else {
+        showToast((res && res.error) || 'Restore failed', 'err');
+      }
+      render();
+    }).catch(function (err) {
+      state.busy = false;
+      showToast('Restore error: ' + err.message, 'err');
+      render();
+    });
   }
 
-  function switchMode(mode) {
-    apiCall('mode_set', { mode: mode }).then(function (res) {
+  function switchMode(newMode) {
+    if (newMode === state.mode) {
+      state.modeMenuOpen = false;
+      render();
+      return;
+    }
+    if (newMode === 'enforce' && !window.confirm('Switch storefront search to ENFORCE? Live shoppers will be served Seekmodo search results immediately.')) {
+      return;
+    }
+    if (newMode === 'off' && !window.confirm('Turn Seekmodo search OFF? Storefront search will fall back to native Zen Cart search.')) {
+      return;
+    }
+    state.modeMenuOpen = false;
+    apiCall('mode_set', { mode: newMode }).then(function (res) {
       if (res && res.ok) {
-        if (res.config) state.config = res.config;
-        boot.mode = mode;
-        toast('Search Mode set to ' + mode.toUpperCase() + '.', 'ok');
+        state.mode = res.mode;
+        if (state.config.settings) state.config.settings.mode = res.mode;
+        showToast('Search mode set to ' + res.mode.toUpperCase(), 'ok');
         render();
       } else {
-        toast((res && res.error) || 'Failed to update mode.', 'err');
+        showToast((res && res.error) || 'Failed to switch mode', 'err');
       }
+    }).catch(function (err) {
+      showToast('Mode switch failed: ' + err.message, 'err');
+    });
+  }
+
+  function runConnectionCheck() {
+    var body = document.getElementById('sm-modal-body');
+    if (body) body.innerHTML = '<div style="padding:18px 0;color:#64748b"><span class="sm-spinner"></span>Checking connection, shims, and catalog index…</div>';
+    apiCall('connection_check', {}).then(function (res) {
+      if (res && res.ok && res.health) {
+        state.installHealth = res.health;
+        renderHealthModal(res.health);
+      } else {
+        if (body) body.innerHTML = '<div class="sm-banner warn">' + esc((res && res.error) || 'Connection check failed.') + '</div>';
+      }
+    }).catch(function (err) {
+      if (body) body.innerHTML = '<div class="sm-banner warn">Connection check error: ' + esc(err.message) + '</div>';
     });
   }
 
   function openConnectionModal() {
-    var modal = document.getElementById('sm-conn-modal');
-    var body = document.getElementById('sm-conn-modal-body');
-    if (!modal || !body) return;
-    body.innerHTML = '<p style="color:#64748b">Checking PHP extensions, Seekmodo Gateway pairing, and storefront shims...</p>';
-    modal.classList.add('open');
-    apiCall('connection_check', {}).then(function (res) {
-      if (!res || !res.ok || !res.health) {
-        body.innerHTML = '<div class="sm-banner err">Connection check failed.</div>';
-        return;
-      }
-      state.installHealth = res.health;
-      body.innerHTML = renderHealthList(res.health.checks || []);
-    });
+    state.modalOpen = true;
+    var modal = document.getElementById('sm-modal-backdrop');
+    if (modal) modal.classList.add('open');
+    runConnectionCheck();
   }
 
-  function renderHealthList(checks) {
-    return checks.map(function (c) {
-      var cls = c.status === 'ok' ? 'sm-badge-ok' : (c.status === 'warn' ? 'sm-badge-warn' : 'sm-badge-err');
-      var lbl = c.status === 'ok' ? 'Healthy' : (c.status === 'warn' ? 'Attention' : 'Error');
-      return '<div class="sm-toggle-row">'
-        + '<div><div class="sm-toggle-title">' + esc(c.title) + '</div><div class="sm-toggle-desc">' + esc(c.detail) + '</div></div>'
-        + '<span class="sm-badge ' + cls + '">' + lbl + '</span>'
-        + '</div>';
+  function closeConnectionModal() {
+    state.modalOpen = false;
+    var modal = document.getElementById('sm-modal-backdrop');
+    if (modal) modal.classList.remove('open');
+  }
+
+  function renderHealthModal(health) {
+    var body = document.getElementById('sm-modal-body');
+    if (!body) return;
+    var rows = (health.checks || []).map(function (c) {
+      var badge = c.status === 'ok' ? 'ok' : (c.status === 'warn' ? 'warn' : 'off');
+      return '<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:12px 0;border-bottom:1px solid #f1f5f9">'
+        + '<div><div style="font-weight:600;color:#111827">' + esc(c.title) + '</div><div style="font-size:12.5px;color:#64748b">' + esc(c.detail) + '</div></div>'
+        + '<span class="sm-badge ' + badge + '">' + esc(c.status.toUpperCase()) + '</span></div>';
     }).join('');
+    body.innerHTML = rows;
   }
 
-  function renderToggle(path, title, desc) {
+  function isFeatureOn(feat) {
+    var c = state.config;
+    if (feat === 'typeahead') return !!(c.typeahead && c.typeahead.enabled);
+    if (feat === 'recommendations') return !!(c.recommendations && c.recommendations.enabled);
+    if (feat === 'chat') return !!((c.chat && c.chat.ask_ai_enabled) || (c.chat && c.chat.shopper_chat_enabled));
+    if (feat === 'fitment') return !!(c.fitment && c.fitment.enabled);
+    return false;
+  }
+
+  function errHtml(field) {
+    return state.fieldErrors && state.fieldErrors[field]
+      ? '<div class="sm-field-error">' + esc(state.fieldErrors[field]) + '</div>'
+      : '';
+  }
+
+  function toggleRow(path, label, help, section) {
     var val = !!getPath(state.config, path);
-    return '<div class="sm-toggle-row">'
-      + '<div><div class="sm-toggle-title">' + esc(title) + '</div>'
-      + (desc ? '<div class="sm-toggle-desc">' + esc(desc) + '</div>' : '') + '</div>'
-      + '<label class="sm-switch"><input type="checkbox" data-bind="' + esc(path) + '" ' + (val ? 'checked' : '') + '><span class="sm-slider"></span></label>'
-      + '</div>';
+    return '<div class="sm-toggle-row"><div><div style="font-weight:600;font-size:13.5px;color:#111827">' + esc(label) + '</div>'
+      + (help ? '<div class="sm-help">' + esc(help) + '</div>' : '')
+      + '</div><label class="sm-switch"><input type="checkbox" data-bind="' + esc(path) + '" data-section="' + esc(section || '') + '"' + (val ? ' checked' : '') + '><span class="sm-slider"></span></label></div>';
   }
 
-  function renderColorField(path, label) {
-    var val = getPath(state.config, path) || '#10B981';
-    return '<div class="sm-field"><label>' + esc(label) + '</label>'
-      + '<div class="sm-color-row">'
-      + '<input type="color" data-bind="' + esc(path) + '" value="' + esc(val) + '">'
-      + '<input type="text" class="sm-input sm-mono" data-bind="' + esc(path) + '" value="' + esc(val) + '">'
-      + '</div></div>';
-  }
-
-  function renderPreviewCard(kind) {
-    var mobile = state.previewDevice === 'mobile';
-    return '<div class="sm-card sm-preview-card">'
-      + '<div class="sm-preview-bar">'
-      + '<div><div class="sm-card-title">Live Storefront Preview</div><div class="sm-card-sub">Updates as you customize</div></div>'
-      + '<div class="sm-seg">'
-      + '<button type="button" data-preview-device="desktop" class="' + (!mobile ? 'active' : '') + '">Desktop</button>'
-      + '<button type="button" data-preview-device="mobile" class="' + (mobile ? 'active' : '') + '">Mobile (350px)</button>'
-      + '</div></div>'
-      + '<div class="sm-preview-stage">'
-      + '<iframe id="sm-live-preview" class="sm-preview-iframe ' + (mobile ? 'mobile' : '') + '" sandbox="allow-same-origin" title="Live preview"></iframe>'
-      + '</div></div>';
+  function colorField(path, label, section, errKey) {
+    var val = getPath(state.config, path) || '#10b981';
+    var hasErr = errKey && state.fieldErrors[errKey];
+    return '<div class="sm-field"><label class="sm-label">' + esc(label) + '</label>'
+      + '<div class="sm-color-wrap">'
+      + '<input type="color" data-bind="' + esc(path) + '" data-section="' + esc(section || '') + '" value="' + esc(val) + '">'
+      + '<input class="sm-input' + (hasErr ? ' sm-input-err' : '') + '" type="text" maxlength="7" data-color-hex="' + esc(path) + '" data-section="' + esc(section || '') + '" value="' + esc(val) + '">'
+      + '</div>' + (errKey ? errHtml(errKey) : '') + '</div>';
   }
 
   function buildPreviewHtml(kind) {
-    var baseCss = '*{box-sizing:border-box}body{margin:0;padding:14px;font-family:Inter,system-ui,sans-serif;font-size:13px;color:#111827;background:#f8fafc}';
+    var c = state.config;
+    var baseStyle = 'body{margin:0;font-family:-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif;background:#f8fafc;color:#111827;padding:14px;font-size:13px}';
     if (kind === 'serp') {
-      var s = state.config.serp || {};
-      var cols = state.previewDevice === 'mobile' ? (s.mobile_cols || 2) : (s.desktop_cols || 4);
-      var cards = ['Brake Pad Kit — Ceramic', 'Oil Filter OEM Spec', 'LED Headlight Pair', 'All-Weather Floor Mats', 'Spark Plug Set (4pk)', 'Cabin Air Filter']
-        .map(function (t, i) {
-          return '<div style="background:#fff;border:1px solid #e2e8f0;border-radius:10px;padding:10px">'
-            + '<div style="height:62px;border-radius:6px;background:linear-gradient(135deg,#ecfdf5,#ecfeff);margin-bottom:8px"></div>'
-            + '<div style="font-weight:600;font-size:12px;line-height:1.3">' + esc(t) + '</div>'
-            + '<div style="color:#047857;font-weight:700;margin-top:4px">$' + (24 + i * 11) + '.99</div></div>';
-        }).join('');
-      return '<!doctype html><html><head><style>' + baseCss + (s.custom_css || '') + '</style></head><body>'
-        + '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">'
-        + '<strong>Search results (24)</strong><span style="font-size:11px;color:#64748b">Sort: ' + esc(s.default_sort || 'relevance') + '</span></div>'
-        + '<div style="display:grid;grid-template-columns:repeat(' + cols + ',minmax(0,1fr));gap:8px">' + cards + '</div>'
-        + (s.show_more ? '<div style="text-align:center;margin-top:12px"><span style="display:inline-block;padding:6px 14px;border-radius:8px;background:#111827;color:#fff;font-size:12px;font-weight:600">Show more</span></div>' : '')
-        + '</body></html>';
+      var s = c.serp || {};
+      var cols = state.previewDevice === 'mobile' ? (s.mobile_columns || 2) : (s.desktop_columns || 4);
+      var customCss = String(s.custom_css || '').replace(/<\/style/gi, '<\\/style');
+      var body = '';
+      if (state.serpPreviewEmpty) {
+        var fbs = String(s.fallback_queries || '').split(',').map(function (x) { return x.trim(); }).filter(Boolean);
+        body = '<div style="background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:24px;text-align:center">'
+          + '<div style="font-weight:700;font-size:16px;margin-bottom:6px">' + esc(s.no_results_title || 'No products matched your search') + '</div>'
+          + '<div style="color:#64748b;margin-bottom:14px">' + esc(s.no_results_body || 'Try a different keyword or browse our popular categories.') + '</div>'
+          + (fbs.length ? '<div style="display:flex;gap:6px;justify-content:center;flex-wrap:wrap">' + fbs.map(function (q) {
+            return '<span style="background:#ecfdf5;color:#047857;padding:4px 10px;border-radius:999px;font-size:12px;font-weight:600">' + esc(q) + '</span>';
+          }).join('') + '</div>' : '')
+          + '</div>';
+      } else {
+        var cards = '';
+        var count = s.stock_policy === 'hide_oos' ? 3 : 4;
+        for (var i = 1; i <= count; i++) {
+          var isOos = (i === 4 && s.stock_policy !== 'hide_oos');
+          cards += '<div style="background:#fff;border:1px solid #e2e8f0;border-radius:10px;padding:10px;opacity:' + (isOos && s.stock_policy === 'demote_oos' ? '.55' : '1') + '">'
+            + '<div style="height:64px;background:#e2e8f0;border-radius:6px;margin-bottom:8px"></div>'
+            + '<div style="font-weight:600;margin-bottom:4px">Sample Product ' + i + (isOos ? ' <span style="font-size:10px;color:#b91c1c">(OOS)</span>' : '') + '</div>'
+            + '<div style="color:#10b981;font-weight:700">$' + (29 + i * 10) + '.99</div></div>';
+        }
+        body = '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;font-size:12px;color:#64748b">'
+          + '<span>Sort: <strong>' + esc(s.default_sort || 'relevance') + '</strong> · Stock: <strong>' + esc(s.stock_policy || 'demote_oos') + '</strong></span>'
+          + (s.price_filter !== false ? '<span style="background:#fff;border:1px solid #cbd5e1;padding:2px 8px;border-radius:6px">Price filter: ON</span>' : '')
+          + '</div>'
+          + '<div style="display:grid;grid-template-columns:repeat(' + cols + ',minmax(0,1fr));gap:10px">' + cards + '</div>';
+      }
+      return '<!doctype html><html><head><style>' + baseStyle + customCss + '</style></head><body>' + body + '</body></html>';
     }
     if (kind === 'typeahead') {
-      var t = state.config.typeahead || {};
-      var accent = t.accent_color || '#10B981';
-      var surface = t.surface_color || '#FFFFFF';
-      var rad = (t.border_radius != null ? t.border_radius : 12) + 'px';
-      var rows = [
-        { name: 'Ceramic Brake Pads', sku: 'BRK-402', price: '$49.99' },
-        { name: 'OEM Oil Filter', sku: 'FLT-118', price: '$14.50' },
-        { name: 'LED Headlight Kit', sku: 'LED-900', price: '$89.00' }
-      ].map(function (p) {
-        return '<div style="display:flex;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid #f1f5f9">'
-          + (t.show_thumbnails ? '<div style="width:36px;height:36px;border-radius:6px;background:#ecfdf5;flex:none"></div>' : '')
-          + '<div style="flex:1;min-width:0"><div style="font-weight:600">' + esc(p.name) + '</div>'
-          + (t.show_sku ? '<div style="font-size:11px;color:#64748b">SKU: ' + p.sku + '</div>' : '') + '</div>'
-          + (t.show_prices ? '<div style="font-weight:700;color:' + esc(accent) + '">' + p.price + '</div>' : '')
-          + '</div>';
-      }).join('');
-      return '<!doctype html><html><head><style>' + baseCss + '</style></head><body>'
-        + '<input readonly value="' + esc(t.placeholder || 'Search...') + '" style="width:100%;padding:9px 12px;border:2px solid ' + esc(accent) + ';border-radius:' + rad + ';font:inherit;background:#fff;margin-bottom:8px">'
-        + '<div style="background:' + esc(surface) + ';border:1px solid #e2e8f0;border-radius:' + rad + ';padding:12px;box-shadow:0 8px 24px rgba(17,24,39,.08)">'
-        + '<div style="font-size:10.5px;text-transform:uppercase;letter-spacing:.08em;color:#64748b;font-weight:700;margin-bottom:6px">' + esc(t.header_products || 'Products') + ' · ' + esc(t.layout || 'split-rail') + '</div>'
-        + rows
-        + '<div style="display:flex;justify-content:space-between;align-items:center;margin-top:10px">'
-        + '<span style="background:' + esc(accent) + ';color:#fff;padding:6px 12px;border-radius:8px;font-weight:600;font-size:12px">' + esc(t.view_all_label || 'View all results') + '</span>'
-        + (t.show_branding ? '<span style="font-size:11px;color:#94a3b8">Powered by Seekmodo</span>' : '')
+      var t = c.typeahead || {};
+      var maxP = Math.max(2, Math.min(15, Number(t.max_products || 6)));
+      var layout = t.layout || 'split-rail';
+      var shadowCss = t.shadow !== false ? 'box-shadow:0 12px 30px rgba(17,24,39,.14);' : 'box-shadow:none;';
+      var prodCards = '';
+      for (var p = 1; p <= Math.min(maxP, 6); p++) {
+        prodCards += '<div style="display:flex;gap:8px;align-items:center;padding:6px;border:1px solid #f1f5f9;border-radius:8px;margin-bottom:6px">'
+          + '<div style="width:34px;height:34px;border-radius:6px;background:#e2e8f0;flex-shrink:0"></div>'
+          + '<div><div style="font-weight:600;font-size:12px">Sample Product ' + p + '</div><div style="color:' + esc(t.accent_color || '#10b981') + ';font-weight:700;font-size:11.5px">$' + (19 + p * 10) + '.00</div></div></div>';
+      }
+      var sideHtml = '';
+      if (t.show_recent !== false) {
+        sideHtml += '<div style="font-size:10px;text-transform:uppercase;color:#64748b;font-weight:700;margin-bottom:4px">Recent</div><div style="font-size:12px;margin-bottom:8px">brake pads</div>';
+      }
+      if (t.show_popular !== false) {
+        sideHtml += '<div style="font-size:10px;text-transform:uppercase;color:#64748b;font-weight:700;margin-bottom:4px">' + esc(t.header_popular || 'Popular Searches') + '</div><div style="font-size:12px;margin-bottom:8px">oil filter · spark plugs</div>';
+      }
+      if (t.show_categories !== false) {
+        sideHtml += '<div style="font-size:10px;text-transform:uppercase;color:#64748b;font-weight:700;margin-bottom:4px">' + esc(t.header_categories || 'Categories') + '</div><div style="font-size:12px">Brakes &amp; Rotors</div>';
+      }
+      var gridStyle = (layout === 'split-rail' && state.previewDevice !== 'mobile' && sideHtml)
+        ? 'display:grid;grid-template-columns:130px 1fr;gap:12px'
+        : 'display:block';
+      var prodWrapStyle = (layout === 'grid-cards' || layout === 'visual-gallery')
+        ? 'display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px'
+        : 'display:block';
+      return '<!doctype html><html><head><style>' + baseStyle + '</style></head><body>'
+        + '<div style="background:' + esc(t.bg_color || '#ffffff') + ';color:' + esc(t.text_color || '#111827') + ';border:1px solid #e2e8f0;border-radius:' + Number(t.border_radius || 10) + 'px;' + shadowCss + 'padding:12px">'
+        + '<div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #f1f5f9;padding-bottom:8px;margin-bottom:10px"><strong style="color:' + esc(t.accent_color || '#10b981') + '">Search: "brake"</strong><span style="font-size:11px;color:#64748b">' + esc(layout) + ' · max ' + maxP + '</span></div>'
+        + '<div style="' + gridStyle + '">'
+        + (sideHtml && layout !== 'minimal-bar' ? '<div style="border-right:1px solid #f1f5f9;padding-right:10px">' + sideHtml + '</div>' : '')
+        + '<div><div style="font-size:10px;text-transform:uppercase;color:#64748b;font-weight:700;margin-bottom:6px">' + esc(t.header_products || 'Products') + '</div><div style="' + prodWrapStyle + '">' + prodCards + '</div></div>'
         + '</div></div></body></html>';
     }
     if (kind === 'recommendations') {
-      var r = state.config.recommendations || {};
-      var p = (r.placements && r.placements.pdp_related) || {};
-      var colsR = state.previewDevice === 'mobile' ? (p.mobile_cols || 2) : (p.desktop_cols || 4);
-      var accentR = r.accent_color || '#10B981';
-      var items = ['Synthetic Motor Oil', 'Wiper Blade Set', 'Battery Tender', 'Tire Pressure Gauge'].map(function (n, i) {
-        return '<div style="background:#fff;border:1px solid #e2e8f0;border-radius:10px;padding:10px">'
-          + '<div style="height:56px;border-radius:6px;background:#f1f5f9;margin-bottom:8px"></div>'
-          + '<div style="font-weight:600;font-size:12px">' + esc(n) + '</div>'
-          + '<div style="color:' + esc(accentR) + ';font-weight:700;margin-top:4px">$' + (19 + i * 9) + '.95</div></div>';
+      var r = c.recommendations || {};
+      var placements = [
+        { k: 'pdp_related', label: 'PDP Related' },
+        { k: 'pdp_also_bought', label: 'Also Bought' },
+        { k: 'pdp_also_viewed', label: 'Also Viewed' },
+        { k: 'cart_upsell', label: 'Cart Upsell' },
+        { k: 'home_trending', label: 'Home Trending' }
+      ];
+      var blocks = placements.filter(function (pl) { return r[pl.k] && r[pl.k].enabled; }).map(function (pl) {
+        var cfg = r[pl.k] || {};
+        var cols = state.previewDevice === 'mobile' ? (cfg.mobile_cols || 2) : (cfg.desktop_cols || 4);
+        var items = Math.min(Number(cfg.max_items || 4), cols);
+        var cells = '';
+        for (var j = 1; j <= items; j++) {
+          cells += '<div style="background:#fff;border:1px solid #e2e8f0;border-radius:8px;padding:8px"><div style="height:44px;background:#e2e8f0;border-radius:5px;margin-bottom:6px"></div><div style="font-weight:600;font-size:11.5px">Item ' + j + '</div><div style="color:' + esc(r.accent_color || '#10b981') + ';font-weight:700;font-size:11px">$39.00</div></div>';
+        }
+        return '<div style="margin-bottom:14px"><div style="font-weight:700;font-size:13px;margin-bottom:6px">' + esc(cfg.heading || pl.label) + ' <span style="font-weight:400;font-size:11px;color:#64748b">(max ' + Number(cfg.max_items || 4) + ')</span></div>'
+          + '<div style="display:grid;grid-template-columns:repeat(' + cols + ',minmax(0,1fr));gap:8px">' + cells + '</div></div>';
       }).join('');
-      return '<!doctype html><html><head><style>' + baseCss + '</style></head><body>'
-        + '<h3 style="margin:0 0 10px;font-size:15px">' + esc(p.heading || 'Related Products') + '</h3>'
-        + '<div style="display:grid;grid-template-columns:repeat(' + colsR + ',minmax(0,1fr));gap:8px">' + items + '</div>'
+      return '<!doctype html><html><head><style>' + baseStyle + '</style></head><body>'
+        + '<div style="font-size:11.5px;color:#64748b;margin-bottom:8px">Exclude out-of-stock: <strong>' + (r.exclude_oos !== false ? 'Yes' : 'No') + '</strong></div>'
+        + (blocks || '<div style="color:#64748b;padding:24px;text-align:center">All recommendation placements are currently disabled.</div>')
         + '</body></html>';
     }
-    if (kind === 'chat') {
-      var c = state.config.chat || {};
-      var lCol = c.launcher_color || '#111827';
-      var aCol = c.accent_color || '#10B981';
-      var align = c.corner === 'bottom-left' ? 'flex-start' : 'flex-end';
-      return '<!doctype html><html><head><style>' + baseCss + '</style></head><body style="display:flex;flex-direction:column;justify-content:flex-end;min-height:440px;align-items:' + align + '">'
-        + '<div style="width:100%;max-width:310px;background:#fff;border:1px solid #e2e8f0;border-radius:14px;overflow:hidden;box-shadow:0 10px 26px rgba(17,24,39,.12);margin-bottom:10px">'
-        + '<div style="background:' + esc(lCol) + ';color:#fff;padding:12px 14px;font-weight:700">Shopper Assistant</div>'
-        + '<div style="padding:12px;font-size:12.5px;background:#f8fafc">'
-        + '<div style="background:#fff;border:1px solid #e2e8f0;border-radius:10px;padding:9px 11px;margin-bottom:8px">' + esc(c.greeting_text || 'Hi! How can I help?') + '</div>'
-        + '<div style="background:' + esc(aCol) + ';color:#fff;border-radius:10px;padding:8px 11px;margin-left:36px">Do you have ceramic brake pads in stock?</div>'
-        + '</div></div>'
-        + '<div style="width:46px;height:46px;border-radius:999px;background:' + esc(lCol) + ';color:#fff;display:grid;place-items:center;font-weight:800;box-shadow:0 6px 16px rgba(17,24,39,.2)">AI</div>'
-        + '</body></html>';
+    if (kind === 'fitment') {
+      var f = c.fitment || {};
+      return '<!doctype html><html><head><style>' + baseStyle + '</style></head><body>'
+        + '<div style="background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:14px">'
+        + '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px"><strong style="font-size:13px">Select Your Vehicle</strong><span style="font-size:11px;color:#64748b">' + esc(f.picker_placement || 'header') + ' · ' + esc(f.filter_mode || 'strict') + '</span></div>'
+        + '<div style="display:grid;grid-template-columns:' + (state.previewDevice === 'mobile' ? '1fr' : 'repeat(3,1fr) auto') + ';gap:8px">'
+        + '<select style="padding:7px;border:1px solid #cbd5e1;border-radius:8px"><option>2024</option></select>'
+        + '<select style="padding:7px;border:1px solid #cbd5e1;border-radius:8px"><option>Toyota</option></select>'
+        + '<select style="padding:7px;border:1px solid #cbd5e1;border-radius:8px"><option>Tacoma</option></select>'
+        + '<button style="background:#10b981;color:#fff;border:0;border-radius:8px;padding:7px 14px;font-weight:600">Find Parts</button>'
+        + '</div></div></body></html>';
     }
-    return '';
+    var ch = c.chat || {};
+    var align = ch.corner === 'bottom-left' ? 'flex-start' : 'flex-end';
+    var anyOn = ch.ask_ai_enabled || ch.shopper_chat_enabled;
+    return '<!doctype html><html><head><style>' + baseStyle + 'body{display:flex;flex-direction:column;justify-content:flex-end;align-items:' + align + ';min-height:430px}</style></head><body>'
+      + (!anyOn ? '<div style="align-self:center;color:#64748b">Both Ask AI and Shopper Chat are disabled.</div>' : (
+        '<div style="width:280px;background:#fff;border:1px solid #e2e8f0;border-radius:14px;overflow:hidden;box-shadow:0 12px 30px rgba(17,24,39,.14)">'
+        + '<div style="background:' + esc(ch.accent_color || '#10b981') + ';color:#fff;padding:12px 14px;font-weight:700;display:flex;justify-content:space-between;align-items:center"><span>' + (ch.ask_ai_enabled ? 'Ask AI Assistant' : 'Storefront Chat') + '</span>'
+        + (ch.auto_open ? '<span style="font-size:10px;opacity:.9">Auto ' + Number(ch.auto_open_seconds || 15) + 's</span>' : '') + '</div>'
+        + '<div style="padding:14px;font-size:13px;color:#334155">' + esc(ch.greeting || 'Hi! How can we help?') + '</div>'
+        + (ch.order_lookup_enabled !== false ? '<div style="padding:0 14px 10px;font-size:11.5px;color:#047857">✓ Order status lookup enabled</div>' : '')
+        + '<div style="padding:10px 14px;border-top:1px solid #f1f5f9"><div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:8px;color:#94a3b8">Ask a question…</div></div></div>'
+      ))
+      + '</body></html>';
   }
 
-  function updatePreviewIframe() {
-    var iframe = document.getElementById('sm-live-preview');
-    if (!iframe) return;
-    if (['serp', 'typeahead', 'recommendations', 'chat'].indexOf(state.page) !== -1) {
-      iframe.srcdoc = buildPreviewHtml(state.page);
+  function previewColumn(kind) {
+    return '<div class="sm-card sm-preview-card"><div class="sm-preview-bar"><strong style="font-size:13.5px">Live Preview</strong>'
+      + '<div style="display:flex;gap:8px;align-items:center">'
+      + (kind === 'serp' ? '<button class="sm-btn" type="button" data-toggle-empty-preview>' + (state.serpPreviewEmpty ? 'Show Results' : 'Preview Empty State') + '</button>' : '')
+      + '<div class="sm-seg">'
+      + '<button type="button" data-device="desktop" class="' + (state.previewDevice === 'desktop' ? 'active' : '') + '">Desktop</button>'
+      + '<button type="button" data-device="mobile" class="' + (state.previewDevice === 'mobile' ? 'active' : '') + '">Mobile (350px)</button>'
+      + '</div></div></div><div class="sm-preview-stage">'
+      + '<iframe class="sm-preview-iframe ' + (state.previewDevice === 'mobile' ? 'mobile' : '') + '" sandbox="allow-same-origin" srcdoc="' + esc(buildPreviewHtml(kind)) + '"></iframe>'
+      + '</div></div>';
+  }
+
+  function renderOverview() {
+    var html = '';
+    if (boot.updateAvailable) {
+      html += '<div class="sm-banner warn"><div><strong>Connector update available:</strong> v' + esc(boot.currentVersion) + ' → v' + esc(boot.latestVersion) + '</div>'
+        + '<form method="post" data-confirm="Upgrade Seekmodo connector files from v' + esc(boot.currentVersion) + ' to v' + esc(boot.latestVersion) + '?"><input type="hidden" name="securityToken" value="' + esc(boot.securityToken) + '"><input type="hidden" name="action" value="apply_update"><button class="sm-btn sm-btn-primary" type="submit">Upgrade now</button></form></div>';
     }
+    if (!boot.isPaired) {
+      html += '<div class="sm-hero"><h2>Connect your Zen Cart store to Seekmodo</h2>'
+        + '<p>Pair in one click to unlock AI-powered search, instant typeahead, merchandising rules, product recommendations, and live conversion analytics.</p>'
+        + '<form method="post"><input type="hidden" name="securityToken" value="' + esc(boot.securityToken) + '"><input type="hidden" name="action" value="pair"><button class="sm-btn sm-btn-primary" type="submit">Pair with Seekmodo →</button></form></div>';
+    }
+    var presentShims = (state.installHealth && state.installHealth.present_shims) ? state.installHealth.present_shims.length : 0;
+    var totalShims = presentShims + ((state.installHealth && state.installHealth.missing_shims) ? state.installHealth.missing_shims.length : 0);
+    if (totalShims === 0) totalShims = 4;
+
+    html += '<div class="sm-grid sm-grid-4" style="margin-bottom:18px">'
+      + '<div class="sm-kpi"><div class="sm-kpi-label">Search Mode</div><div class="sm-kpi-val" style="text-transform:uppercase">' + esc(state.mode) + '</div>'
+      + '<div class="sm-kpi-meta"><select class="sm-select" style="padding:4px 8px;font-size:12px;margin-top:4px" data-quick-mode>'
+      + ['off', 'shadow', 'active', 'enforce'].map(function (m) { return '<option value="' + m + '"' + (state.mode === m ? ' selected' : '') + '>' + m.toUpperCase() + '</option>'; }).join('')
+      + '</select></div></div>'
+      + '<div class="sm-kpi"><div class="sm-kpi-label">Connection</div><div class="sm-kpi-val">' + (boot.isPaired ? 'Paired' : 'Unpaired') + '</div><div class="sm-kpi-meta">' + esc(boot.tenantId || 'No tenant ID') + '</div></div>'
+      + '<div class="sm-kpi"><div class="sm-kpi-label">Storefront Shims</div><div class="sm-kpi-val">' + presentShims + '/' + totalShims + '</div><div class="sm-kpi-meta">Zero core template edits</div></div>'
+      + '<div class="sm-kpi"><div class="sm-kpi-label">Plan &amp; Billing</div><div class="sm-kpi-val">' + esc(boot.plan || 'Active') + '</div><div class="sm-kpi-meta">v' + esc(boot.currentVersion) + (boot.billingStatus === 'cancelled' ? ' · Paused' : '') + '</div></div>'
+      + '</div>';
+
+    html += '<div class="sm-card"><div class="sm-card-head"><div><h3 class="sm-card-title">Storefront Features</h3><p class="sm-card-sub">Toggle modules on/off or jump directly into each editor.</p></div></div>'
+      + '<div class="sm-grid sm-grid-3">'
+      + featureTile('Typeahead / Suggest', 'typeahead', 'typeahead.enabled', 'Instant search dropdown with 5 layouts.')
+      + featureTile('Recommendations', 'recommendations', 'recommendations.enabled', 'PDP, Cart, and Homepage product carousels.')
+      + featureTile('Ask AI & Chat', 'chat', 'chat.ask_ai_enabled', 'AI shopping assistant + centralized Inbox & Tickets.')
+      + featureTile('Vehicle Fitment', 'vehicle-fitment', 'fitment.enabled', 'Year / Make / Model fitment picker and filtering.')
+      + '<div class="sm-kpi"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><strong>Merchandising</strong><span class="sm-badge ' + (boot.isPaired ? 'ok' : 'off') + '">' + (boot.isPaired ? 'Ready' : 'Unpaired') + '</span></div>'
+      + '<div class="sm-help" style="margin-bottom:12px">Synonyms, Pins, Deboosts, Redirects, and Banners.</div>'
+      + '<button class="sm-btn" type="button" data-nav="merchandising">Configure →</button></div>'
+      + '</div></div>';
+
+    html += '<div class="sm-card"><div class="sm-card-head"><div><h3 class="sm-card-title">Centralized Support &amp; Inbox</h3><p class="sm-card-sub">Chat Inbox and Support Tickets are hosted in the Seekmodo Portal.</p></div></div>'
+      + '<div style="display:flex;gap:10px;flex-wrap:wrap">'
+      + '<a class="sm-btn sm-btn-primary" href="' + esc(boot.portalInboxUrl) + '" target="_blank" rel="noopener">Open Seekmodo Chat Inbox ↗</a>'
+      + '<a class="sm-btn" href="' + esc(boot.portalTicketsUrl) + '" target="_blank" rel="noopener">Open Seekmodo Tickets ↗</a>'
+      + '</div></div>';
+    return html;
+  }
+
+  function featureTile(title, nav, bindPath, desc) {
+    var on = !!getPath(state.config, bindPath);
+    var sec = bindPath.split('.')[0];
+    return '<div class="sm-kpi"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><strong>' + esc(title) + '</strong>'
+      + '<label class="sm-switch"><input type="checkbox" data-tile-toggle="' + esc(bindPath) + '" data-section="' + esc(sec) + '"' + (on ? ' checked' : '') + '><span class="sm-slider"></span></label></div>'
+      + '<div class="sm-help" style="margin-bottom:12px">' + esc(desc) + '</div>'
+      + '<button class="sm-btn" type="button" data-nav="' + esc(nav) + '">Configure →</button></div>';
+  }
+
+  function renderAnalytics() {
+    var d = state.analyticsData;
+    var errBanner = '';
+    if (state.analyticsError) {
+      errBanner = '<div class="sm-banner warn">' + esc(state.analyticsError) + '</div>';
+    } else if (state.analyticsErrors && Object.keys(state.analyticsErrors).length > 0) {
+      errBanner = '<div class="sm-banner warn">Some analytics calls failed: ' + esc(Object.keys(state.analyticsErrors).join(', ')) + '</div>';
+    }
+    var html = '<div class="sm-card"><div class="sm-card-head"><div><h3 class="sm-card-title">Search Analytics (' + esc(state.analyticsWindow) + ')</h3><p class="sm-card-sub">Live metrics from Seekmodo Gateway</p></div>'
+      + '<div style="display:flex;gap:8px;align-items:center"><div class="sm-seg">'
+      + ['7d', '30d', '90d'].map(function (w) { return '<button type="button" data-window="' + w + '" class="' + (state.analyticsWindow === w ? 'active' : '') + '">' + w + '</button>'; }).join('')
+      + '</div><a class="sm-btn" href="' + esc(boot.portalUrl) + '/analytics" target="_blank" rel="noopener">Full Analytics ↗</a></div></div>'
+      + errBanner;
+
+    if (!boot.isPaired) {
+      html += '<div class="sm-help">Pair your store to load live analytics.</div></div>';
+      return html;
+    }
+    if (state.analyticsLoading && !d) {
+      html += '<div class="sm-help" style="padding:20px 0"><span class="sm-spinner"></span>Loading live analytics from Seekmodo Gateway…</div></div>';
+      return html;
+    }
+    if (!d) {
+      html += '<div class="sm-help" style="padding:20px 0">No analytics data available.</div></div>';
+      return html;
+    }
+
+    var topQ = (d.top_queries && (d.top_queries.rows || d.top_queries.queries)) || [];
+    var zeroQ = (d.zero_results && (d.zero_results.rows || d.zero_results.queries)) || [];
+    var topP = (d.top_products && (d.top_products.rows || d.top_products.products)) || [];
+    var revRows = (d.revenue && (d.revenue.rows || d.revenue.queries)) || [];
+    var revTotals = (d.revenue && d.revenue.totals) || {};
+    var st = d.search_types || {};
+    var ctrPoints = (d.ctr_trend && (d.ctr_trend.points || d.ctr_trend.rows)) || [];
+
+    var kwCount = Number((st.keyword && typeof st.keyword === 'object') ? (st.keyword.search_count || 0) : (st.keyword || 0));
+    var vehCount = Number((st.vehicle && typeof st.vehicle === 'object') ? (st.vehicle.search_count || 0) : (st.vehicle || 0));
+    var hybCount = Number((st.hybrid && typeof st.hybrid === 'object') ? (st.hybrid.search_count || 0) : (st.hybrid || 0));
+    var totalSearches = Number(st.total_searches || (kwCount + vehCount + hybCount));
+
+    // Prefer ctr_trend totals (full window) over top-20 sum (SM-173 QA #10)
+    var trendSearches = ctrPoints.reduce(function (a, p) { return a + Number(p.searches || 0); }, 0);
+    var trendClicks = ctrPoints.reduce(function (a, p) { return a + Number(p.clicks || 0); }, 0);
+    var totalClicks = trendClicks > 0 ? trendClicks : topQ.reduce(function (a, q) { return a + Number(q.clicks || 0); }, 0);
+    var ctrDenom = trendSearches > 0 ? trendSearches : totalSearches;
+    var ctrPct = ctrDenom > 0 ? ((totalClicks / ctrDenom) * 100).toFixed(1) + '%' : '0.0%';
+
+    var zeroTotal = Number((d.zero_results && d.zero_results.total_zero_searches) || zeroQ.reduce(function (a, q) { return a + Number(q.count || q.searches || 0); }, 0));
+    var zeroRate = totalSearches > 0 ? ((zeroTotal / totalSearches) * 100).toFixed(1) + '%' : '0.0%';
+    var revCents = Number(revTotals.revenue_cents || 0);
+    var revOrders = Number(revTotals.orders || 0);
+
+    html += '<div class="sm-grid sm-grid-4" style="margin-bottom:20px">'
+      + '<div class="sm-kpi"><div class="sm-kpi-label">Total Searches</div><div class="sm-kpi-val">' + totalSearches.toLocaleString() + '</div><div class="sm-kpi-meta">Keyword: ' + kwCount.toLocaleString() + ' · Vehicle: ' + vehCount.toLocaleString() + ' · Hybrid: ' + hybCount.toLocaleString() + '</div></div>'
+      + '<div class="sm-kpi"><div class="sm-kpi-label">Click-Through Rate</div><div class="sm-kpi-val">' + ctrPct + '</div><div class="sm-kpi-meta">' + totalClicks.toLocaleString() + ' tracked clicks</div></div>'
+      + '<div class="sm-kpi"><div class="sm-kpi-label">Zero-Result Rate</div><div class="sm-kpi-val">' + zeroRate + '</div><div class="sm-kpi-meta">' + zeroQ.length + ' unique zero-result queries</div></div>'
+      + '<div class="sm-kpi"><div class="sm-kpi-label">Attributed Revenue</div><div class="sm-kpi-val">$' + (revCents / 100).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + '</div><div class="sm-kpi-meta">' + revOrders.toLocaleString() + ' orders attributed</div></div>'
+      + '</div>';
+
+    html += '<div class="sm-grid sm-grid-2" style="margin-bottom:20px">'
+      + '<div><h4 style="margin:0 0 10px">Top Search Queries</h4><div class="sm-table-wrap"><table class="sm-table"><thead><tr><th>Query</th><th>Searches</th><th>Clicks</th><th>CTR</th></tr></thead><tbody>'
+      + (topQ.length ? topQ.slice(0, 10).map(function (q) {
+        var ctrVal = q.ctr != null ? (Number(q.ctr) * 100).toFixed(1) + '%' : '0.0%';
+        return '<tr><td><strong>' + esc(q.keyword || q.query || '—') + '</strong></td><td>' + Number(q.searches || q.count || 0).toLocaleString() + '</td><td>' + Number(q.clicks || 0).toLocaleString() + '</td><td>' + ctrVal + '</td></tr>';
+      }).join('') : '<tr><td colspan="4" class="sm-help">No data for this window yet.</td></tr>')
+      + '</tbody></table></div></div>'
+      + '<div><h4 style="margin:0 0 10px">Zero-Result Queries</h4><div class="sm-table-wrap"><table class="sm-table"><thead><tr><th>Query</th><th>Count</th><th>Quick Fix</th></tr></thead><tbody>'
+      + (zeroQ.length ? zeroQ.slice(0, 10).map(function (q) {
+        var kw = String(q.keyword || q.query || '');
+        return '<tr><td><strong>' + esc(kw || '—') + '</strong></td><td>' + Number(q.count || q.searches || 0).toLocaleString() + '</td>'
+          + '<td style="white-space:nowrap"><button class="sm-btn" style="padding:3px 8px;font-size:11.5px;margin-right:4px" type="button" data-quick-fix="synonyms" data-q="' + esc(kw) + '">+ Synonym</button>'
+          + '<button class="sm-btn" style="padding:3px 8px;font-size:11.5px" type="button" data-quick-fix="redirects" data-q="' + esc(kw) + '">+ Redirect</button></td></tr>';
+      }).join('') : '<tr><td colspan="3" class="sm-help">No zero-result queries in this window.</td></tr>')
+      + '</tbody></table></div></div></div>';
+
+    html += '<div class="sm-grid sm-grid-2">'
+      + '<div><h4 style="margin:0 0 10px">Top Clicked Products</h4><div class="sm-table-wrap"><table class="sm-table"><thead><tr><th>Product</th><th>Clicks</th><th>Top Query</th></tr></thead><tbody>'
+      + (topP.length ? topP.slice(0, 10).map(function (p) {
+        return '<tr><td><strong>' + esc(p.product_name || p.name || ('#' + (p.product_id || ''))) + '</strong></td><td>' + Number(p.clicks || 0).toLocaleString() + '</td><td>' + esc(p.top_keyword || '—') + '</td></tr>';
+      }).join('') : '<tr><td colspan="3" class="sm-help">No product click data yet.</td></tr>')
+      + '</tbody></table></div></div>'
+      + '<div><h4 style="margin:0 0 10px">Revenue by Query</h4><div class="sm-table-wrap"><table class="sm-table"><thead><tr><th>Query</th><th>Orders</th><th>Revenue</th></tr></thead><tbody>'
+      + (revRows.length ? revRows.slice(0, 10).map(function (r) {
+        return '<tr><td><strong>' + esc(r.keyword || r.query || '—') + '</strong></td><td>' + Number(r.orders || 0).toLocaleString() + '</td><td>$' + (Number(r.revenue_cents || 0) / 100).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + '</td></tr>';
+      }).join('') : '<tr><td colspan="3" class="sm-help">No attributed revenue yet.</td></tr>')
+      + '</tbody></table></div></div></div></div>';
+    return html;
+  }
+
+  function renderSettings() {
+    var s = state.config.settings || {};
+    var saveBtnLabel = state.busy ? '<span class="sm-spinner"></span>Saving…' : 'Save Settings';
+    return '<div class="sm-card"><div class="sm-card-head"><div><h3 class="sm-card-title">Search Mode &amp; Schedule</h3><p class="sm-card-sub">Control storefront search rollout and automatic catalog sync.</p></div></div>'
+      + '<div class="sm-grid sm-grid-2">'
+      + '<div class="sm-field"><label class="sm-label">Search Mode</label><select class="sm-select" data-bind="settings.mode" data-section="settings">'
+      + ['off', 'shadow', 'active', 'enforce'].map(function (m) { return '<option value="' + m + '"' + (s.mode === m ? ' selected' : '') + '>' + m.toUpperCase() + '</option>'; }).join('')
+      + '</select>' + errHtml('mode') + '</div>'
+      + '<div class="sm-field"><label class="sm-label">Indexing Schedule</label><select class="sm-select" data-bind="settings.index_schedule" data-section="settings">'
+      + ['hourly', 'every_4h', 'every_12h', 'daily', 'manual'].map(function (v) { return '<option value="' + v + '"' + (s.index_schedule === v ? ' selected' : '') + '>' + v + '</option>'; }).join('')
+      + '</select>' + errHtml('index_schedule') + '</div></div>'
+      + toggleRow('settings.auto_promote', 'Auto-promote after catalog sync', 'Automatically move from Shadow to Active once indexing completes.', 'settings')
+      + toggleRow('settings.enhanced_native', 'Enhanced native search fallback', 'Use improved Zen Cart SQL ranking whenever Seekmodo is in Off/Shadow mode.', 'settings')
+      + toggleRow('settings.show_branding', 'Show "Powered by Seekmodo" badge', 'Display subtle attribution inside the search dropdown.', 'settings')
+      + '<div class="sm-card-foot"><button class="sm-btn" type="button" data-restore="settings">Restore default</button><button class="sm-btn sm-btn-primary" type="button" data-save="settings"' + (state.busy ? ' disabled' : '') + '>' + saveBtnLabel + '</button></div></div>'
+      + '<div class="sm-card"><div class="sm-card-head"><div><h3 class="sm-card-title">Billing &amp; Connection</h3><p class="sm-card-sub">Plan: <strong>' + esc(boot.plan || 'Active') + '</strong> · Status: <strong>' + esc(boot.billingStatus || 'active') + '</strong> · Tenant: <code>' + esc(boot.tenantId || 'unpaired') + '</code></p></div></div>'
+      + '<div style="display:flex;gap:10px;flex-wrap:wrap">'
+      + '<a class="sm-btn" href="' + esc(boot.portalUrl) + '/billing" target="_blank" rel="noopener">Manage Billing ↗</a>'
+      + '<button class="sm-btn" type="button" data-restore="">Reset all plugin settings</button>'
+      + '<button class="sm-btn sm-btn-danger" type="button" id="sm-disconnect-btn">Disconnect Store</button>'
+      + '</div></div>';
+  }
+
+  function renderSearchRanking() {
+    var s = state.config.serp || {};
+    var saveBtnLabel = state.busy ? '<span class="sm-spinner"></span>Saving…' : 'Save Search & Ranking';
+    var left = '<div class="sm-card"><div class="sm-card-head"><div><h3 class="sm-card-title">SERP Layout &amp; Ranking</h3></div></div>'
+      + '<div class="sm-grid sm-grid-2">'
+      + '<div class="sm-field"><label class="sm-label">Stock Policy</label><select class="sm-select" data-bind="serp.stock_policy" data-section="serp">'
+      + '<option value="demote_oos"' + (s.stock_policy === 'demote_oos' ? ' selected' : '') + '>Demote out-of-stock</option>'
+      + '<option value="hide_oos"' + (s.stock_policy === 'hide_oos' ? ' selected' : '') + '>Hide out-of-stock</option>'
+      + '<option value="normal"' + (s.stock_policy === 'normal' ? ' selected' : '') + '>Treat equally</option></select>' + errHtml('stock_policy') + '</div>'
+      + '<div class="sm-field"><label class="sm-label">Default Sort</label><select class="sm-select" data-bind="serp.default_sort" data-section="serp">'
+      + ['relevance', 'price_asc', 'price_desc', 'newest', 'popular'].map(function (v) { return '<option value="' + v + '"' + (s.default_sort === v ? ' selected' : '') + '>' + v + '</option>'; }).join('')
+      + '</select>' + errHtml('default_sort') + '</div></div>'
+      + '<div class="sm-grid sm-grid-2">'
+      + '<div class="sm-field"><label class="sm-label">Desktop Columns</label><input class="sm-input" type="number" min="1" max="6" data-bind="serp.desktop_columns" data-section="serp" value="' + Number(s.desktop_columns || 4) + '">' + errHtml('desktop_columns') + '</div>'
+      + '<div class="sm-field"><label class="sm-label">Mobile Columns</label><input class="sm-input" type="number" min="1" max="4" data-bind="serp.mobile_columns" data-section="serp" value="' + Number(s.mobile_columns || 2) + '">' + errHtml('mobile_columns') + '</div></div>'
+      + toggleRow('serp.typo_tolerance', 'Typo tolerance', 'Automatically match misspellings and close variants.', 'serp')
+      + toggleRow('serp.price_filter', 'Price range filter', 'Show price slider/buckets in SERP facets.', 'serp')
+      + '<div class="sm-field" style="margin-top:12px"><label class="sm-label">No-results Headline</label><input class="sm-input" type="text" data-bind="serp.no_results_title" data-section="serp" value="' + esc(s.no_results_title || '') + '"></div>'
+      + '<div class="sm-field"><label class="sm-label">No-results Body</label><textarea class="sm-textarea" data-bind="serp.no_results_body" data-section="serp">' + esc(s.no_results_body || '') + '</textarea></div>'
+      + '<div class="sm-field"><label class="sm-label">Fallback Queries (comma-separated)</label><input class="sm-input" type="text" placeholder="e.g. brakes, filters, oil" data-bind="serp.fallback_queries" data-section="serp" value="' + esc(s.fallback_queries || '') + '"></div>'
+      + '<div class="sm-field"><label class="sm-label">Custom SERP CSS</label><textarea class="sm-textarea" data-bind="serp.custom_css" data-section="serp">' + esc(s.custom_css || '') + '</textarea></div>'
+      + '<div class="sm-card-foot"><button class="sm-btn" type="button" data-restore="serp">Restore default</button><button class="sm-btn sm-btn-primary" type="button" data-save="serp"' + (state.busy ? ' disabled' : '') + '>' + saveBtnLabel + '</button></div></div>';
+    return '<div class="sm-split-preview">' + left + previewColumn('serp') + '</div>';
+  }
+
+  function renderTypeahead() {
+    var t = state.config.typeahead || {};
+    var saveBtnLabel = state.busy ? '<span class="sm-spinner"></span>Saving…' : 'Save Typeahead';
+    var layouts = [
+      { id: 'split-rail', name: 'Split Rail' },
+      { id: 'grid-cards', name: 'Grid Cards' },
+      { id: 'compact-list', name: 'Compact List' },
+      { id: 'visual-gallery', name: 'Visual Gallery' },
+      { id: 'minimal-bar', name: 'Minimal Bar' }
+    ];
+    var left = '<div class="sm-card"><div class="sm-card-head"><div><h3 class="sm-card-title">Typeahead / Suggest</h3></div></div>'
+      + toggleRow('typeahead.enabled', 'Enable instant typeahead', 'Attach Seekmodo live dropdown to your storefront search box.', 'typeahead')
+      + '<div class="sm-field" style="margin-top:14px"><label class="sm-label">Layout Preset</label><div class="sm-layout-grid">'
+      + layouts.map(function (l) {
+        return '<div class="sm-layout-card ' + (t.layout === l.id ? 'active' : '') + '" data-layout="' + l.id + '"><div class="sm-layout-thumb"><span></span><span></span></div>' + esc(l.name) + '</div>';
+      }).join('')
+      + '</div></div>'
+      + '<div class="sm-grid sm-grid-3">' + colorField('typeahead.bg_color', 'Background', 'typeahead', 'bg_color') + colorField('typeahead.accent_color', 'Accent', 'typeahead', 'accent_color') + colorField('typeahead.text_color', 'Text', 'typeahead', 'text_color') + '</div>'
+      + '<div class="sm-grid sm-grid-2">'
+      + '<div class="sm-field"><label class="sm-label">Border Radius (px)</label><input class="sm-input" type="number" min="0" max="24" data-bind="typeahead.border_radius" data-section="typeahead" value="' + Number(t.border_radius || 10) + '">' + errHtml('border_radius') + '</div>'
+      + '<div class="sm-field"><label class="sm-label">Max Products</label><input class="sm-input" type="number" min="2" max="15" data-bind="typeahead.max_products" data-section="typeahead" value="' + Number(t.max_products || 6) + '">' + errHtml('max_products') + '</div></div>'
+      + '<div class="sm-grid sm-grid-3">'
+      + '<div class="sm-field"><label class="sm-label">Products Heading</label><input class="sm-input" type="text" data-bind="typeahead.header_products" data-section="typeahead" value="' + esc(t.header_products || 'Products') + '"></div>'
+      + '<div class="sm-field"><label class="sm-label">Categories Heading</label><input class="sm-input" type="text" data-bind="typeahead.header_categories" data-section="typeahead" value="' + esc(t.header_categories || 'Categories') + '"></div>'
+      + '<div class="sm-field"><label class="sm-label">Popular Heading</label><input class="sm-input" type="text" data-bind="typeahead.header_popular" data-section="typeahead" value="' + esc(t.header_popular || 'Popular Searches') + '"></div></div>'
+      + toggleRow('typeahead.shadow', 'Drop shadow', 'Display elevation shadow around the dropdown panel.', 'typeahead')
+      + toggleRow('typeahead.show_categories', 'Show Categories block', 'Include matching categories alongside products.', 'typeahead')
+      + toggleRow('typeahead.show_popular', 'Show Popular Searches', 'Suggest trending searches before typing.', 'typeahead')
+      + toggleRow('typeahead.show_recent', 'Show Recent Searches', 'Show the shopper’s recent queries.', 'typeahead')
+      + '<div class="sm-card-foot"><button class="sm-btn" type="button" data-restore="typeahead">Restore default</button><button class="sm-btn sm-btn-primary" type="button" data-save="typeahead"' + (state.busy ? ' disabled' : '') + '>' + saveBtnLabel + '</button></div></div>';
+    return '<div class="sm-split-preview">' + left + previewColumn('typeahead') + '</div>';
+  }
+
+  function renderRecommendations() {
+    var r = state.config.recommendations || {};
+    var saveBtnLabel = state.busy ? '<span class="sm-spinner"></span>Saving…' : 'Save Recommendations';
+    var placements = [
+      { k: 'pdp_related', label: 'PDP Related Products' },
+      { k: 'pdp_also_bought', label: 'PDP Frequently Bought Together' },
+      { k: 'pdp_also_viewed', label: 'PDP Customers Also Viewed' },
+      { k: 'cart_upsell', label: 'Cart Page Upsells' },
+      { k: 'home_trending', label: 'Homepage Trending' }
+    ];
+    var left = '<div class="sm-card"><div class="sm-card-head"><div><h3 class="sm-card-title">Recommendations</h3></div></div>'
+      + toggleRow('recommendations.enabled', 'Enable Recommendations', 'Render Seekmodo product carousels on enabled placements.', 'recommendations')
+      + toggleRow('recommendations.exclude_oos', 'Exclude out-of-stock products', 'Hide unavailable SKUs from carousels.', 'recommendations')
+      + colorField('recommendations.accent_color', 'Accent Color', 'recommendations', 'accent_color')
+      + placements.map(function (pl) {
+        var cfg = r[pl.k] || {};
+        return '<div style="border:1px solid #e2e8f0;border-radius:12px;padding:12px;margin-top:12px">'
+          + toggleRow('recommendations.' + pl.k + '.enabled', pl.label, '', 'recommendations')
+          + '<div class="sm-grid sm-grid-2" style="margin-top:8px">'
+          + '<div class="sm-field"><label class="sm-label">Heading</label><input class="sm-input" type="text" data-bind="recommendations.' + pl.k + '.heading" data-section="recommendations" value="' + esc(cfg.heading || '') + '"></div>'
+          + '<div class="sm-field"><label class="sm-label">Max Items</label><input class="sm-input" type="number" min="1" max="24" data-bind="recommendations.' + pl.k + '.max_items" data-section="recommendations" value="' + Number(cfg.max_items || 8) + '">' + errHtml(pl.k + '.max_items') + '</div></div>'
+          + '<div class="sm-grid sm-grid-2">'
+          + '<div class="sm-field"><label class="sm-label">Desktop Columns</label><input class="sm-input" type="number" min="1" max="6" data-bind="recommendations.' + pl.k + '.desktop_cols" data-section="recommendations" value="' + Number(cfg.desktop_cols || 4) + '">' + errHtml(pl.k + '.desktop_cols') + '</div>'
+          + '<div class="sm-field"><label class="sm-label">Mobile Columns</label><input class="sm-input" type="number" min="1" max="4" data-bind="recommendations.' + pl.k + '.mobile_cols" data-section="recommendations" value="' + Number(cfg.mobile_cols || 2) + '">' + errHtml(pl.k + '.mobile_cols') + '</div></div>'
+          + '</div>';
+      }).join('')
+      + '<div class="sm-card-foot"><button class="sm-btn" type="button" data-restore="recommendations">Restore default</button><button class="sm-btn sm-btn-primary" type="button" data-save="recommendations"' + (state.busy ? ' disabled' : '') + '>' + saveBtnLabel + '</button></div></div>';
+    return '<div class="sm-split-preview">' + left + previewColumn('recommendations') + '</div>';
+  }
+
+  function renderChat() {
+    var ch = state.config.chat || {};
+    var saveBtnLabel = state.busy ? '<span class="sm-spinner"></span>Saving…' : 'Save Ask AI & Chat';
+    var left = '<div class="sm-card"><div class="sm-card-head"><div><h3 class="sm-card-title">Ask AI &amp; Shopper Chat</h3><p class="sm-card-sub">Reply to live conversations and tickets in the centralized Seekmodo Portal.</p></div></div>'
+      + '<div style="display:flex;gap:10px;margin-bottom:16px;flex-wrap:wrap">'
+      + '<a class="sm-btn sm-btn-primary" href="' + esc(boot.portalInboxUrl) + '" target="_blank" rel="noopener">Open Seekmodo Chat Inbox ↗</a>'
+      + '<a class="sm-btn" href="' + esc(boot.portalTicketsUrl) + '" target="_blank" rel="noopener">Open Seekmodo Tickets ↗</a></div>'
+      + toggleRow('chat.ask_ai_enabled', 'Enable Ask AI', 'Catalog-grounded answers with citations and add-to-cart.', 'chat')
+      + toggleRow('chat.shopper_chat_enabled', 'Enable Shopper Chat widget', 'Floating storefront chat launcher with human handoff.', 'chat')
+      + toggleRow('chat.order_lookup_enabled', 'Enable Order Status Lookup', 'Allow shoppers to check order status inside chat.', 'chat')
+      + toggleRow('chat.auto_open', 'Auto-open greeting', 'Automatically open the chat launcher after a delay.', 'chat')
+      + '<div class="sm-grid sm-grid-2" style="margin-top:12px">'
+      + colorField('chat.accent_color', 'Widget Accent Color', 'chat', 'accent_color')
+      + '<div class="sm-field"><label class="sm-label">Widget Corner</label><select class="sm-select" data-bind="chat.corner" data-section="chat">'
+      + '<option value="bottom-right"' + (ch.corner === 'bottom-right' ? ' selected' : '') + '>Bottom right</option>'
+      + '<option value="bottom-left"' + (ch.corner === 'bottom-left' ? ' selected' : '') + '>Bottom left</option></select></div></div>'
+      + '<div class="sm-grid sm-grid-2">'
+      + '<div class="sm-field"><label class="sm-label">Auto-open Delay (seconds)</label><input class="sm-input" type="number" min="0" max="300" data-bind="chat.auto_open_seconds" data-section="chat" value="' + Number(ch.auto_open_seconds || 15) + '">' + errHtml('auto_open_seconds') + '</div>'
+      + '<div class="sm-field"><label class="sm-label">Avatar URL (optional)</label><input class="sm-input" type="text" placeholder="https://…" data-bind="chat.avatar_url" data-section="chat" value="' + esc(ch.avatar_url || '') + '">' + errHtml('avatar_url') + '</div></div>'
+      + '<div class="sm-field"><label class="sm-label">Greeting Message</label><input class="sm-input" type="text" data-bind="chat.greeting" data-section="chat" value="' + esc(ch.greeting || '') + '"></div>'
+      + '<div class="sm-field"><label class="sm-label">Escalation Email</label><input class="sm-input" type="email" data-bind="chat.escalation_email" data-section="chat" value="' + esc(ch.escalation_email || '') + '">' + errHtml('escalation_email') + '</div>'
+      + '<div class="sm-card-foot"><button class="sm-btn" type="button" data-restore="chat">Restore default</button><button class="sm-btn sm-btn-primary" type="button" data-save="chat"' + (state.busy ? ' disabled' : '') + '>' + saveBtnLabel + '</button></div></div>';
+    return '<div class="sm-split-preview">' + left + previewColumn('chat') + '</div>';
+  }
+
+  function renderFitment() {
+    var f = state.config.fitment || {};
+    var saveBtnLabel = state.busy ? '<span class="sm-spinner"></span>Saving…' : 'Save Vehicle Fitment';
+    var cov = state.fitmentStats && state.fitmentStats.coverage;
+    var orp = (state.fitmentStats && state.fitmentStats.orphans && (state.fitmentStats.orphans.rows || state.fitmentStats.orphans)) || [];
+    var statsCard = '<div class="sm-card"><div class="sm-card-head"><div><h3 class="sm-card-title">Fitment Coverage &amp; Orphans</h3><p class="sm-card-sub">Live catalog fitment telemetry from Seekmodo Gateway.</p></div></div>'
+      + (state.fitmentLoading ? '<div class="sm-help"><span class="sm-spinner"></span>Loading fitment stats…</div>' : (
+        cov ? '<div class="sm-grid sm-grid-3" style="margin-bottom:12px">'
+          + '<div class="sm-kpi"><div class="sm-kpi-label">Covered Products</div><div class="sm-kpi-val">' + Number(cov.covered_products || cov.covered || 0).toLocaleString() + '</div></div>'
+          + '<div class="sm-kpi"><div class="sm-kpi-label">Total Products</div><div class="sm-kpi-val">' + Number(cov.total_products || cov.total || 0).toLocaleString() + '</div></div>'
+          + '<div class="sm-kpi"><div class="sm-kpi-label">Orphan SKUs</div><div class="sm-kpi-val">' + (Array.isArray(orp) ? orp.length : 0) + '</div></div></div>'
+          : '<div class="sm-help">No fitment coverage data returned for this store yet.</div>'
+      )) + '</div>';
+
+    var left = '<div class="sm-card"><div class="sm-card-head"><div><h3 class="sm-card-title">Vehicle Fitment (Y/M/M)</h3><p class="sm-card-sub">Configure Year / Make / Model picker placement and filtering behavior.</p></div></div>'
+      + toggleRow('fitment.enabled', 'Enable Vehicle Fitment picker', 'Show Year / Make / Model selector on the storefront.', 'fitment')
+      + '<div class="sm-grid sm-grid-2" style="margin-top:12px">'
+      + '<div class="sm-field"><label class="sm-label">Filter Mode</label><select class="sm-select" data-bind="fitment.filter_mode" data-section="fitment">'
+      + '<option value="strict"' + (f.filter_mode === 'strict' ? ' selected' : '') + '>Strict (matching parts only)</option>'
+      + '<option value="boost"' + (f.filter_mode === 'boost' ? ' selected' : '') + '>Boost matching parts</option>'
+      + '<option value="warn"' + (f.filter_mode === 'warn' ? ' selected' : '') + '>Show fitment badge</option></select></div>'
+      + '<div class="sm-field"><label class="sm-label">Picker Placement</label><select class="sm-select" data-bind="fitment.picker_placement" data-section="fitment">'
+      + '<option value="header"' + (f.picker_placement === 'header' ? ' selected' : '') + '>Header bar</option>'
+      + '<option value="below_nav"' + (f.picker_placement === 'below_nav' ? ' selected' : '') + '>Below navigation</option>'
+      + '<option value="sidebar"' + (f.picker_placement === 'sidebar' ? ' selected' : '') + '>Sidebar</option></select></div></div>'
+      + '<div class="sm-card-foot"><button class="sm-btn" type="button" data-restore="fitment">Restore default</button><button class="sm-btn sm-btn-primary" type="button" data-save="fitment"' + (state.busy ? ' disabled' : '') + '>' + saveBtnLabel + '</button></div></div>'
+      + statsCard;
+    return '<div class="sm-split-preview">' + left + previewColumn('fitment') + '</div>';
+  }
+
+  function merchFormHtml() {
+    var tab = state.merchTab;
+    var pre = state.merchPrefill || '';
+    var ed = state.merchEditing || {};
+    var fields = '';
+    if (tab === 'synonyms') {
+      fields = '<div class="sm-field"><label class="sm-label">Root / Term</label><input class="sm-input" name="root" value="' + esc(ed.root || pre) + '" placeholder="e.g. brake pad"></div>'
+        + '<div class="sm-field"><label class="sm-label">Synonyms (comma-separated)</label><input class="sm-input" name="synonyms" value="' + esc(Array.isArray(ed.synonyms) ? ed.synonyms.join(', ') : (ed.synonyms || '')) + '" placeholder="brake pads, disc pads"></div>';
+    } else if (tab === 'redirects') {
+      fields = '<div class="sm-field"><label class="sm-label">Query</label><input class="sm-input" name="query" value="' + esc(ed.query || pre) + '" placeholder="e.g. shipping policy"></div>'
+        + '<div class="sm-field"><label class="sm-label">Target URL</label><input class="sm-input" name="url" value="' + esc(ed.url || ed.target_url || '') + '" placeholder="https://… or /shipping"></div>';
+    } else if (tab === 'pins' || tab === 'deboosts') {
+      fields = '<div class="sm-field"><label class="sm-label">Query</label><input class="sm-input" name="query" value="' + esc(ed.query || pre) + '" placeholder="e.g. oil filter"></div>'
+        + '<div class="sm-field"><label class="sm-label">Product ID(s) (comma-separated)</label><input class="sm-input" name="product_ids" value="' + esc(Array.isArray(ed.product_ids) ? ed.product_ids.join(', ') : (ed.product_id || '')) + '" placeholder="123, 456"></div>';
+    } else {
+      fields = '<div class="sm-field"><label class="sm-label">Query / Trigger</label><input class="sm-input" name="query" value="' + esc(ed.query || pre) + '" placeholder="e.g. winter"></div>'
+        + '<div class="sm-field"><label class="sm-label">Banner Title</label><input class="sm-input" name="title" value="' + esc(ed.title || '') + '" placeholder="Winter Sale — 20% Off"></div>'
+        + '<div class="sm-field"><label class="sm-label">Link URL</label><input class="sm-input" name="url" value="' + esc(ed.url || '') + '" placeholder="/specials"></div>';
+    }
+    return '<form class="sm-merch-form" id="sm-merch-form">' + fields
+      + '<button class="sm-btn sm-btn-primary" type="submit">' + (state.merchEditing ? 'Update Rule' : '+ Add Rule') + '</button>'
+      + (state.merchEditing ? '<button class="sm-btn" type="button" id="sm-merch-cancel">Cancel</button>' : '')
+      + '</form>';
+  }
+
+  function renderMerchandising() {
+    var tabs = ['synonyms', 'pins', 'deboosts', 'redirects', 'banners'];
+    var items = Array.isArray(state.merchItems) ? state.merchItems : [];
+    var tableHtml = '';
+    if (state.merchError) {
+      tableHtml = '<div class="sm-banner warn">' + esc(state.merchError) + '</div>';
+    } else if (state.merchLoading) {
+      tableHtml = '<div class="sm-help" style="padding:16px 0"><span class="sm-spinner"></span>Loading ' + esc(state.merchTab) + '…</div>';
+    } else if (!items.length) {
+      tableHtml = '<div class="sm-help" style="padding:16px 0">No ' + esc(state.merchTab) + ' configured yet. Add one above.</div>';
+    } else {
+      tableHtml = '<div class="sm-table-wrap"><table class="sm-table"><thead><tr><th>Rule / Query</th><th>Details</th><th style="width:140px">Actions</th></tr></thead><tbody>'
+        + items.map(function (it, idx) {
+          var keyLabel = it.query || it.root || it.id || ('Rule #' + (idx + 1));
+          var detail = it.synonyms ? (Array.isArray(it.synonyms) ? it.synonyms.join(', ') : it.synonyms)
+            : (it.url || it.target_url || (it.product_ids ? (Array.isArray(it.product_ids) ? it.product_ids.join(', ') : it.product_ids) : (it.title || JSON.stringify(it))));
+          return '<tr><td><strong>' + esc(keyLabel) + '</strong></td><td>' + esc(detail) + '</td>'
+            + '<td style="white-space:nowrap"><button class="sm-btn" style="padding:4px 8px;font-size:12px;margin-right:4px" type="button" data-merch-edit="' + idx + '">Edit</button>'
+            + '<button class="sm-btn sm-btn-danger" style="padding:4px 8px;font-size:12px" type="button" data-merch-del="' + idx + '">Delete</button></td></tr>';
+        }).join('')
+        + '</tbody></table></div>';
+    }
+
+    return '<div class="sm-card"><div class="sm-tabs">'
+      + tabs.map(function (t) {
+        var cnt = state.merchCounts[t];
+        return '<button type="button" class="sm-tab ' + (state.merchTab === t ? 'active' : '') + '" data-merch-tab="' + t + '">'
+          + t.charAt(0).toUpperCase() + t.slice(1)
+          + (cnt !== undefined ? '<span class="sm-tab-count">' + cnt + '</span>' : '')
+          + '</button>';
+      }).join('')
+      + '</div>'
+      + (!boot.isPaired ? '<div class="sm-help">Pair your store to manage merchandising rules.</div>' : (merchFormHtml() + tableHtml))
+      + '</div>';
+  }
+
+  function renderInstall() {
+    var checks = (state.installHealth && state.installHealth.checks) || [];
+    return '<div class="sm-card"><div class="sm-card-head"><div><h3 class="sm-card-title">Guided Installation Setup</h3><p class="sm-card-sub">Step-by-step verification for your Zen Cart storefront.</p></div>'
+      + '<button class="sm-btn" type="button" id="sm-check-conn-inline">Run Health Check</button></div>'
+      + '<div class="sm-grid sm-grid-3" style="margin-bottom:16px">'
+      + '<div class="sm-kpi"><div class="sm-kpi-label">Step 1</div><div class="sm-kpi-val" style="font-size:16px">Runtime &amp; Shims</div><div class="sm-kpi-meta">' + (boot.sodiumOk ? 'PHP sodium OK' : 'PHP sodium missing') + '</div></div>'
+      + '<div class="sm-kpi"><div class="sm-kpi-label">Step 2</div><div class="sm-kpi-val" style="font-size:16px">Gateway Pairing</div><div class="sm-kpi-meta">' + (boot.isPaired ? 'Paired (' + esc(boot.tenantId) + ')' : 'Not paired yet') + '</div></div>'
+      + '<div class="sm-kpi"><div class="sm-kpi-label">Step 3</div><div class="sm-kpi-val" style="font-size:16px">Rollout Mode</div><div class="sm-kpi-meta">' + esc(state.mode.toUpperCase()) + '</div></div></div>'
+      + (checks.length ? '<div style="margin-bottom:16px">' + checks.map(function (c) {
+        var badge = c.status === 'ok' ? 'ok' : (c.status === 'warn' ? 'warn' : 'off');
+        return '<div style="display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid #f1f5f9"><div><strong>' + esc(c.title) + '</strong> <span class="sm-help">' + esc(c.detail) + '</span></div><span class="sm-badge ' + badge + '">' + esc(c.status.toUpperCase()) + '</span></div>';
+      }).join('') + '</div>' : '')
+      + '<div style="display:flex;gap:10px;flex-wrap:wrap">'
+      + '<button class="sm-btn" type="button" data-mode="shadow">Switch to Shadow</button>'
+      + '<button class="sm-btn sm-btn-primary" type="button" data-mode="active">Switch to Active</button>'
+      + '<button class="sm-btn" type="button" data-mode="enforce">Switch to Enforce</button>'
+      + '</div></div>';
+  }
+
+  function renderIndexing() {
+    var sched = (state.config.settings && state.config.settings.index_schedule) || 'daily';
+    return '<div class="sm-card"><div class="sm-card-head"><div><h3 class="sm-card-title">Catalog Indexing &amp; Sync</h3><p class="sm-card-sub">Keep your Zen Cart catalog synchronized with Seekmodo.</p></div></div>'
+      + '<div class="sm-grid sm-grid-2" style="margin-bottom:16px">'
+      + '<div class="sm-kpi"><div class="sm-kpi-label">Last Indexed</div><div class="sm-kpi-val" style="font-size:18px">' + esc(state.lastIndexedAt || 'Not recorded yet') + '</div><div class="sm-kpi-meta">From NUMINIX_TYPESENSE_LAST_INDEXED_AT</div></div>'
+      + '<div class="sm-kpi"><div class="sm-kpi-label">Schedule</div><div class="sm-kpi-val" style="font-size:18px;text-transform:capitalize">' + esc(sched) + '</div><div class="sm-kpi-meta">Auto-sync cadence</div></div></div>'
+      + '<div style="display:flex;gap:10px;flex-wrap:wrap">'
+      + '<button class="sm-btn sm-btn-primary" type="button" id="sm-reindex-btn"' + (state.reindexing ? ' disabled' : '') + '>' + (state.reindexing ? '<span class="sm-spinner"></span>Triggering…' : 'Run Full Reindex') + '</button>'
+      + '<button class="sm-btn" type="button" id="sm-refresh-snap-btn">Refresh Gateway Snapshot</button>'
+      + '</div></div>';
   }
 
   function renderPageBody() {
-    var cfg = state.config;
-    var paired = !!boot.isPaired;
-
-    if (state.page === 'overview') {
-      var mode = (cfg.settings && cfg.settings.mode) || boot.mode || 'off';
-      return (boot.updateAvailable ? '<div class="sm-banner ok"><div><strong>Update available:</strong> Seekmodo ' + esc(boot.latestVersion) + ' is ready (installed: ' + esc(boot.currentVersion) + ').</div>'
-        + '<form method="post" style="margin:0"><input type="hidden" name="securityToken" value="' + esc(boot.securityToken) + '"><input type="hidden" name="action" value="apply_update"><button class="sm-btn sm-btn-primary sm-btn-sm" type="submit">Upgrade now</button></form></div>' : '')
-        + (!boot.sodiumOk ? '<div class="sm-banner err"><div><strong>PHP sodium extension missing:</strong> Required for Seekmodo pairing. Install <code>php-sodium</code> on this server.</div></div>' : '')
-        + '<div class="sm-card">'
-        + '<div class="sm-card-head"><div><div class="sm-card-title">' + (paired ? 'Connected to Seekmodo' : 'Connect your Zen Cart store to Seekmodo') + '</div>'
-        + '<div class="sm-card-sub">' + (paired ? ('Tenant ID: <span class="sm-mono">' + esc(boot.tenantId) + '</span> · Plan: <strong>' + esc(boot.plan || 'Active') + '</strong>') : 'Pair in one click to enable AI search, typeahead, recommendations, and Ask AI. Enhanced Native search works even before pairing.') + '</div></div>'
-        + '<div style="display:flex;gap:8px;flex-wrap:wrap">'
-        + (paired
-          ? '<a class="sm-btn" href="' + esc(boot.portalInboxUrl) + '" target="_blank" rel="noopener">Seekmodo Chat Inbox ↗</a>'
-            + '<a class="sm-btn" href="' + esc(boot.portalTicketsUrl) + '" target="_blank" rel="noopener">Seekmodo Tickets ↗</a>'
-            + '<a class="sm-btn sm-btn-primary" href="' + esc(boot.portalUrl) + '" target="_blank" rel="noopener">Open Seekmodo Portal ↗</a>'
-          : '<form method="post" style="margin:0"><input type="hidden" name="securityToken" value="' + esc(boot.securityToken) + '"><input type="hidden" name="action" value="pair"><button class="sm-btn sm-btn-gradient" type="submit">Connect to Seekmodo</button></form>')
-        + '</div></div></div>'
-        + '<div class="sm-grid-4" style="margin-top:18px">'
-        + '<div class="sm-kpi" data-nav="settings"><div class="sm-kpi-label">Search Mode</div><div class="sm-kpi-val">' + esc(mode.toUpperCase()) + '</div><div class="sm-kpi-meta">FSM: ' + esc(boot.autoState || 'bootstrap') + '</div></div>'
-        + '<div class="sm-kpi" data-nav="indexing"><div class="sm-kpi-label">Index Schedule</div><div class="sm-kpi-val">' + esc((cfg.settings && cfg.settings.index_schedule) || 'daily') + '</div><div class="sm-kpi-meta">Click to run full reindex</div></div>'
-        + '<div class="sm-kpi" data-nav="install"><div class="sm-kpi-label">Storefront Shims</div><div class="sm-kpi-val">' + esc((state.installHealth && state.installHealth.present_shims ? state.installHealth.present_shims.length : 4) + '/4') + '</div><div class="sm-kpi-meta">Zero core template edits</div></div>'
-        + '<div class="sm-kpi" data-nav="analytics"><div class="sm-kpi-label">Connector Version</div><div class="sm-kpi-val">' + esc(boot.currentVersion) + '</div><div class="sm-kpi-meta">' + (boot.apcuOk ? 'APCu cache active' : 'APCu not loaded') + '</div></div>'
-        + '</div>'
-        + '<div class="sm-card" style="margin-top:18px"><div class="sm-card-head"><div><div class="sm-card-title">Active Features</div><div class="sm-card-sub">Click any feature to customize appearance and behavior</div></div></div>'
-        + '<div class="sm-grid-3">'
-        + featureTile('Typeahead / Suggest', !!(cfg.typeahead && cfg.typeahead.enabled), 'typeahead', 'Layout: ' + ((cfg.typeahead && cfg.typeahead.layout) || 'split-rail'))
-        + featureTile('Recommendations', !!(cfg.recommendations && cfg.recommendations.enabled), 'recommendations', 'PDP, Cart & Trending placements')
-        + featureTile('Ask AI & Shopper Chat', !!(cfg.chat && (cfg.chat.ask_ai_enabled || cfg.chat.shopper_chat_enabled)), 'chat', 'Storefront assistant + centralized Inbox')
-        + featureTile('Vehicle Fitment', !!(cfg.fitment && cfg.fitment.enabled), 'fitment', 'YMM picker & VIN lookup')
-        + featureTile('Enhanced Native', !!(cfg.settings && cfg.settings.enhanced_native), 'settings', 'Automatic local fallback')
-        + featureTile('Merchandising', paired, 'merchandising', 'Synonyms, Pins, Redirects & Banners')
-        + '</div></div>';
+    if (state.unauthorized && state.page !== 'overview' && state.page !== 'install') {
+      return '<div class="sm-banner warn"><div><strong>Gateway authorization failed (401).</strong> Your store credentials may have been rotated. Re-pair your store to restore access.</div>'
+        + '<form method="post"><input type="hidden" name="securityToken" value="' + esc(boot.securityToken) + '"><input type="hidden" name="action" value="pair"><button class="sm-btn sm-btn-primary" type="submit">Re-pair Store</button></form></div>';
     }
+    var unpairedBanner = (!boot.isPaired && state.page !== 'overview')
+      ? '<div class="sm-banner warn"><div><strong>Not connected to Seekmodo.</strong> Pair your store to sync settings, analytics, and merchandising rules.</div>'
+        + '<form method="post"><input type="hidden" name="securityToken" value="' + esc(boot.securityToken) + '"><input type="hidden" name="action" value="pair"><button class="sm-btn sm-btn-primary" type="submit">Pair Now</button></form></div>'
+      : '';
 
-    if (state.page === 'analytics') {
-      var d = state.analyticsData;
-      var loadingA = paired && d === null;
-      var dataA = d || {};
-      var tq = (dataA.top_queries && (dataA.top_queries.rows || dataA.top_queries.queries || dataA.top_queries.items || (Array.isArray(dataA.top_queries) ? dataA.top_queries : []))) || [];
-      var zr = (dataA.zero_results && (dataA.zero_results.rows || dataA.zero_results.queries || dataA.zero_results.items || (Array.isArray(dataA.zero_results) ? dataA.zero_results : []))) || [];
-      var tp = (dataA.top_products && (dataA.top_products.rows || dataA.top_products.products || dataA.top_products.items || (Array.isArray(dataA.top_products) ? dataA.top_products : []))) || [];
-      var revRows = (dataA.revenue && (dataA.revenue.rows || dataA.revenue.queries || [])) || [];
-      var st = dataA.search_types || {};
-      var totalSearches = Number(st.total || 0) || tq.reduce(function (a, x) { return a + Number(x.search_count || x.count || x.searches || 0); }, 0);
-      var totalClicks = tq.reduce(function (a, x) { return a + Number(x.click_count || x.clicks || 0); }, 0);
-      var avgCtr = totalSearches > 0 ? ((totalClicks / totalSearches) * 100).toFixed(1) + '%' : '0.0%';
-      var totalZero = zr.reduce(function (a, x) { return a + Number(x.count || x.search_count || 0); }, 0);
-      var zeroRate = totalSearches > 0 ? ((totalZero / totalSearches) * 100).toFixed(1) + '%' : '0.0%';
-      var revCents = (dataA.revenue && dataA.revenue.totals && dataA.revenue.totals.revenue_cents != null)
-        ? Number(dataA.revenue.totals.revenue_cents)
-        : revRows.reduce(function (a, r) { return a + Number(r.revenue_cents || 0); }, 0);
-      var revOrders = (dataA.revenue && dataA.revenue.totals && dataA.revenue.totals.orders != null)
-        ? Number(dataA.revenue.totals.orders)
-        : revRows.reduce(function (a, r) { return a + Number(r.orders || r.conversions || 0); }, 0);
-      var revStr = '$' + (revCents / 100).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-      return '<div class="sm-card"><div class="sm-card-head"><div><div class="sm-card-title">Search Analytics (' + esc(state.analyticsWindow) + ')</div><div class="sm-card-sub">Live metrics from Seekmodo Gateway</div></div>'
-        + '<div style="display:flex;gap:8px;align-items:center">'
-        + '<div class="sm-seg">'
-        + ['7d', '30d', '90d'].map(function (w) { return '<button type="button" data-analytics-window="' + w + '" class="' + (state.analyticsWindow === w ? 'active' : '') + '">' + w + '</button>'; }).join('')
-        + '</div>'
-        + '<a class="sm-btn sm-btn-sm" href="' + esc(boot.portalUrl) + '/analytics" target="_blank" rel="noopener">Full Analytics ↗</a>'
-        + '</div></div>'
-        + (!paired ? '<div class="sm-banner warn">Pair your store with Seekmodo to view live search analytics.</div>' : '')
-        + (loadingA ? '<p style="color:#64748b;padding:12px 0">Loading live analytics from Seekmodo Gateway...</p>' : (
-          '<div class="sm-grid-4" style="margin-bottom:20px">'
-          + '<div class="sm-kpi"><div class="sm-kpi-label">Total Searches</div><div class="sm-kpi-val">' + totalSearches.toLocaleString() + '</div><div class="sm-kpi-meta">Keyword: ' + Number((st.keyword && typeof st.keyword === 'object') ? (st.keyword.search_count || 0) : (st.keyword || 0)).toLocaleString() + ' · Vehicle: ' + Number((st.vehicle && typeof st.vehicle === 'object') ? (st.vehicle.search_count || 0) : (st.vehicle || 0)).toLocaleString() + ' · Hybrid: ' + Number((st.hybrid && typeof st.hybrid === 'object') ? (st.hybrid.search_count || 0) : (st.hybrid || 0)).toLocaleString() + '</div></div>'
-          + '<div class="sm-kpi"><div class="sm-kpi-label">Click-Through Rate</div><div class="sm-kpi-val">' + esc(avgCtr) + '</div><div class="sm-kpi-meta">' + totalClicks.toLocaleString() + ' tracked clicks</div></div>'
-          + '<div class="sm-kpi"><div class="sm-kpi-label">Zero-Result Rate</div><div class="sm-kpi-val">' + esc(zeroRate) + '</div><div class="sm-kpi-meta">' + zr.length + ' unique zero-result queries</div></div>'
-          + '<div class="sm-kpi"><div class="sm-kpi-label">Attributed Revenue</div><div class="sm-kpi-val">' + esc(revStr) + '</div><div class="sm-kpi-meta">' + revOrders.toLocaleString() + ' orders attributed</div></div>'
-          + '</div>'
-          + '<div class="sm-grid-2">'
-          + '<div><h4 style="margin-bottom:10px">Top Search Queries</h4>' + renderSimpleTable(['Query', 'Searches', 'Clicks', 'CTR'], tq.slice(0, 10).map(function (x) {
-            var ctrN = Number(x.ctr || 0);
-            var ctrPct = (ctrN <= 1 ? ctrN * 100 : ctrN).toFixed(1) + '%';
-            return [x.keyword || x.query || x.q || '-', Number(x.search_count || x.count || x.searches || 0).toLocaleString(), Number(x.click_count || x.clicks || 0).toLocaleString(), ctrPct];
-          })) + '</div>'
-          + '<div><h4 style="margin-bottom:10px">Zero-Result Queries</h4>' + renderSimpleTable(['Query', 'Count', 'Last Seen'], zr.slice(0, 10).map(function (x) {
-            return [x.keyword || x.query || x.q || '-', Number(x.count || x.search_count || x.searches || 0).toLocaleString(), (x.last_seen_at || '').slice(0, 10) || '-'];
-          })) + '</div>'
-          + '</div>'
-          + '<div class="sm-grid-2" style="margin-top:22px">'
-          + '<div><h4 style="margin-bottom:10px">Top Clicked Products</h4>' + renderSimpleTable(['Product', 'SKU', 'Clicks'], tp.slice(0, 10).map(function (x) {
-            return [x.title || ('Product #' + (x.product_id || '')), x.sku || '-', Number(x.click_count || x.clicks || 0).toLocaleString()];
-          })) + '</div>'
-          + '<div><h4 style="margin-bottom:10px">Revenue by Query</h4>' + renderSimpleTable(['Query', 'Orders', 'Revenue'], revRows.slice(0, 10).map(function (x) {
-            return [x.keyword || x.query || '-', Number(x.orders || x.conversions || 0).toLocaleString(), '$' + (Number(x.revenue_cents || 0) / 100).toFixed(2)];
-          })) + '</div>'
-          + '</div>'
-        ))
-        + '</div>';
+    var body = '';
+    switch (state.page) {
+      case 'overview': body = renderOverview(); break;
+      case 'analytics': body = renderAnalytics(); break;
+      case 'settings': body = renderSettings(); break;
+      case 'search-ranking': body = renderSearchRanking(); break;
+      case 'typeahead': body = renderTypeahead(); break;
+      case 'recommendations': body = renderRecommendations(); break;
+      case 'chat': body = renderChat(); break;
+      case 'vehicle-fitment': body = renderFitment(); break;
+      case 'merchandising': body = renderMerchandising(); break;
+      case 'install': body = renderInstall(); break;
+      case 'indexing': body = renderIndexing(); break;
+      default: body = renderOverview(); break;
     }
-
-    if (state.page === 'settings') {
-      return '<div class="sm-card"><div class="sm-card-head"><div><div class="sm-card-title">General & Search Rollout</div><div class="sm-card-sub">Core connector settings synced with Zen Cart configuration and Seekmodo Gateway</div></div></div>'
-        + '<div class="sm-grid-2">'
-        + '<div class="sm-field"><label>Storefront Origin URL</label><input class="sm-input" type="text" data-bind="settings.storefront_origin" value="' + esc(cfg.settings.storefront_origin) + '"></div>'
-        + '<div class="sm-field"><label>Search Mode</label><select class="sm-select" data-bind="settings.mode">'
-        + ['off', 'shadow', 'active', 'enforce'].map(function (m) { return '<option value="' + m + '" ' + (cfg.settings.mode === m ? 'selected' : '') + '>' + m.toUpperCase() + '</option>'; }).join('')
-        + '</select></div></div>'
-        + renderToggle('settings.auto_promote', 'Auto-promote (Shadow → Enforce)', 'Automatically promote when gateway health is verified and auto-demote on sustained failures.')
-        + renderToggle('settings.enhanced_native', 'Enhanced Native (Free Fallback)', 'Use local Zen Cart catalog suggest when unpaired or if the gateway is unreachable.')
-        + renderToggle('settings.show_branding', 'Show Seekmodo Branding', 'Display subtle Powered by Seekmodo attribution in widgets.')
-        + '<div class="sm-card-foot"><button type="button" class="sm-btn" data-restore="settings">Restore default</button>'
-        + '<button type="button" class="sm-btn sm-btn-primary" data-save="Settings">Save settings</button></div></div>'
-        + '<div class="sm-card"><div class="sm-card-head"><div><div class="sm-card-title">Danger Zone</div><div class="sm-card-sub">Disconnect this Zen Cart store from Seekmodo</div></div></div>'
-        + '<button type="button" class="sm-btn sm-btn-danger" id="sm-btn-disconnect">Disconnect Seekmodo Tenant</button></div>';
-    }
-
-    if (state.page === 'serp') {
-      return '<div class="sm-split-preview"><div class="sm-card"><div class="sm-card-head"><div><div class="sm-card-title">SERP Layout & Ranking</div><div class="sm-card-sub">Customize storefront search results grid, stock policy, and empty state</div></div></div>'
-        + '<div class="sm-grid-2">'
-        + '<div class="sm-field"><label>Desktop Columns</label><select class="sm-select" data-bind-int="serp.desktop_cols">' + [2, 3, 4, 5].map(function (n) { return '<option value="' + n + '" ' + (cfg.serp.desktop_cols == n ? 'selected' : '') + '>' + n + ' columns</option>'; }).join('') + '</select></div>'
-        + '<div class="sm-field"><label>Mobile Columns</label><select class="sm-select" data-bind-int="serp.mobile_cols">' + [1, 2].map(function (n) { return '<option value="' + n + '" ' + (cfg.serp.mobile_cols == n ? 'selected' : '') + '>' + n + ' column' + (n > 1 ? 's' : '') + '</option>'; }).join('') + '</select></div>'
-        + '<div class="sm-field"><label>Default Sort</label><select class="sm-select" data-bind="serp.default_sort">' + ['relevance', 'price_asc', 'price_desc', 'newest', 'best_selling'].map(function (v) { return '<option value="' + v + '" ' + (cfg.serp.default_sort === v ? 'selected' : '') + '>' + v.replace('_', ' ') + '</option>'; }).join('') + '</select></div>'
-        + '<div class="sm-field"><label>Stock Availability Policy</label><select class="sm-select" data-bind="serp.stock_policy">' + ['demote_unpurchasable', 'demote_all_oos', 'exclude_unpurchasable', 'exclude_all_oos', 'off'].map(function (v) { return '<option value="' + v + '" ' + (cfg.serp.stock_policy === v ? 'selected' : '') + '>' + v + '</option>'; }).join('') + '</select></div>'
-        + '</div>'
-        + renderToggle('serp.typo_tolerance', 'Typo Tolerance', 'Automatically recover from shopper misspellings.')
-        + renderToggle('serp.semantic_search', 'Semantic / Vector Search', 'Blend conceptual relevance with keyword matching.')
-        + renderToggle('serp.price_filter', 'Price Range Filter', 'Show interactive price range facet on SERP.')
-        + renderToggle('serp.show_more', 'Show More Pagination', 'Load additional results inline without full page reloads.')
-        + '<div class="sm-field" style="margin-top:12px"><label>No-Results Headline</label><input class="sm-input" type="text" data-bind="serp.empty_headline" value="' + esc(cfg.serp.empty_headline) + '"></div>'
-        + '<div class="sm-field"><label>No-Results Body Copy</label><textarea class="sm-textarea" data-bind="serp.empty_body">' + esc(cfg.serp.empty_body) + '</textarea></div>'
-        + '<div class="sm-field"><label>Custom CSS Override</label><textarea class="sm-textarea sm-mono" data-bind="serp.custom_css" placeholder=".seekmodo-serp { ... }">' + esc(cfg.serp.custom_css) + '</textarea></div>'
-        + '<div class="sm-card-foot"><button type="button" class="sm-btn" data-restore="serp">Restore default</button>'
-        + '<button type="button" class="sm-btn sm-btn-primary" data-save="Search & Ranking">Save changes</button></div></div>'
-        + renderPreviewCard('serp') + '</div>';
-    }
-
-    if (state.page === 'typeahead') {
-      var layouts = ['split-rail', 'cinema-grid', 'command-bar', 'magazine', 'classic'];
-      return '<div class="sm-split-preview"><div class="sm-card"><div class="sm-card-head"><div><div class="sm-card-title">Typeahead / Suggest Widget</div><div class="sm-card-sub">Visual layout picker, theme tokens, and content toggles</div></div></div>'
-        + renderToggle('typeahead.enabled', 'Enable Storefront Typeahead', 'Show instant product & category suggestions as shoppers type.')
-        + '<div class="sm-field" style="margin-top:14px"><label>Visual Layout</label><div class="sm-layout-grid">'
-        + layouts.map(function (l) {
-          return '<button type="button" class="sm-layout-card ' + (cfg.typeahead.layout === l ? 'active' : '') + '" data-layout="' + l + '">'
-            + '<div class="sm-layout-thumb"><span></span><span></span></div><b>' + l + '</b></button>';
-        }).join('')
-        + '</div></div>'
-        + '<div class="sm-grid-2">'
-        + renderColorField('typeahead.accent_color', 'Accent Color')
-        + renderColorField('typeahead.surface_color', 'Surface Color')
-        + '<div class="sm-field"><label>Input Placeholder</label><input class="sm-input" type="text" data-bind="typeahead.placeholder" value="' + esc(cfg.typeahead.placeholder) + '"></div>'
-        + '<div class="sm-field"><label>View All Button Label</label><input class="sm-input" type="text" data-bind="typeahead.view_all_label" value="' + esc(cfg.typeahead.view_all_label) + '"></div>'
-        + '<div class="sm-field"><label>Max Products</label><input class="sm-input" type="number" min="2" max="15" data-bind-int="typeahead.max_products" value="' + esc(cfg.typeahead.max_products) + '"></div>'
-        + '<div class="sm-field"><label>Border Radius (px)</label><input class="sm-input" type="number" min="0" max="24" data-bind-int="typeahead.border_radius" value="' + esc(cfg.typeahead.border_radius) + '"></div>'
-        + '</div>'
-        + renderToggle('typeahead.show_prices', 'Show Prices', '')
-        + renderToggle('typeahead.show_thumbnails', 'Show Product Thumbnails', '')
-        + renderToggle('typeahead.show_sku', 'Show SKU / Model', '')
-        + renderToggle('typeahead.show_categories', 'Show Categories', '')
-        + renderToggle('typeahead.show_popular', 'Show Popular Searches', '')
-        + renderToggle('typeahead.show_branding', 'Show Seekmodo Branding', '')
-        + '<div class="sm-card-foot"><button type="button" class="sm-btn" data-restore="typeahead">Restore default</button>'
-        + '<button type="button" class="sm-btn sm-btn-primary" data-save="Typeahead">Save changes</button></div></div>'
-        + renderPreviewCard('typeahead') + '</div>';
-    }
-
-    if (state.page === 'recommendations') {
-      var pl = (cfg.recommendations && cfg.recommendations.placements) || {};
-      var placementKeys = [
-        ['pdp_related', 'PDP — Related Products'],
-        ['pdp_also_bought', 'PDP — Frequently Bought Together'],
-        ['pdp_also_viewed', 'PDP — Customers Also Viewed'],
-        ['cart_cross_sell', 'Cart — Cross-Sell'],
-        ['home_trending', 'Homepage / Category — Trending']
-      ];
-      return '<div class="sm-split-preview"><div class="sm-card"><div class="sm-card-head"><div><div class="sm-card-title">Recommendations Placements</div><div class="sm-card-sub">Enable and customize each storefront carousel</div></div></div>'
-        + renderToggle('recommendations.enabled', 'Enable Storefront Recommendations', 'Render recommendation carousels via numinix_seekmodo_recommend.php.')
-        + renderToggle('recommendations.exclude_oos', 'Exclude Out-of-Stock Products', 'Hide unavailable items from recommendation rails.')
-        + '<div style="margin-top:12px">' + renderColorField('recommendations.accent_color', 'Accent Color') + '</div>'
-        + placementKeys.map(function (pair) {
-          var k = pair[0], title = pair[1], item = pl[k] || {};
-          return '<div style="border:1px solid #e2e9ee;border-radius:12px;padding:12px 14px;margin-top:12px">'
-            + renderToggle('recommendations.placements.' + k + '.enabled', title, '')
-            + '<div class="sm-grid-2" style="margin-top:8px">'
-            + '<div class="sm-field" style="margin-bottom:0"><label>Heading</label><input class="sm-input" type="text" data-bind="recommendations.placements.' + k + '.heading" value="' + esc(item.heading || '') + '"></div>'
-            + '<div class="sm-field" style="margin-bottom:0"><label>Max Items</label><input class="sm-input" type="number" min="2" max="16" data-bind-int="recommendations.placements.' + k + '.max_items" value="' + esc(item.max_items || 4) + '"></div>'
-            + '</div></div>';
-        }).join('')
-        + '<div class="sm-card-foot"><button type="button" class="sm-btn" data-restore="recommendations">Restore default</button>'
-        + '<button type="button" class="sm-btn sm-btn-primary" data-save="Recommendations">Save changes</button></div></div>'
-        + renderPreviewCard('recommendations') + '</div>';
-    }
-
-    if (state.page === 'chat') {
-      return '<div class="sm-split-preview"><div class="sm-card"><div class="sm-card-head"><div><div class="sm-card-title">Storefront Ask AI & Shopper Chat</div><div class="sm-card-sub">Live agent replies & ticket management live in the centralized Seekmodo Portal</div></div>'
-        + '<div style="display:flex;gap:8px;flex-wrap:wrap">'
-        + '<a class="sm-btn sm-btn-sm" href="' + esc(boot.portalInboxUrl) + '" target="_blank" rel="noopener">Seekmodo Chat Inbox ↗</a>'
-        + '<a class="sm-btn sm-btn-sm" href="' + esc(boot.portalTicketsUrl) + '" target="_blank" rel="noopener">Seekmodo Tickets ↗</a>'
-        + '</div></div>'
-        + renderToggle('chat.ask_ai_enabled', 'Enable Ask AI (Product Q&A)', 'Let shoppers ask natural-language questions on product and search pages.')
-        + renderToggle('chat.shopper_chat_enabled', 'Enable Shopper Chat Widget', 'Show the floating storefront conversational assistant.')
-        + '<div class="sm-grid-2" style="margin-top:12px">'
-        + renderColorField('chat.launcher_color', 'Launcher Color')
-        + renderColorField('chat.accent_color', 'Accent Color')
-        + '<div class="sm-field"><label>Corner Position</label><select class="sm-select" data-bind="chat.corner"><option value="bottom-right" ' + (cfg.chat.corner === 'bottom-right' ? 'selected' : '') + '>Bottom Right</option><option value="bottom-left" ' + (cfg.chat.corner === 'bottom-left' ? 'selected' : '') + '>Bottom Left</option></select></div>'
-        + '<div class="sm-field"><label>Escalation Email</label><input class="sm-input" type="email" data-bind="chat.escalation_email" value="' + esc(cfg.chat.escalation_email) + '" placeholder="support@yourstore.com"></div>'
-        + '</div>'
-        + '<div class="sm-field"><label>Greeting Text</label><input class="sm-input" type="text" data-bind="chat.greeting_text" value="' + esc(cfg.chat.greeting_text) + '"></div>'
-        + '<div class="sm-field"><label>Store Context Brief</label><textarea class="sm-textarea" data-bind="chat.store_context_brief" placeholder="Brand voice, shipping policy, return window...">' + esc(cfg.chat.store_context_brief) + '</textarea></div>'
-        + '<div class="sm-card-foot"><button type="button" class="sm-btn" data-restore="chat">Restore default</button>'
-        + '<button type="button" class="sm-btn sm-btn-primary" data-save="Ask AI & Chat">Save changes</button></div></div>'
-        + renderPreviewCard('chat') + '</div>';
-    }
-
-    if (state.page === 'fitment') {
-      return '<div class="sm-card"><div class="sm-card-head"><div><div class="sm-card-title">Vehicle Fitment (YMM / VIN)</div><div class="sm-card-sub">Optional automotive fitment picker & SEO landing pages</div></div>'
-        + '<a class="sm-btn sm-btn-sm" href="' + esc(boot.portalUrl) + '/fitment" target="_blank" rel="noopener">Open Fitment Manager ↗</a></div>'
-        + renderToggle('fitment.enabled', 'Enable Vehicle Fitment Module', 'Show Year / Make / Model / Submodel picker on the storefront.')
-        + renderToggle('fitment.vin_lookup', 'Enable VIN Lookup', 'Allow shoppers to decode a 17-character VIN.')
-        + renderToggle('fitment.vlp_sitemap', 'Enable VLP Sitemap', 'Publish Vehicle Landing Pages for SEO indexing.')
-        + '<div class="sm-grid-2" style="margin-top:12px">'
-        + '<div class="sm-field"><label>Fitment Filter Mode</label><select class="sm-select" data-bind="fitment.filter_mode">' + ['oem', 'fccid', 'universal'].map(function (m) { return '<option value="' + m + '" ' + (cfg.fitment.filter_mode === m ? 'selected' : '') + '>' + m.toUpperCase() + '</option>'; }).join('') + '</select></div>'
-        + '<div class="sm-field"><label>Picker Placement</label><select class="sm-select" data-bind="fitment.picker_placement">' + ['header_bar', 'serp_top', 'sidebar'].map(function (m) { return '<option value="' + m + '" ' + (cfg.fitment.picker_placement === m ? 'selected' : '') + '>' + m + '</option>'; }).join('') + '</select></div>'
-        + '<div class="sm-field"><label>Year Label</label><input class="sm-input" type="text" data-bind="fitment.label_year" value="' + esc(cfg.fitment.label_year) + '"></div>'
-        + '<div class="sm-field"><label>Make Label</label><input class="sm-input" type="text" data-bind="fitment.label_make" value="' + esc(cfg.fitment.label_make) + '"></div>'
-        + '<div class="sm-field"><label>Model Label</label><input class="sm-input" type="text" data-bind="fitment.label_model" value="' + esc(cfg.fitment.label_model) + '"></div>'
-        + '<div class="sm-field"><label>Submodel Label</label><input class="sm-input" type="text" data-bind="fitment.label_submodel" value="' + esc(cfg.fitment.label_submodel) + '"></div>'
-        + '</div>'
-        + '<div class="sm-card-foot"><button type="button" class="sm-btn" data-restore="fitment">Restore default</button>'
-        + '<button type="button" class="sm-btn sm-btn-primary" data-save="Vehicle Fitment">Save changes</button></div></div>';
-    }
-
-    if (state.page === 'merchandising') {
-      var tabs = [
-        ['synonyms', 'Synonyms'],
-        ['pins', 'Pinned Products'],
-        ['deboosts', 'Deboosts'],
-        ['redirects', 'Redirects'],
-        ['banners', 'Banners']
-      ];
-      return '<div class="sm-card"><div class="sm-card-head"><div><div class="sm-card-title">Merchandising Rules</div><div class="sm-card-sub">Synced directly with Seekmodo Gateway</div></div>'
-        + '<a class="sm-btn sm-btn-sm" href="' + esc(boot.portalUrl) + '/merchandising" target="_blank" rel="noopener">Open in Portal ↗</a></div>'
-        + '<div class="sm-tabs">' + tabs.map(function (t) { return '<button type="button" class="sm-tab ' + (state.merchTab === t[0] ? 'active' : '') + '" data-merch-tab="' + t[0] + '">' + t[1] + '</button>'; }).join('') + '</div>'
-        + (!paired ? '<div class="sm-banner warn">Pair your store with Seekmodo to manage ' + esc(state.merchTab) + '.</div>' : '')
-        + '<div id="sm-merch-list">' + (state.merchItems.length ? '<pre class="sm-mono" style="background:#f6f9fb;padding:12px;border-radius:10px;overflow:auto">' + esc(JSON.stringify(state.merchItems, null, 2)) + '</pre>' : '<p style="color:#64748b">No ' + esc(state.merchTab) + ' configured yet.</p>') + '</div></div>';
-    }
-
-    if (state.page === 'install') {
-      var modeNow = (cfg.settings && cfg.settings.mode) || boot.mode || 'off';
-      var checks = (state.installHealth && state.installHealth.checks) || [];
-      return '<div class="sm-card"><div class="sm-card-head"><div><div class="sm-card-title">Installation Health Checklist</div><div class="sm-card-sub">Live verification of PHP runtime, gateway pairing, and Zen Cart storefront hooks</div></div>'
-        + '<button type="button" class="sm-btn sm-btn-sm" id="sm-btn-recheck">Re-check</button></div>'
-        + (checks.length ? renderHealthList(checks) : '<p style="color:#64748b">Click Re-check to inspect installation health.</p>')
-        + '</div>'
-        + '<div class="sm-card"><div class="sm-card-head"><div><div class="sm-card-title">Search Mode Rollout</div><div class="sm-card-sub">Safely transition from Off → Shadow → Active → Enforce</div></div></div>'
-        + '<div class="sm-seg">'
-        + ['off', 'shadow', 'active', 'enforce'].map(function (m) { return '<button type="button" data-mode-set="' + m + '" class="' + (modeNow === m ? 'active' : '') + '">' + m.toUpperCase() + '</button>'; }).join('')
-        + '</div></div>';
-    }
-
-    if (state.page === 'indexing') {
-      return '<div class="sm-card"><div class="sm-card-head"><div><div class="sm-card-title">Catalog Indexing & Sync</div><div class="sm-card-sub">Configure automated sync schedule or trigger an immediate full catalog push</div></div>'
-        + '<form method="post" style="margin:0"><input type="hidden" name="securityToken" value="' + esc(boot.securityToken) + '"><input type="hidden" name="action" value="push_catalog"><button class="sm-btn sm-btn-primary" type="submit" ' + (!paired ? 'disabled' : '') + '>Run Full Reindex</button></form></div>'
-        + '<div class="sm-grid-2">'
-        + '<div class="sm-field"><label>Index Schedule</label><select class="sm-select" data-bind="settings.index_schedule">'
-        + ['hourly', 'every_4h', 'every_12h', 'daily', 'manual'].map(function (s) { return '<option value="' + s + '" ' + (cfg.settings.index_schedule === s ? 'selected' : '') + '>' + s + '</option>'; }).join('')
-        + '</select></div>'
-        + '<div class="sm-field"><label>Snapshot Sync</label><form method="post" style="margin:0"><input type="hidden" name="securityToken" value="' + esc(boot.securityToken) + '"><input type="hidden" name="action" value="refresh"><button class="sm-btn" type="submit" ' + (!paired ? 'disabled' : '') + '>Refresh Gateway Snapshot</button></form></div>'
-        + '</div>'
-        + '<div class="sm-card-foot"><span style="font-size:12.5px;color:#64748b">FSM state: <strong>' + esc(boot.autoState || 'bootstrap') + '</strong></span>'
-        + '<button type="button" class="sm-btn sm-btn-primary" data-save="Indexing">Save schedule</button></div></div>';
-    }
-
-    return '<div class="sm-card">Unknown section.</div>';
-  }
-
-  function featureTile(title, on, nav, desc) {
-    return '<div class="sm-kpi" data-nav="' + nav + '">'
-      + '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px">'
-      + '<strong style="font-size:13.5px;color:#111827">' + esc(title) + '</strong>'
-      + '<span class="sm-badge ' + (on ? 'sm-badge-ok' : 'sm-badge-muted') + '">' + (on ? 'On' : 'Off') + '</span></div>'
-      + '<div class="sm-kpi-meta" style="margin-top:6px">' + esc(desc) + '</div></div>';
-  }
-
-  function renderSimpleTable(headers, rows) {
-    if (!rows.length) return '<p style="color:#64748b;font-size:13px">No data for this window yet.</p>';
-    return '<table class="sm-table"><thead><tr>' + headers.map(function (h) { return '<th>' + esc(h) + '</th>'; }).join('') + '</tr></thead><tbody>'
-      + rows.map(function (r) { return '<tr>' + r.map(function (c) { return '<td>' + esc(c) + '</td>'; }).join('') + '</tr>'; }).join('')
-      + '</tbody></table>';
+    return unpairedBanner + body;
   }
 
   function render() {
-    var root = document.getElementById('sm-admin-root');
-    if (!root) return;
     var meta = PAGE_META[state.page] || PAGE_META.overview;
-    var mode = (state.config.settings && state.config.settings.mode) || boot.mode || 'off';
-    var storeHost = (state.config.settings && state.config.settings.storefront_origin) || boot.storeName || 'Zen Cart Store';
-    var initials = (boot.storeName || 'ZC').slice(0, 2).toUpperCase();
+    var groups = ['Workspace', 'Search & Discovery', 'Manage'];
+    var initials = (boot.storeName || 'ZC').split(/\s+/).map(function (w) { return w[0]; }).join('').slice(0, 2).toUpperCase();
 
-    var sidebarHtml = '<aside class="sm-sidebar">'
-      + '<div class="sm-sb-head">'
-      + '<div class="sm-sb-brand"><div class="sm-sb-logo">S</div><div><div class="sm-sb-title">Seek<span class="sm-modo">modo</span></div><div class="sm-sb-sub">Developed by Numinix</div></div></div>'
-      + '<div class="sm-sb-store"><div class="sm-avatar">' + esc(initials) + '</div><div><div>' + esc(boot.storeName || 'Zen Cart') + '</div><small>' + esc(storeHost) + '</small></div></div>'
-      + '</div>'
-      + '<nav class="sm-sb-nav">'
-      + NAV_GROUPS.map(function (g) {
-        return '<div class="sm-sb-group"><div class="sm-sb-group-label">' + esc(g.label) + '</div>'
-          + g.items.map(function (it) {
-            var dot = it.dotKey ? '<span class="sm-sb-dot ' + (getPath(state.config, it.dotKey) ? 'on' : '') + '"></span>' : '';
-            return '<button type="button" class="sm-sb-link ' + (state.page === it.id ? 'active' : '') + '" data-nav="' + it.id + '">' + esc(it.label) + dot + '</button>';
-          }).join('')
-          + '</div>';
-      }).join('')
-      + '</nav>'
-      + '<div class="sm-sb-foot"><span><span class="sm-dot ' + (boot.isPaired ? 'ok' : 'warn') + '"></span>' + (boot.isPaired ? 'Paired' : 'Unpaired') + '</span>'
-      + '<span class="sm-ver">' + esc(boot.currentVersion || 'v1.3.108') + '</span></div>'
-      + '</aside>';
+    var navHtml = groups.map(function (g) {
+      return '<div class="sm-nav-group">' + esc(g) + '</div>' + NAV_ITEMS.filter(function (i) { return i.group === g; }).map(function (i) {
+        var pill = i.feat
+          ? '<span class="sm-nav-pill ' + (isFeatureOn(i.feat) ? 'on' : '') + '">' + (isFeatureOn(i.feat) ? 'On' : 'Off') + '</span>'
+          : '';
+        var isActive = state.page === i.id;
+        return '<button type="button" class="sm-nav-item ' + (isActive ? 'active' : '') + '"' + (isActive ? ' aria-current="page"' : '') + ' data-nav="' + i.id + '">' + esc(i.label) + pill + '</button>';
+      }).join('');
+    }).join('');
 
-    var headerHtml = '<header class="sm-page-head">'
-      + '<div><div class="sm-crumbs">' + esc(meta.crumb) + '</div><h1 class="sm-page-title">' + esc(meta.title) + '</h1><p class="sm-page-intro">' + esc(meta.intro) + '</p></div>'
-      + '<div class="sm-ph-actions">'
-      + '<button type="button" class="sm-btn sm-btn-sm" id="sm-btn-check-conn">Check connection</button>'
-      + '<div class="sm-mode-pill" id="sm-mode-pill"><span>Search Mode</span><span class="sm-mode-chip sm-mode-' + esc(mode) + '">' + esc(mode) + '</span>'
-      + '<div class="sm-mode-menu">'
-      + '<button type="button" data-mode-set="off"><b>Off</b><span>Bypass Seekmodo, use native Zen Cart search.</span></button>'
-      + '<button type="button" data-mode-set="shadow"><b>Shadow</b><span>Observe &amp; log in background; shoppers see native search.</span></button>'
-      + '<button type="button" data-mode-set="active"><b>Active (Recommended)</b><span>Auto-promotes Shadow → Enforce when healthy.</span></button>'
-      + '<button type="button" data-mode-set="enforce"><b>Enforce</b><span>Always serve Seekmodo results with native fallback.</span></button>'
-      + '</div></div></div></header>';
+    var logoSvg = '<svg width="32" height="32" viewBox="0 0 32 32" fill="none" aria-hidden="true">'
+      + '<defs><linearGradient id="sm-g" x1="0" y1="0" x2="32" y2="32" gradientUnits="userSpaceOnUse"><stop stop-color="#10B981"/><stop offset="1" stop-color="#06B6D4"/></linearGradient></defs>'
+      + '<rect width="32" height="32" rx="9" fill="url(#sm-g)"/>'
+      + '<circle cx="14.5" cy="14.5" r="5.5" stroke="#fff" stroke-width="2.4"/>'
+      + '<path d="M19 19l4.5 4.5" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/></svg>';
 
-    root.innerHTML = '<div class="sm-shell">' + sidebarHtml + '<main class="sm-content">' + headerHtml + renderPageBody() + '</main></div>'
-      + '<div id="sm-toast" class="sm-toast"></div>'
-      + '<div id="sm-conn-modal" class="sm-modal-backdrop"><div class="sm-modal">'
-      + '<div class="sm-card-head"><div><div class="sm-card-title">Connection &amp; Health Check</div><div class="sm-card-sub">Live diagnostic probe</div></div>'
-      + '<button type="button" class="sm-btn sm-btn-sm" id="sm-conn-modal-close">Close</button></div>'
-      + '<div id="sm-conn-modal-body"></div></div></div>';
+    root.innerHTML = '<div class="sm-shell">'
+      + '<aside class="sm-sidebar">'
+      + '<div class="sm-brand">' + logoSvg + '<div><div class="sm-wordmark">Seek<span>modo</span></div></div></div>'
+      + '<div class="sm-tenant"><div class="sm-tenant-av">' + esc(initials) + '</div><div style="min-width:0"><div class="sm-tenant-name">' + esc(boot.storeName) + '</div><div class="sm-tenant-sub">' + esc(boot.tenantId || 'Unpaired') + '</div></div></div>'
+      + navHtml + '</aside>'
+      + '<main class="sm-content">'
+      + '<div class="sm-page-head"><div><div class="sm-breadcrumb">' + esc(meta.group) + '</div><h1 class="sm-title">' + esc(meta.title) + '</h1><p class="sm-intro">' + esc(meta.intro) + '</p></div>'
+      + '<div class="sm-actions">'
+      + '<button class="sm-btn" type="button" id="sm-check-conn-btn">Check connection</button>'
+      + '<div class="sm-mode-pill" id="sm-mode-pill" role="button" tabindex="0" aria-haspopup="menu" aria-expanded="' + (state.modeMenuOpen ? 'true' : 'false') + '">Search Mode <span class="sm-mode-tag">' + esc(state.mode.toUpperCase()) + '</span>'
+      + '<div class="sm-mode-menu ' + (state.modeMenuOpen ? 'open' : '') + '" role="menu">'
+      + ['off', 'shadow', 'active', 'enforce'].map(function (m) { return '<button type="button" role="menuitem" data-mode="' + m + '"><strong>' + m.toUpperCase() + '</strong></button>'; }).join('')
+      + '</div></div></div></div>'
+      + renderPageBody()
+      + '</main></div>'
+      + '<div class="sm-toast" id="sm-toast"></div>'
+      + '<div class="sm-modal-backdrop' + (state.modalOpen ? ' open' : '') + '" id="sm-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="sm-modal-title">'
+      + '<div class="sm-modal"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><h3 id="sm-modal-title" style="margin:0">Connection &amp; Health Check</h3>'
+      + '<div style="display:flex;gap:8px"><button class="sm-btn" type="button" id="sm-modal-recheck">Re-check</button><button class="sm-btn" type="button" id="sm-modal-close">Close</button></div></div>'
+      + '<div id="sm-modal-body"></div></div></div>';
 
     bindEvents();
-    updatePreviewIframe();
   }
 
   function loadPageData() {
     if (state.page === 'analytics' && boot.isPaired) {
+      state.analyticsLoading = true;
+      state.analyticsError = null;
+      render();
       apiCall('analytics', { window: state.analyticsWindow }).then(function (res) {
-        if (res && res.ok) { state.analyticsData = res.data || {}; render(); }
+        state.analyticsLoading = false;
+        if (res && res.ok) {
+          state.analyticsData = res.data;
+          state.analyticsErrors = res.errors || {};
+        } else {
+          state.analyticsError = (res && res.error) || 'Failed to load analytics from gateway.';
+        }
+        render();
+      }).catch(function (err) {
+        state.analyticsLoading = false;
+        state.analyticsError = 'Analytics request failed: ' + err.message;
+        render();
       });
     } else if (state.page === 'merchandising' && boot.isPaired) {
+      state.merchLoading = true;
+      state.merchError = null;
+      render();
       apiCall('merchandising_list', { kind: state.merchTab }).then(function (res) {
-        if (res && res.ok) { var md = res.data || {}; state.merchItems = Array.isArray(md) ? md : (md.rows || md.items || md[state.merchTab] || []); render(); }
+        state.merchLoading = false;
+        if (res && res.ok) {
+          var items = (res.data && (res.data.rows || res.data.items || res.data[state.merchTab])) || (Array.isArray(res.data) ? res.data : []);
+          state.merchItems = items;
+          state.merchCounts[state.merchTab] = items.length;
+        } else {
+          state.merchItems = [];
+          state.merchError = (res && res.error) || 'Failed to load ' + state.merchTab + '.';
+        }
+        render();
+      }).catch(function (err) {
+        state.merchLoading = false;
+        state.merchError = 'Failed to load ' + state.merchTab + ': ' + err.message;
+        render();
       });
-    } else if (state.page === 'install' && !state.installHealth) {
-      apiCall('install_status', {}).then(function (res) {
-        if (res && res.ok && res.health) { state.installHealth = res.health; render(); }
+    } else if (state.page === 'vehicle-fitment' && boot.isPaired && !state.fitmentStats) {
+      state.fitmentLoading = true;
+      render();
+      apiCall('fitment_stats', {}).then(function (res) {
+        state.fitmentLoading = false;
+        if (res && res.ok) {
+          state.fitmentStats = { coverage: res.coverage, orphans: res.orphans };
+        }
+        render();
+      }).catch(function () {
+        state.fitmentLoading = false;
+        render();
       });
     }
   }
 
-  function bindEvents() {
-    var root = document.getElementById('sm-admin-root');
-    if (!root) return;
+  function updatePreviewIframe() {
+    var iframe = root.querySelector('.sm-preview-iframe');
+    if (!iframe) return;
+    var kindMap = { 'search-ranking': 'serp', 'typeahead': 'typeahead', 'recommendations': 'recommendations', 'chat': 'chat', 'vehicle-fitment': 'fitment' };
+    var k = kindMap[state.page];
+    if (k) iframe.setAttribute('srcdoc', buildPreviewHtml(k));
+  }
 
-    root.querySelectorAll('[data-nav]').forEach(function (el) {
-      el.addEventListener('click', function () {
-        state.page = el.getAttribute('data-nav');
-        window.location.hash = state.page;
+  function bindEvents() {
+    root.querySelectorAll('[data-nav]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var target = btn.getAttribute('data-nav');
+        if (target === state.page) return;
+        if (hasDirty() && !window.confirm('You have unsaved changes. Leave this page anyway?')) return;
+        state.page = target;
+        state.fieldErrors = {};
+        window.location.hash = '#' + state.page;
         render();
         loadPageData();
       });
     });
 
     root.querySelectorAll('[data-bind]').forEach(function (el) {
-      var evt = (el.type === 'checkbox' || el.tagName === 'SELECT') ? 'change' : 'input';
-      el.addEventListener(evt, function () {
-        var val = el.type === 'checkbox' ? el.checked : el.value;
-        setPath(state.config, el.getAttribute('data-bind'), val);
+      var ev = (el.type === 'checkbox' || el.tagName === 'SELECT') ? 'change' : 'input';
+      el.addEventListener(ev, function () {
+        var path = el.getAttribute('data-bind');
+        var sec = el.getAttribute('data-section');
+        var val = el.type === 'checkbox' ? el.checked : (el.type === 'number' ? Number(el.value) : el.value);
+        setPath(state.config, path, val);
+        if (sec) state.dirtySections[sec] = true;
+        if (el.type === 'color') {
+          var hexEl = root.querySelector('[data-color-hex="' + path + '"]');
+          if (hexEl) hexEl.value = val;
+        }
         updatePreviewIframe();
       });
     });
 
-    root.querySelectorAll('[data-bind-int]').forEach(function (el) {
+    root.querySelectorAll('[data-color-hex]').forEach(function (el) {
+      el.addEventListener('input', function () {
+        var path = el.getAttribute('data-color-hex');
+        var sec = el.getAttribute('data-section');
+        var v = el.value.trim();
+        if (/^#[0-9a-fA-F]{6}$/.test(v)) {
+          el.classList.remove('sm-input-err');
+          setPath(state.config, path, v);
+          if (sec) state.dirtySections[sec] = true;
+          var picker = root.querySelector('input[type="color"][data-bind="' + path + '"]');
+          if (picker) picker.value = v;
+          updatePreviewIframe();
+        } else {
+          el.classList.add('sm-input-err');
+        }
+      });
+    });
+
+    root.querySelectorAll('[data-tile-toggle]').forEach(function (el) {
       el.addEventListener('change', function () {
-        setPath(state.config, el.getAttribute('data-bind-int'), parseInt(el.value, 10) || 0);
-        updatePreviewIframe();
+        var path = el.getAttribute('data-tile-toggle');
+        var sec = el.getAttribute('data-section');
+        setPath(state.config, path, el.checked);
+        saveConfig(sec);
+      });
+    });
+
+    var quickMode = root.querySelector('[data-quick-mode]');
+    if (quickMode) {
+      quickMode.addEventListener('change', function () { switchMode(quickMode.value); });
+    }
+
+    root.querySelectorAll('form[data-confirm]').forEach(function (f) {
+      f.addEventListener('submit', function (e) {
+        if (!window.confirm(f.getAttribute('data-confirm'))) e.preventDefault();
       });
     });
 
     root.querySelectorAll('[data-layout]').forEach(function (el) {
       el.addEventListener('click', function () {
         setPath(state.config, 'typeahead.layout', el.getAttribute('data-layout'));
+        state.dirtySections.typeahead = true;
         render();
       });
     });
 
-    root.querySelectorAll('[data-preview-device]').forEach(function (el) {
+    root.querySelectorAll('[data-device]').forEach(function (el) {
       el.addEventListener('click', function () {
-        state.previewDevice = el.getAttribute('data-preview-device');
+        state.previewDevice = el.getAttribute('data-device');
         render();
       });
     });
+
+    var toggleEmpty = root.querySelector('[data-toggle-empty-preview]');
+    if (toggleEmpty) {
+      toggleEmpty.addEventListener('click', function () {
+        state.serpPreviewEmpty = !state.serpPreviewEmpty;
+        render();
+      });
+    }
 
     root.querySelectorAll('[data-save]').forEach(function (el) {
       el.addEventListener('click', function () { saveConfig(el.getAttribute('data-save')); });
     });
-
     root.querySelectorAll('[data-restore]').forEach(function (el) {
       el.addEventListener('click', function () { restoreDefault(el.getAttribute('data-restore')); });
     });
 
-    root.querySelectorAll('[data-mode-set]').forEach(function (el) {
+    root.querySelectorAll('[data-mode]').forEach(function (el) {
       el.addEventListener('click', function (e) {
         e.stopPropagation();
-        switchMode(el.getAttribute('data-mode-set'));
+        switchMode(el.getAttribute('data-mode'));
       });
     });
 
-    root.querySelectorAll('[data-analytics-window]').forEach(function (el) {
+    root.querySelectorAll('[data-window]').forEach(function (el) {
       el.addEventListener('click', function () {
-        state.analyticsWindow = el.getAttribute('data-analytics-window');
-        state.analyticsData = null;
+        state.analyticsWindow = el.getAttribute('data-window');
+        loadPageData();
+      });
+    });
+
+    root.querySelectorAll('[data-quick-fix]').forEach(function (el) {
+      el.addEventListener('click', function () {
+        state.merchTab = el.getAttribute('data-quick-fix');
+        state.merchPrefill = el.getAttribute('data-q') || '';
+        state.merchEditing = null;
+        state.page = 'merchandising';
+        window.location.hash = '#merchandising';
         render();
         loadPageData();
       });
@@ -712,57 +1101,171 @@
     root.querySelectorAll('[data-merch-tab]').forEach(function (el) {
       el.addEventListener('click', function () {
         state.merchTab = el.getAttribute('data-merch-tab');
-        state.merchItems = [];
-        render();
+        state.merchEditing = null;
+        state.merchPrefill = null;
         loadPageData();
       });
     });
 
-    var pill = document.getElementById('sm-mode-pill');
-    if (pill) {
-      pill.addEventListener('click', function () { pill.classList.toggle('open'); });
-    }
-
-    var checkBtn = document.getElementById('sm-btn-check-conn');
-    if (checkBtn) checkBtn.addEventListener('click', openConnectionModal);
-
-    var recheckBtn = document.getElementById('sm-btn-recheck');
-    if (recheckBtn) {
-      recheckBtn.addEventListener('click', function () {
-        apiCall('install_status', {}).then(function (res) {
-          if (res && res.ok && res.health) {
-            state.installHealth = res.health;
-            toast('Installation health refreshed.', 'ok');
-            render();
+    var merchForm = document.getElementById('sm-merch-form');
+    if (merchForm) {
+      merchForm.addEventListener('submit', function (e) {
+        e.preventDefault();
+        var fd = new FormData(merchForm);
+        var item = {};
+        fd.forEach(function (v, k) {
+          var val = String(v).trim();
+          if (k === 'synonyms' || k === 'product_ids') {
+            item[k] = val.split(',').map(function (x) { return x.trim(); }).filter(Boolean);
+          } else {
+            item[k] = val;
           }
+        });
+        if (state.merchEditing && state.merchEditing.id) item.id = state.merchEditing.id;
+        apiCall('merchandising_save', { kind: state.merchTab, item: item }).then(function (res) {
+          if (res && res.ok) {
+            state.merchEditing = null;
+            state.merchPrefill = null;
+            showToast('Merchandising rule saved', 'ok');
+            loadPageData();
+          } else {
+            showToast((res && res.error) || 'Failed to save rule', 'err');
+          }
+        }).catch(function (err) {
+          showToast('Save error: ' + err.message, 'err');
         });
       });
     }
 
-    var discBtn = document.getElementById('sm-btn-disconnect');
+    var merchCancel = document.getElementById('sm-merch-cancel');
+    if (merchCancel) {
+      merchCancel.addEventListener('click', function () { state.merchEditing = null; render(); });
+    }
+
+    root.querySelectorAll('[data-merch-edit]').forEach(function (el) {
+      el.addEventListener('click', function () {
+        var idx = Number(el.getAttribute('data-merch-edit'));
+        state.merchEditing = state.merchItems[idx] || null;
+        render();
+      });
+    });
+
+    root.querySelectorAll('[data-merch-del]').forEach(function (el) {
+      el.addEventListener('click', function () {
+        var idx = Number(el.getAttribute('data-merch-del'));
+        var item = state.merchItems[idx];
+        if (!item || !window.confirm('Delete this ' + state.merchTab + ' rule?')) return;
+        apiCall('merchandising_delete', { kind: state.merchTab, item: item }).then(function (res) {
+          if (res && res.ok) {
+            showToast('Rule deleted', 'ok');
+            loadPageData();
+          } else {
+            showToast((res && res.error) || 'Delete failed', 'err');
+          }
+        }).catch(function (err) {
+          showToast('Delete error: ' + err.message, 'err');
+        });
+      });
+    });
+
+    var reindexBtn = document.getElementById('sm-reindex-btn');
+    if (reindexBtn) {
+      reindexBtn.addEventListener('click', function () {
+        if (state.reindexing) return;
+        if (!window.confirm('Start a full catalog push to Seekmodo?')) return;
+        state.reindexing = true;
+        render();
+        apiCall('reindex_trigger', {}).then(function (res) {
+          state.reindexing = false;
+          if (res && res.last_indexed_at) state.lastIndexedAt = res.last_indexed_at;
+          showToast((res && res.message) || (res && res.ok ? 'Catalog push started' : 'Catalog push failed'), (res && res.ok) ? 'ok' : 'err');
+          render();
+        }).catch(function (err) {
+          state.reindexing = false;
+          showToast('Reindex failed: ' + err.message, 'err');
+          render();
+        });
+      });
+    }
+
+    var snapBtn = document.getElementById('sm-refresh-snap-btn');
+    if (snapBtn) {
+      snapBtn.addEventListener('click', function () {
+        apiCall('snapshot_refresh', {}).then(function (res) {
+          showToast((res && res.message) || 'Snapshot refreshed', (res && res.ok) ? 'ok' : 'err');
+        }).catch(function (err) {
+          showToast('Refresh failed: ' + err.message, 'err');
+        });
+      });
+    }
+
+    var pill = document.getElementById('sm-mode-pill');
+    if (pill) {
+      pill.addEventListener('click', function (e) {
+        e.stopPropagation();
+        state.modeMenuOpen = !state.modeMenuOpen;
+        render();
+      });
+      pill.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          state.modeMenuOpen = !state.modeMenuOpen;
+          render();
+        }
+      });
+    }
+
+    var connBtn = document.getElementById('sm-check-conn-btn');
+    if (connBtn) connBtn.addEventListener('click', openConnectionModal);
+    var connInline = document.getElementById('sm-check-conn-inline');
+    if (connInline) connInline.addEventListener('click', openConnectionModal);
+
+    var modalClose = document.getElementById('sm-modal-close');
+    if (modalClose) modalClose.addEventListener('click', closeConnectionModal);
+    var modalRecheck = document.getElementById('sm-modal-recheck');
+    if (modalRecheck) modalRecheck.addEventListener('click', runConnectionCheck);
+    var modalBackdrop = document.getElementById('sm-modal-backdrop');
+    if (modalBackdrop) {
+      modalBackdrop.addEventListener('click', function (e) {
+        if (e.target === modalBackdrop) closeConnectionModal();
+      });
+    }
+
+    var discBtn = document.getElementById('sm-disconnect-btn');
     if (discBtn) {
       discBtn.addEventListener('click', function () {
         if (!window.confirm('Disconnect this store from Seekmodo? Search will fall back to native Zen Cart search.')) return;
         apiCall('disconnect', {}).then(function (res) {
           if (res && res.ok) {
-            toast('Disconnected from Seekmodo.', 'ok');
             window.location.reload();
+          } else {
+            showToast((res && res.error) || 'Disconnect failed', 'err');
           }
+        }).catch(function (err) {
+          showToast('Disconnect failed: ' + err.message, 'err');
         });
-      });
-    }
-
-    var closeModal = document.getElementById('sm-conn-modal-close');
-    if (closeModal) {
-      closeModal.addEventListener('click', function () {
-        var m = document.getElementById('sm-conn-modal');
-        if (m) m.classList.remove('open');
       });
     }
   }
 
-  document.addEventListener('DOMContentLoaded', function () {
-    render();
-    loadPageData();
+  document.addEventListener('click', function () {
+    if (state.modeMenuOpen) {
+      state.modeMenuOpen = false;
+      render();
+    }
   });
+
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') {
+      if (state.modalOpen) closeConnectionModal();
+      if (state.modeMenuOpen) { state.modeMenuOpen = false; render(); }
+    }
+  });
+
+  render();
+  loadPageData();
+  if (Array.isArray(boot.flashMessages) && boot.flashMessages.length) {
+    var last = boot.flashMessages[boot.flashMessages.length - 1];
+    showToast(last.text || '', last.type === 'error' ? 'err' : 'ok');
+  }
 })();

@@ -170,9 +170,126 @@ final class NuminixSeekmodoSuggestObserver extends base
             }
         }
 
+        $out .= $this->buildUiConfigHeadHtml();
         $this->cachedHeadHtml = $out;
 
         return $this->cachedHeadHtml;
+    }
+
+    /**
+     * Emit CSS custom properties and `window.SEEKMODO_UI_CONFIG` from the
+     * saved Concept 4 Admin UI configuration (`NUMINIX_SEEKMODO_UI_CONFIG`)
+     * so SERP, Typeahead, Recommendations, Ask AI/Chat, and Vehicle Fitment
+     * storefront components consume every saved setting (SM-173 QA).
+     */
+    private function buildUiConfigHeadHtml(): string
+    {
+        if (!function_exists('numinix_seekmodo_ui_config')) {
+            return '';
+        }
+        $ui = numinix_seekmodo_ui_config();
+        if (empty($ui)) {
+            return '';
+        }
+
+        $serp = isset($ui['serp']) && is_array($ui['serp']) ? $ui['serp'] : [];
+        $ta   = isset($ui['typeahead']) && is_array($ui['typeahead']) ? $ui['typeahead'] : [];
+        $rec  = isset($ui['recommendations']) && is_array($ui['recommendations']) ? $ui['recommendations'] : [];
+        $chat = isset($ui['chat']) && is_array($ui['chat']) ? $ui['chat'] : [];
+        $fit  = isset($ui['fitment']) && is_array($ui['fitment']) ? $ui['fitment'] : [];
+        $set  = isset($ui['settings']) && is_array($ui['settings']) ? $ui['settings'] : [];
+
+        $safeHex = static function ($v, string $fallback): string {
+            $s = trim((string) $v);
+            return preg_match('/^#[0-9a-fA-F]{6}$/', $s) ? $s : $fallback;
+        };
+
+        $dCols = max(1, min(6, (int) ($serp['desktop_columns'] ?? 4)));
+        $mCols = max(1, min(4, (int) ($serp['mobile_columns'] ?? 2)));
+        $taBg = $safeHex($ta['bg_color'] ?? '#ffffff', '#ffffff');
+        $taAccent = $safeHex($ta['accent_color'] ?? '#10b981', '#10b981');
+        $taText = $safeHex($ta['text_color'] ?? '#111827', '#111827');
+        $taRadius = max(0, min(24, (int) ($ta['border_radius'] ?? 10)));
+        $taShadow = !isset($ta['shadow']) || !empty($ta['shadow']) ? '0 14px 36px rgba(17,24,39,.14)' : 'none';
+        $recAccent = $safeHex($rec['accent_color'] ?? '#10b981', '#10b981');
+        $chatAccent = $safeHex($chat['accent_color'] ?? '#10b981', '#10b981');
+
+        $css = ':root{'
+            . '--sm-serp-desktop-cols:' . $dCols . ';'
+            . '--sm-serp-mobile-cols:' . $mCols . ';'
+            . '--sm-ta-bg:' . $taBg . ';'
+            . '--sm-ta-accent:' . $taAccent . ';'
+            . '--sm-ta-text:' . $taText . ';'
+            . '--sm-ta-radius:' . $taRadius . 'px;'
+            . '--sm-ta-shadow:' . $taShadow . ';'
+            . '--sm-reco-accent:' . $recAccent . ';'
+            . '--sm-chat-accent:' . $chatAccent . ';'
+            . '}';
+        if (!empty($serp['custom_css']) && is_string($serp['custom_css'])) {
+            $custom = str_replace('</style', '<\/style', $serp['custom_css']);
+            $css .= "\n" . $custom;
+        }
+
+        $publicCfg = [
+            'serp' => [
+                'desktop_columns'  => $dCols,
+                'mobile_columns'   => $mCols,
+                'price_filter'     => !isset($serp['price_filter']) || !empty($serp['price_filter']),
+                'no_results_title' => (string) ($serp['no_results_title'] ?? ''),
+                'no_results_body'  => (string) ($serp['no_results_body'] ?? ''),
+                'fallback_queries' => (string) ($serp['fallback_queries'] ?? ''),
+            ],
+            'typeahead' => [
+                'enabled'           => !isset($ta['enabled']) || !empty($ta['enabled']),
+                'layout'            => (string) ($ta['layout'] ?? 'split-rail'),
+                'bg_color'          => $taBg,
+                'accent_color'      => $taAccent,
+                'text_color'        => $taText,
+                'border_radius'     => $taRadius,
+                'shadow'            => !isset($ta['shadow']) || !empty($ta['shadow']),
+                'header_products'   => (string) ($ta['header_products'] ?? 'Products'),
+                'header_categories' => (string) ($ta['header_categories'] ?? 'Categories'),
+                'header_popular'    => (string) ($ta['header_popular'] ?? 'Popular Searches'),
+                'show_categories'   => !isset($ta['show_categories']) || !empty($ta['show_categories']),
+                'show_popular'      => !isset($ta['show_popular']) || !empty($ta['show_popular']),
+                'show_recent'       => !isset($ta['show_recent']) || !empty($ta['show_recent']),
+                'max_products'      => max(2, min(15, (int) ($ta['max_products'] ?? 6))),
+            ],
+            'recommendations' => [
+                'accent_color' => $recAccent,
+                'exclude_oos'  => !isset($rec['exclude_oos']) || !empty($rec['exclude_oos']),
+                'pdp_related'  => $rec['pdp_related'] ?? [],
+                'pdp_also_bought' => $rec['pdp_also_bought'] ?? [],
+                'pdp_also_viewed' => $rec['pdp_also_viewed'] ?? [],
+                'cart_upsell'  => $rec['cart_upsell'] ?? [],
+                'home_trending'=> $rec['home_trending'] ?? [],
+            ],
+            'chat' => [
+                'ask_ai_enabled'       => !empty($chat['ask_ai_enabled']),
+                'shopper_chat_enabled' => !empty($chat['shopper_chat_enabled']),
+                'accent_color'         => $chatAccent,
+                'corner'               => (string) ($chat['corner'] ?? 'bottom-right'),
+                'greeting'             => (string) ($chat['greeting'] ?? ''),
+                'avatar_url'           => (string) ($chat['avatar_url'] ?? ''),
+                'auto_open'            => !empty($chat['auto_open']),
+                'auto_open_seconds'    => max(0, min(300, (int) ($chat['auto_open_seconds'] ?? 15))),
+                'order_lookup_enabled' => !isset($chat['order_lookup_enabled']) || !empty($chat['order_lookup_enabled']),
+            ],
+            'fitment' => [
+                'enabled'          => !empty($fit['enabled']),
+                'picker_placement' => (string) ($fit['picker_placement'] ?? 'header'),
+                'filter_mode'      => (string) ($fit['filter_mode'] ?? 'strict'),
+                'vehicle_filter'   => !empty($fit['enabled']),
+            ],
+            'show_branding' => $this->suggestShowBranding(),
+        ];
+
+        $json = json_encode($publicCfg, JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP);
+        $html = '<style id="seekmodo-ui-config-css">' . $css . '</style>' . "\n";
+        if (is_string($json) && $json !== '') {
+            $html .= '<script>window.SEEKMODO_UI_CONFIG=' . $json . ';</script>' . "\n";
+        }
+        return $html;
     }
 
     /**
@@ -2050,6 +2167,12 @@ JS;
 
     private function suggestShowBranding(): bool
     {
+        if (function_exists('numinix_seekmodo_ui_config')) {
+            $settings = numinix_seekmodo_ui_config('settings');
+            if (array_key_exists('show_branding', $settings)) {
+                return (bool) $settings['show_branding'];
+            }
+        }
         if (defined('NUMINIX_SEEKMODO_SUGGEST_SHOW_BRANDING')) {
             $v = strtolower(trim((string) constant('NUMINIX_SEEKMODO_SUGGEST_SHOW_BRANDING')));
 
@@ -2061,6 +2184,22 @@ JS;
 
     private function blocks(): string
     {
+        if (function_exists('numinix_seekmodo_ui_config')) {
+            $ta = numinix_seekmodo_ui_config('typeahead');
+            if (!empty($ta)) {
+                $list = ['did_you_mean', 'keywords', 'products'];
+                if (!isset($ta['show_recent']) || !empty($ta['show_recent'])) {
+                    array_unshift($list, 'recent');
+                }
+                if (!isset($ta['show_popular']) || !empty($ta['show_popular'])) {
+                    $list[] = 'trending';
+                }
+                if (!isset($ta['show_categories']) || !empty($ta['show_categories'])) {
+                    $list[] = 'categories';
+                }
+                return implode(',', $list);
+            }
+        }
         if (defined('NUMINIX_SEEKMODO_SUGGEST_BLOCKS')) {
             $v = trim((string) constant('NUMINIX_SEEKMODO_SUGGEST_BLOCKS'));
             if ($v !== '') {
