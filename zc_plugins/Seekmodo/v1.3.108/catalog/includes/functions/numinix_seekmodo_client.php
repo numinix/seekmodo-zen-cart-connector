@@ -540,3 +540,28 @@ if (!function_exists('numinix_seekmodo_circuit_open')) {
         return $client->isCircuitOpen();
     }
 }
+
+if (!function_exists('numinix_seekmodo_ui_config')) {
+    /**
+     * Read the saved Concept 4 Admin UI configuration JSON
+     * (`NUMINIX_SEEKMODO_UI_CONFIG`) with per-request static caching.
+     *
+     * @param string|null $section Optional top-level section key
+     *                             (settings|serp|typeahead|recommendations|chat|fitment).
+     * @return array<string, mixed>
+     */
+    function numinix_seekmodo_ui_config(?string $section = null): array
+    {
+        static $cached = null;
+        if ($cached === null) {
+            $raw = defined('NUMINIX_SEEKMODO_UI_CONFIG') ? (string) NUMINIX_SEEKMODO_UI_CONFIG : '';
+            $decoded = $raw !== '' ? json_decode($raw, true) : null;
+            $cached = is_array($decoded) ? $decoded : [];
+        }
+        if ($section !== null) {
+            return isset($cached[$section]) && is_array($cached[$section]) ? $cached[$section] : [];
+        }
+        return $cached;
+    }
+}
+

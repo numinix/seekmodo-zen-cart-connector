@@ -237,9 +237,105 @@ final class AdminApi
      * @param array<string, mixed> $config
      * @return array<string, mixed>
      */
-    public static function saveUiConfig(array $config): array
+    /**
+     * Validate incoming section values against allow-lists, hex regex, and ranges (SM-173 QA #9).
+     *
+     * @param string               $section
+     * @param array<string, mixed> $data
+     * @return array<string, string> Map of field => error message (empty when valid).
+     */
+    public static function validateSection(string $section, array $data): array
+    {
+        $errors = [];
+        $checkHex = static function ($v, string $field) use (&$errors): void {
+            if ($v !== null && !preg_match('/^#[0-9a-fA-F]{6}$/', trim((string) $v))) {
+                $errors[$field] = 'Must be a valid #RRGGBB hex color.';
+            }
+        };
+        $checkEnum = static function ($v, array $allowed, string $field) use (&$errors): void {
+            if ($v !== null && !in_array((string) $v, $allowed, true)) {
+                $errors[$field] = 'Invalid option selected.';
+            }
+        };
+        $checkRange = static function ($v, int $min, int $max, string $field) use (&$errors): void {
+            if ($v !== null && (!is_numeric($v) || (int) $v < $min || (int) $v > $max)) {
+                $errors[$field] = 'Must be between ' . $min . ' and ' . $max . '.';
+            }
+        };
+
+        if ($section === 'settings') {
+            $checkEnum($data['mode'] ?? null, ['off', 'shadow', 'active', 'enforce'], 'mode');
+            $checkEnum($data['index_schedule'] ?? null, ['hourly', 'every_4h', 'every_12h', 'daily', 'manual'], 'index_schedule');
+            if (!empty($data['storefront_origin']) && !filter_var((string) $data['storefront_origin'], FILTER_VALIDATE_URL)) {
+                $errors['storefront_origin'] = 'Must be a valid URL (https://...).';
+            }
+        } elseif ($section === 'serp') {
+            $checkEnum($data['stock_policy'] ?? null, ['normal', 'demote_oos', 'hide_oos'], 'stock_policy');
+            $checkEnum($data['default_sort'] ?? null, ['relevance', 'price_asc', 'price_desc', 'newest', 'popular'], 'default_sort');
+            $checkRange($data['desktop_columns'] ?? null, 1, 6, 'desktop_columns');
+            $checkRange($data['mobile_columns'] ?? null, 1, 4, 'mobile_columns');
+        } elseif ($section === 'typeahead') {
+            $checkEnum($data['layout'] ?? null, ['split-rail', 'grid-cards', 'compact-list', 'visual-gallery', 'minimal-bar'], 'layout');
+            $checkHex($data['bg_color'] ?? null, 'bg_color');
+            $checkHex($data['accent_color'] ?? null, 'accent_color');
+            $checkHex($data['text_color'] ?? null, 'text_color');
+            $checkRange($data['border_radius'] ?? null, 0, 24, 'border_radius');
+            $checkRange($data['max_products'] ?? null, 2, 15, 'max_products');
+        } elseif ($section === 'recommendations') {
+            $checkHex($data['accent_color'] ?? null, 'accent_color');
+            foreach (['pdp_related', 'pdp_also_bought', 'pdp_also_viewed', 'cart_upsell', 'home_trending'] as $pl) {
+                if (isset($data[$pl]) && is_array($data[$pl])) {
+                    $checkRange($data[$pl]['max_items'] ?? null, 1, 24, $pl . '.max_items');
+                    $checkRange($data[$pl]['desktop_cols'] ?? null, 1, 6, $pl . '.desktop_cols');
+                    $checkRange($data[$pl]['mobile_cols'] ?? null, 1, 4, $pl . '.mobile_cols');
+                }
+            }
+        } elseif ($section === 'chat') {
+            $checkHex($data['accent_color'] ?? null, 'accent_color');
+            $checkEnum($data['corner'] ?? null, ['bottom-right', 'bottom-left'], 'corner');
+            $checkRange($data['auto_open_seconds'] ?? null, 0, 300, 'auto_open_seconds');
+            if (!empty($data['escalation_email']) && !filter_var((string) $data['escalation_email'], FILTER_VALIDATE_EMAIL)) {
+                $errors['escalation_email'] = 'Must be a valid email address.';
+            }
+            if (!empty($data['avatar_url'])) {
+                $av = trim((string) $data['avatar_url']);
+                if (!preg_match('#^(https?://|/)#i', $av)) {
+                    $errors['avatar_url'] = 'Must be an https:// URL or site-relative /path.';
+                }
+            }
+        } elseif ($section === 'fitment') {
+            $checkEnum($data['filter_mode'] ?? null, ['strict', 'boost', 'warn'], 'filter_mode');
+            $checkEnum($data['picker_placement'] ?? null, ['header', 'below_nav', 'sidebar', 'custom'], 'picker_placement');
+        }
+
+        return $errors;
+    }
+
+    /**
+     * Save UI config JSON back to `NUMINIX_SEEKMODO_UI_CONFIG` and mirror
+     * core scalar keys to their canonical `NUMINIX_SEEKMODO_*` rows.
+     *
+     * @param array<string, mixed> $config
+     * @param bool                 $markLocalOverride
+     * @return array<string, mixed>
+     */
+    public static function saveUiConfig(array $config, bool $markLocalOverride = false): array
     {
         $merged = self::mergeUiConfig($config);
+        $allowedModes = ['off', 'shadow', 'active', 'enforce'];
+        $mode = in_array($merged['settings']['mode'], $allowedModes, true) ? $merged['settings']['mode'] : 'active';
+        $merged['settings']['mode'] = $mode;
+
+        $allowedSchedules = ['hourly', 'every_4h', 'every_12h', 'daily', 'manual'];
+        $sched = in_array($merged['settings']['index_schedule'], $allowedSchedules, true)
+            ? $merged['settings']['index_schedule']
+            : 'daily';
+        $merged['settings']['index_schedule'] = $sched;
+
+        if ($markLocalOverride) {
+            $merged['settings']['_local_override'] = true;
+        }
+
         $json = json_encode($merged, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
         if ($json === false) {
             return $merged;
@@ -248,17 +344,11 @@ final class AdminApi
         self::upsertConfigValue(self::UI_CONFIG_KEY, $json);
 
         // Mirror core keys back to standard NUMINIX_SEEKMODO_* rows
-        $allowedModes = ['off', 'shadow', 'active', 'enforce'];
-        $mode = in_array($merged['settings']['mode'], $allowedModes, true) ? $merged['settings']['mode'] : 'active';
         self::upsertConfigValue('NUMINIX_SEEKMODO_MODE', $mode);
         self::upsertConfigValue('NUMINIX_SEEKMODO_AUTO_PROMOTE', $merged['settings']['auto_promote'] ? 'true' : 'false');
-
-        $allowedSchedules = ['hourly', 'every_4h', 'every_12h', 'daily', 'manual'];
-        $sched = in_array($merged['settings']['index_schedule'], $allowedSchedules, true)
-            ? $merged['settings']['index_schedule']
-            : 'daily';
         self::upsertConfigValue('NUMINIX_SEEKMODO_INDEXER_SCHEDULE', $sched);
         self::upsertConfigValue('NUMINIX_SEEKMODO_SUGGEST_ENABLED', $merged['typeahead']['enabled'] ? 'true' : 'false');
+        self::upsertConfigValue('NUMINIX_SEEKMODO_SUGGEST_SHOW_BRANDING', !empty($merged['settings']['show_branding']) ? 'true' : 'false');
         self::upsertConfigValue('NUMINIX_SEEKMODO_RECOMMENDATIONS_ENABLED', $merged['recommendations']['enabled'] ? 'true' : 'false');
 
         return $merged;
@@ -386,10 +476,38 @@ final class AdminApi
 
         $gatewayOk = false;
         $gatewayDetail = 'Not paired yet';
+        $gatewayUnauthorized = false;
         if ($isPaired) {
             $ping = self::gatewayPost('/v1/tenant.snapshot', [], 3000);
             $gatewayOk = $ping['ok'];
-            $gatewayDetail = $ping['ok'] ? 'Connected & authenticated' : ('Gateway unreachable: ' . ($ping['error'] ?? 'unknown'));
+            $gatewayUnauthorized = ((int) ($ping['status'] ?? 0) === 401);
+            $gatewayDetail = $ping['ok']
+                ? 'Connected & authenticated'
+                : ($gatewayUnauthorized ? 'Unauthorized (401) — re-pair store to refresh credentials.' : ('Gateway unreachable: ' . ($ping['error'] ?? 'unknown')));
+        }
+
+        // Real Catalog Index & Observer health check (SM-173 QA #11)
+        $indexOk = false;
+        $lastIndexed = defined('NUMINIX_TYPESENSE_LAST_INDEXED_AT') ? trim((string) NUMINIX_TYPESENSE_LAST_INDEXED_AT) : '';
+        $obsDir = dirname(__DIR__, 3) . '/classes/observers';
+        $obsPresent = is_file($obsDir . '/NuminixSeekmodoObserver.php') && is_file($obsDir . '/NuminixSeekmodoSuggestObserver.php');
+        $indexDetail = $obsPresent ? 'Observers installed' : 'Observer files missing';
+        if ($isPaired && $gatewayOk) {
+            $statsRes = self::gatewayPost('/v1/catalog.stats', [], 3000);
+            $docCount = isset($statsRes['data']['num_documents']) ? (int) $statsRes['data']['num_documents']
+                : (isset($statsRes['data']['documents']) ? (int) $statsRes['data']['documents'] : null);
+            if ($statsRes['ok'] && $docCount !== null) {
+                $indexOk = $obsPresent && $docCount > 0;
+                $indexDetail = number_format($docCount) . ' indexed products'
+                    . ($lastIndexed !== '' ? (' · last indexed ' . $lastIndexed) : '')
+                    . ($obsPresent ? ' · observers OK' : ' · observers missing');
+            } else {
+                $indexOk = $obsPresent && $lastIndexed !== '';
+                $indexDetail = ($lastIndexed !== '' ? ('Last indexed ' . $lastIndexed) : 'No index push recorded yet')
+                    . ($obsPresent ? ' · observers OK' : ' · observers missing');
+            }
+        } elseif (!$isPaired) {
+            $indexDetail = 'Pair your store to index products into Seekmodo.';
         }
 
         return [
@@ -418,14 +536,30 @@ final class AdminApi
                 ],
                 [
                     'id'     => 'search_hooks',
-                    'title'  => 'Zen Cart Search & Suggest Observers',
-                    'status' => 'ok',
-                    'detail' => 'Auto-loaded via zc_plugins/Seekmodo observers (zero core template edits required).',
+                    'title'  => 'Catalog Index & Observers',
+                    'status' => $isPaired ? ($indexOk ? 'ok' : 'warn') : 'warn',
+                    'detail' => $indexDetail,
                 ],
             ],
             'present_shims' => $presentShims,
             'missing_shims' => $missingShims,
+            'last_indexed_at' => defined('NUMINIX_TYPESENSE_LAST_INDEXED_AT') ? (string) NUMINIX_TYPESENSE_LAST_INDEXED_AT : '',
         ];
+    }
+
+    /**
+     * Sync SERP stock policy to real tenant-scoped gateway tools.
+     *
+     * @param array<string, mixed> $serp
+     */
+    private static function syncStockPolicyToGateway(array $serp): bool
+    {
+        $policy = isset($serp['stock_policy']) ? (string) $serp['stock_policy'] : 'demote_oos';
+        $boost = ($policy === 'demote_oos');
+        $exclude = ($policy === 'hide_oos');
+        $r1 = self::gatewayPost('/v1/commerce.boost_by_stock', ['enabled' => $boost], 4000);
+        $r2 = self::gatewayPost('/v1/commerce.exclude_out_of_stock', ['enabled' => $exclude], 4000);
+        return $r1['ok'] && $r2['ok'];
     }
 
     /**
@@ -447,81 +581,131 @@ final class AdminApi
                 return ['ok' => true, 'health' => self::checkInstallHealth($isPaired)];
 
             case 'settings_save':
-                $incoming = isset($payload['config']) && is_array($payload['config']) ? $payload['config'] : [];
-                $saved = self::saveUiConfig($incoming);
+                $section = isset($payload['section']) ? (string) $payload['section'] : '';
+                if ($section !== '' && isset($payload['data']) && is_array($payload['data'])) {
+                    $errors = self::validateSection($section, $payload['data']);
+                    if (!empty($errors)) {
+                        return ['ok' => false, 'error' => 'Please fix the highlighted fields.', 'errors' => $errors];
+                    }
+                    $current = self::loadUiConfig();
+                    $current[$section] = array_replace_recursive($current[$section] ?? [], $payload['data']);
+                    $saved = self::saveUiConfig($current, $section === 'settings');
+                } else {
+                    $incoming = isset($payload['config']) && is_array($payload['config']) ? $payload['config'] : [];
+                    foreach ($incoming as $secKey => $secVal) {
+                        if (is_array($secVal)) {
+                            $errors = self::validateSection((string) $secKey, $secVal);
+                            if (!empty($errors)) {
+                                return ['ok' => false, 'error' => 'Please fix the highlighted fields.', 'errors' => $errors];
+                            }
+                        }
+                    }
+                    $saved = self::saveUiConfig($incoming, isset($incoming['settings']));
+                }
                 $synced = false;
-                if ($isPaired) {
-                    $res = self::gatewayPost('/v1/tenant.config_set', [
-                        'mode'           => $saved['settings']['mode'],
-                        'auto_promote'   => $saved['settings']['auto_promote'],
-                        'index_schedule' => $saved['settings']['index_schedule'],
-                        'ui_config'      => $saved,
-                    ], 4000);
-                    $synced = $res['ok'];
+                if ($isPaired && ($section === 'serp' || $section === '')) {
+                    $synced = self::syncStockPolicyToGateway($saved['serp'] ?? []);
                 }
                 return ['ok' => true, 'config' => $saved, 'gateway_synced' => $synced];
 
             case 'settings_restore_default':
-                $section = isset($payload['section']) ? (string)$payload['section'] : '';
+                $section = isset($payload['section']) ? (string) $payload['section'] : '';
                 $defaults = self::defaultUiConfig();
                 $current = self::loadUiConfig();
+                $preserved = [];
                 if ($section !== '' && isset($defaults[$section])) {
-                    $current[$section] = $defaults[$section];
+                    $restored = $defaults[$section];
+                    // SM-173 QA #2: Never silently flip live Search Mode or auto_promote on Settings restore.
+                    if ($section === 'settings') {
+                        $restored['mode'] = $current['settings']['mode'] ?? 'active';
+                        $restored['auto_promote'] = $current['settings']['auto_promote'] ?? true;
+                        $preserved = ['mode', 'auto_promote'];
+                    }
+                    $current[$section] = $restored;
                 } else {
+                    $modeKeep = $current['settings']['mode'] ?? 'active';
+                    $autoKeep = $current['settings']['auto_promote'] ?? true;
                     $current = $defaults;
+                    $current['settings']['mode'] = $modeKeep;
+                    $current['settings']['auto_promote'] = $autoKeep;
+                    $preserved = ['mode', 'auto_promote'];
                 }
-                $saved = self::saveUiConfig($current);
+                $saved = self::saveUiConfig($current, $section === 'settings');
                 $synced = false;
-                if ($isPaired) {
-                    $res = self::gatewayPost('/v1/tenant.config_set', [
-                        'mode'           => $saved['settings']['mode'],
-                        'auto_promote'   => $saved['settings']['auto_promote'],
-                        'index_schedule' => $saved['settings']['index_schedule'],
-                        'ui_config'      => $saved,
-                    ], 4000);
-                    $synced = $res['ok'];
+                if ($isPaired && ($section === 'serp' || $section === '')) {
+                    $synced = self::syncStockPolicyToGateway($saved['serp'] ?? []);
                 }
-                return ['ok' => true, 'config' => $saved, 'gateway_synced' => $synced];
+                return ['ok' => true, 'config' => $saved, 'gateway_synced' => $synced, 'preserved' => $preserved];
 
             case 'mode_set':
-                $mode = isset($payload['mode']) ? (string)$payload['mode'] : 'active';
+                $mode = isset($payload['mode']) ? (string) $payload['mode'] : 'active';
                 if (!in_array($mode, ['off', 'shadow', 'active', 'enforce'], true)) {
                     return ['ok' => false, 'error' => 'Invalid search mode.'];
                 }
                 $cfg = self::loadUiConfig();
                 $cfg['settings']['mode'] = $mode;
-                $saved = self::saveUiConfig($cfg);
-                if ($isPaired) {
-                    self::gatewayPost('/v1/tenant.config_set', ['mode' => $mode], 4000);
+                $saved = self::saveUiConfig($cfg, true);
+                return ['ok' => true, 'mode' => $mode, 'config' => $saved, 'local_override' => true];
+
+            case 'reindex_trigger':
+                if (!$isPaired) {
+                    return ['ok' => false, 'error' => 'Pair your store with Seekmodo before running a catalog push.'];
                 }
-                return ['ok' => true, 'mode' => $mode, 'config' => $saved];
+                if (!class_exists('Numinix\\Seekmodo\\Pairing')) {
+                    return ['ok' => false, 'error' => 'Pairing helper not available.'];
+                }
+                // Respect throttle (force = false) to prevent concurrent full pushes (SM-173 QA #4).
+                $res = \Numinix\Seekmodo\Pairing::request_catalog_push(false);
+                $lastIndexed = defined('NUMINIX_TYPESENSE_LAST_INDEXED_AT') ? (string) NUMINIX_TYPESENSE_LAST_INDEXED_AT : '';
+                return [
+                    'ok'              => !empty($res['ok']),
+                    'message'         => $res['message'] ?? (!empty($res['ok']) ? 'Catalog push triggered.' : 'Catalog push throttled or failed.'),
+                    'last_indexed_at' => $lastIndexed,
+                ];
+
+            case 'snapshot_refresh':
+                if (!$isPaired || !class_exists('Numinix\\Seekmodo\\RemoteConfig')) {
+                    return ['ok' => false, 'error' => 'Store is not paired.'];
+                }
+                $snap = \Numinix\Seekmodo\RemoteConfig::refresh(true);
+                return ['ok' => is_array($snap), 'message' => is_array($snap) ? 'Gateway snapshot refreshed.' : 'Snapshot refresh failed.'];
 
             case 'analytics':
                 $window = isset($payload['window']) && in_array($payload['window'], ['7d', '30d', '90d'], true)
-                    ? (string)$payload['window']
+                    ? (string) $payload['window']
                     : '30d';
                 if (!$isPaired) {
-                    return ['ok' => true, 'paired' => false, 'window' => $window, 'data' => []];
+                    return ['ok' => true, 'paired' => false, 'window' => $window, 'data' => [], 'errors' => []];
                 }
                 $params = ['window' => $window, 'limit' => 20];
-                $topQueries  = self::gatewayPost('/v1/analytics.top_queries', $params);
-                $zeroResults = self::gatewayPost('/v1/analytics.zero_results', $params);
-                $topProducts = self::gatewayPost('/v1/analytics.top_clicked_products', $params);
-                $searchTypes = self::gatewayPost('/v1/analytics.search_types', ['window' => $window]);
-                $ctrTrend    = self::gatewayPost('/v1/analytics.ctr_trend', ['window' => $window]);
-                $revenue     = self::gatewayPost('/v1/analytics.revenue_by_query', $params);
+                $calls = [
+                    'top_queries'  => self::gatewayPost('/v1/analytics.top_queries', $params),
+                    'zero_results' => self::gatewayPost('/v1/analytics.zero_results', $params),
+                    'top_products' => self::gatewayPost('/v1/analytics.top_clicked_products', $params),
+                    'search_types' => self::gatewayPost('/v1/analytics.search_types', ['window' => $window]),
+                    'ctr_trend'    => self::gatewayPost('/v1/analytics.ctr_trend', ['window' => $window]),
+                    'revenue'      => self::gatewayPost('/v1/analytics.revenue_by_query', $params),
+                ];
+                $data = [];
+                $errors = [];
+                $unauthorized = false;
+                foreach ($calls as $k => $r) {
+                    $data[$k] = $r['data'] ?? [];
+                    if (empty($r['ok'])) {
+                        $errors[$k] = (string) ($r['error'] ?? 'Gateway error');
+                        if ((int) ($r['status'] ?? 0) === 401) {
+                            $unauthorized = true;
+                        }
+                    }
+                }
                 return [
-                    'ok'     => true,
-                    'paired' => true,
-                    'window' => $window,
-                    'data'   => [
-                        'top_queries'  => $topQueries['data'] ?? [],
-                        'zero_results' => $zeroResults['data'] ?? [],
-                        'top_products' => $topProducts['data'] ?? [],
-                        'search_types' => $searchTypes['data'] ?? [],
-                        'ctr_trend'    => $ctrTrend['data'] ?? [],
-                        'revenue'      => $revenue['data'] ?? [],
-                    ],
+                    'ok'           => count($errors) < count($calls),
+                    'paired'       => true,
+                    'unauthorized' => $unauthorized,
+                    'window'       => $window,
+                    'data'         => $data,
+                    'errors'       => $errors,
+                    'error'        => count($errors) === count($calls) ? 'All analytics gateway calls failed.' : null,
                 ];
 
             case 'fitment_stats':

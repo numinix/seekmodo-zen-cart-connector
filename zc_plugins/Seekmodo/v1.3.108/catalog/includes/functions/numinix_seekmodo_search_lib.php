@@ -1475,6 +1475,27 @@ if (!function_exists('_numinix_seekmodo_typesense_tuning_params')) {
                 (string)$payload['sort_by']
             );
         }
+        // SM-173 QA: apply saved Search & Ranking UI config (default_sort, typo_tolerance).
+        if (function_exists('numinix_seekmodo_ui_config')) {
+            $serpUi = numinix_seekmodo_ui_config('serp');
+            if (!empty($serpUi)) {
+                if (empty($payload['sort_by']) && !empty($serpUi['default_sort']) && $serpUi['default_sort'] !== 'relevance') {
+                    $sortMap = [
+                        'price_asc'  => 'price:asc',
+                        'price_desc' => 'price:desc',
+                        'newest'     => 'date_added:desc',
+                        'popular'    => 'ordered:desc',
+                    ];
+                    $ds = (string) $serpUi['default_sort'];
+                    if (isset($sortMap[$ds])) {
+                        $payload['sort_by'] = $sortMap[$ds];
+                    }
+                }
+                if (array_key_exists('typo_tolerance', $serpUi) && $serpUi['typo_tolerance'] === false) {
+                    $payload['num_typos'] = 0;
+                }
+            }
+        }
         return $payload;
     }
 }
