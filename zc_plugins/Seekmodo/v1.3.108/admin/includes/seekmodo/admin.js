@@ -50,8 +50,9 @@
     analyticsErrors: null,
     analyticsError: null,
     analyticsLoading: false,
-    unauthorized: false,
+    unauthorized: !!boot.unauthorized,
     fitmentStats: null,
+    fitmentError: null,
     fitmentLoading: false,
     merchTab: 'synonyms',
     merchItems: [],
@@ -99,7 +100,7 @@
   }
 
   function apiCall(action, payload) {
-    var body = Object.assign({ action: action, securityToken: boot.securityToken || '' }, payload || {});
+    var body = { action: action, securityToken: boot.securityToken || '', payload: payload || {} };
     return fetch(boot.apiUrl, {
       method: 'POST',
       credentials: 'same-origin',
@@ -162,7 +163,7 @@
         if (section) delete state.dirtySections[section];
         else state.dirtySections = {};
         if (state.config.settings && state.config.settings.mode) state.mode = state.config.settings.mode;
-        showToast(res.gateway_synced ? 'Saved & synced to Seekmodo Gateway' : 'Saved to Zen Cart', 'ok');
+        showToast(res.gateway_synced ? 'Saved & synced to Seekmodo Gateway' : 'Saved locally (not synced to Seekmodo yet)', 'ok');
       } else {
         state.fieldErrors = (res && res.errors) || {};
         showToast((res && res.error) || 'Failed to save settings', 'err');
@@ -222,7 +223,7 @@
       if (res && res.ok) {
         state.mode = res.mode;
         if (state.config.settings) state.config.settings.mode = res.mode;
-        showToast('Search mode set to ' + res.mode.toUpperCase(), 'ok');
+        showToast('Search mode set to ' + res.mode.toUpperCase() + (res.gateway_synced ? '' : ' (saved locally — not synced to Seekmodo yet)'), 'ok');
         render();
       } else {
         showToast((res && res.error) || 'Failed to switch mode', 'err');
@@ -309,30 +310,32 @@
     var baseStyle = 'body{margin:0;font-family:-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif;background:#f8fafc;color:#111827;padding:14px;font-size:13px}';
     if (kind === 'serp') {
       var s = c.serp || {};
-      var cols = state.previewDevice === 'mobile' ? (s.mobile_columns || 2) : (s.desktop_columns || 4);
+      var cols = state.previewDevice === 'mobile' ? (s.mobile_cols || 2) : (s.desktop_cols || 4);
       var customCss = String(s.custom_css || '').replace(/<\/style/gi, '<\\/style');
       var body = '';
       if (state.serpPreviewEmpty) {
         var fbs = String(s.fallback_queries || '').split(',').map(function (x) { return x.trim(); }).filter(Boolean);
         body = '<div style="background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:24px;text-align:center">'
-          + '<div style="font-weight:700;font-size:16px;margin-bottom:6px">' + esc(s.no_results_title || 'No products matched your search') + '</div>'
-          + '<div style="color:#64748b;margin-bottom:14px">' + esc(s.no_results_body || 'Try a different keyword or browse our popular categories.') + '</div>'
+          + '<div style="font-weight:700;font-size:16px;margin-bottom:6px">' + esc(s.empty_headline || 'No products matched your search') + '</div>'
+          + '<div style="color:#64748b;margin-bottom:14px">' + esc(s.empty_body || 'Try a different keyword or browse our popular categories.') + '</div>'
           + (fbs.length ? '<div style="display:flex;gap:6px;justify-content:center;flex-wrap:wrap">' + fbs.map(function (q) {
             return '<span style="background:#ecfdf5;color:#047857;padding:4px 10px;border-radius:999px;font-size:12px;font-weight:600">' + esc(q) + '</span>';
           }).join('') + '</div>' : '')
           + '</div>';
       } else {
         var cards = '';
-        var count = s.stock_policy === 'hide_oos' ? 3 : 4;
+        var hideOos = (s.stock_policy === 'exclude_all_oos' || s.stock_policy === 'exclude_unpurchasable');
+        var demoteOos = (s.stock_policy === 'demote_unpurchasable' || s.stock_policy === 'demote_all_oos');
+        var count = hideOos ? 3 : 4;
         for (var i = 1; i <= count; i++) {
-          var isOos = (i === 4 && s.stock_policy !== 'hide_oos');
-          cards += '<div style="background:#fff;border:1px solid #e2e8f0;border-radius:10px;padding:10px;opacity:' + (isOos && s.stock_policy === 'demote_oos' ? '.55' : '1') + '">'
+          var isOos = (i === 4 && !hideOos);
+          cards += '<div style="background:#fff;border:1px solid #e2e8f0;border-radius:10px;padding:10px;opacity:' + (isOos && demoteOos ? '.55' : '1') + '">'
             + '<div style="height:64px;background:#e2e8f0;border-radius:6px;margin-bottom:8px"></div>'
             + '<div style="font-weight:600;margin-bottom:4px">Sample Product ' + i + (isOos ? ' <span style="font-size:10px;color:#b91c1c">(OOS)</span>' : '') + '</div>'
             + '<div style="color:#10b981;font-weight:700">$' + (29 + i * 10) + '.99</div></div>';
         }
         body = '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;font-size:12px;color:#64748b">'
-          + '<span>Sort: <strong>' + esc(s.default_sort || 'relevance') + '</strong> · Stock: <strong>' + esc(s.stock_policy || 'demote_oos') + '</strong></span>'
+          + '<span>Sort: <strong>' + esc(s.default_sort || 'relevance') + '</strong> · Stock: <strong>' + esc(s.stock_policy || 'demote_unpurchasable') + '</strong></span>'
           + (s.price_filter !== false ? '<span style="background:#fff;border:1px solid #cbd5e1;padding:2px 8px;border-radius:6px">Price filter: ON</span>' : '')
           + '</div>'
           + '<div style="display:grid;grid-template-columns:repeat(' + cols + ',minmax(0,1fr));gap:10px">' + cards + '</div>';
@@ -367,7 +370,7 @@
         ? 'display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px'
         : 'display:block';
       return '<!doctype html><html><head><style>' + baseStyle + '</style></head><body>'
-        + '<div style="background:' + esc(t.bg_color || '#ffffff') + ';color:' + esc(t.text_color || '#111827') + ';border:1px solid #e2e8f0;border-radius:' + Number(t.border_radius || 10) + 'px;' + shadowCss + 'padding:12px">'
+        + '<div style="background:' + esc(t.surface_color || '#ffffff') + ';color:' + esc(t.text_color || '#111827') + ';border:1px solid #e2e8f0;border-radius:' + Number(t.border_radius || 12) + 'px;' + shadowCss + 'padding:12px">'
         + '<div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #f1f5f9;padding-bottom:8px;margin-bottom:10px"><strong style="color:' + esc(t.accent_color || '#10b981') + '">Search: "brake"</strong><span style="font-size:11px;color:#64748b">' + esc(layout) + ' · max ' + maxP + '</span></div>'
         + '<div style="' + gridStyle + '">'
         + (sideHtml && layout !== 'minimal-bar' ? '<div style="border-right:1px solid #f1f5f9;padding-right:10px">' + sideHtml + '</div>' : '')
@@ -376,15 +379,16 @@
     }
     if (kind === 'recommendations') {
       var r = c.recommendations || {};
+      var rPl = r.placements || {};
       var placements = [
         { k: 'pdp_related', label: 'PDP Related' },
         { k: 'pdp_also_bought', label: 'Also Bought' },
         { k: 'pdp_also_viewed', label: 'Also Viewed' },
-        { k: 'cart_upsell', label: 'Cart Upsell' },
+        { k: 'cart_cross_sell', label: 'Cart Cross-Sell' },
         { k: 'home_trending', label: 'Home Trending' }
       ];
-      var blocks = placements.filter(function (pl) { return r[pl.k] && r[pl.k].enabled; }).map(function (pl) {
-        var cfg = r[pl.k] || {};
+      var blocks = placements.filter(function (pl) { return rPl[pl.k] && rPl[pl.k].enabled; }).map(function (pl) {
+        var cfg = rPl[pl.k] || {};
         var cols = state.previewDevice === 'mobile' ? (cfg.mobile_cols || 2) : (cfg.desktop_cols || 4);
         var items = Math.min(Number(cfg.max_items || 4), cols);
         var cells = '';
@@ -419,7 +423,7 @@
         '<div style="width:280px;background:#fff;border:1px solid #e2e8f0;border-radius:14px;overflow:hidden;box-shadow:0 12px 30px rgba(17,24,39,.14)">'
         + '<div style="background:' + esc(ch.accent_color || '#10b981') + ';color:#fff;padding:12px 14px;font-weight:700;display:flex;justify-content:space-between;align-items:center"><span>' + (ch.ask_ai_enabled ? 'Ask AI Assistant' : 'Storefront Chat') + '</span>'
         + (ch.auto_open ? '<span style="font-size:10px;opacity:.9">Auto ' + Number(ch.auto_open_seconds || 15) + 's</span>' : '') + '</div>'
-        + '<div style="padding:14px;font-size:13px;color:#334155">' + esc(ch.greeting || 'Hi! How can we help?') + '</div>'
+        + '<div style="padding:14px;font-size:13px;color:#334155">' + esc(ch.greeting_text || 'Hi! How can we help?') + '</div>'
         + (ch.order_lookup_enabled !== false ? '<div style="padding:0 14px 10px;font-size:11.5px;color:#047857">✓ Order status lookup enabled</div>' : '')
         + '<div style="padding:10px 14px;border-top:1px solid #f1f5f9"><div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:8px;color:#94a3b8">Ask a question…</div></div></div>'
       ))
@@ -449,9 +453,10 @@
         + '<p>Pair in one click to unlock AI-powered search, instant typeahead, merchandising rules, product recommendations, and live conversion analytics.</p>'
         + '<form method="post"><input type="hidden" name="securityToken" value="' + esc(boot.securityToken) + '"><input type="hidden" name="action" value="pair"><button class="sm-btn sm-btn-primary" type="submit">Pair with Seekmodo →</button></form></div>';
     }
-    var presentShims = (state.installHealth && state.installHealth.present_shims) ? state.installHealth.present_shims.length : 0;
-    var totalShims = presentShims + ((state.installHealth && state.installHealth.missing_shims) ? state.installHealth.missing_shims.length : 0);
-    if (totalShims === 0) totalShims = 4;
+    var hasHealth = !!(state.installHealth && state.installHealth.present_shims);
+    var presentShims = hasHealth ? state.installHealth.present_shims.length : 0;
+    var totalShims = hasHealth ? (presentShims + ((state.installHealth.missing_shims || []).length)) : 0;
+    var shimsVal = hasHealth && totalShims > 0 ? (presentShims + '/' + totalShims) : '—';
 
     html += '<div class="sm-grid sm-grid-4" style="margin-bottom:18px">'
       + '<div class="sm-kpi"><div class="sm-kpi-label">Search Mode</div><div class="sm-kpi-val" style="text-transform:uppercase">' + esc(state.mode) + '</div>'
@@ -459,7 +464,7 @@
       + ['off', 'shadow', 'active', 'enforce'].map(function (m) { return '<option value="' + m + '"' + (state.mode === m ? ' selected' : '') + '>' + m.toUpperCase() + '</option>'; }).join('')
       + '</select></div></div>'
       + '<div class="sm-kpi"><div class="sm-kpi-label">Connection</div><div class="sm-kpi-val">' + (boot.isPaired ? 'Paired' : 'Unpaired') + '</div><div class="sm-kpi-meta">' + esc(boot.tenantId || 'No tenant ID') + '</div></div>'
-      + '<div class="sm-kpi"><div class="sm-kpi-label">Storefront Shims</div><div class="sm-kpi-val">' + presentShims + '/' + totalShims + '</div><div class="sm-kpi-meta">Zero core template edits</div></div>'
+      + '<div class="sm-kpi"><div class="sm-kpi-label">Storefront Shims</div><div class="sm-kpi-val">' + shimsVal + '</div><div class="sm-kpi-meta">Zero core template edits</div></div>'
       + '<div class="sm-kpi"><div class="sm-kpi-label">Plan &amp; Billing</div><div class="sm-kpi-val">' + esc(boot.plan || 'Active') + '</div><div class="sm-kpi-meta">v' + esc(boot.currentVersion) + (boot.billingStatus === 'cancelled' ? ' · Paused' : '') + '</div></div>'
       + '</div>';
 
@@ -609,21 +614,23 @@
     var left = '<div class="sm-card"><div class="sm-card-head"><div><h3 class="sm-card-title">SERP Layout &amp; Ranking</h3></div></div>'
       + '<div class="sm-grid sm-grid-2">'
       + '<div class="sm-field"><label class="sm-label">Stock Policy</label><select class="sm-select" data-bind="serp.stock_policy" data-section="serp">'
-      + '<option value="demote_oos"' + (s.stock_policy === 'demote_oos' ? ' selected' : '') + '>Demote out-of-stock</option>'
-      + '<option value="hide_oos"' + (s.stock_policy === 'hide_oos' ? ' selected' : '') + '>Hide out-of-stock</option>'
-      + '<option value="normal"' + (s.stock_policy === 'normal' ? ' selected' : '') + '>Treat equally</option></select>' + errHtml('stock_policy') + '</div>'
+      + '<option value="demote_unpurchasable"' + (s.stock_policy === 'demote_unpurchasable' ? ' selected' : '') + '>Demote unpurchasable (default)</option>'
+      + '<option value="demote_all_oos"' + (s.stock_policy === 'demote_all_oos' ? ' selected' : '') + '>Demote all out-of-stock</option>'
+      + '<option value="exclude_unpurchasable"' + (s.stock_policy === 'exclude_unpurchasable' ? ' selected' : '') + '>Hide unpurchasable</option>'
+      + '<option value="exclude_all_oos"' + (s.stock_policy === 'exclude_all_oos' ? ' selected' : '') + '>Hide all out-of-stock</option>'
+      + '<option value="off"' + (s.stock_policy === 'off' ? ' selected' : '') + '>Treat equally (off)</option></select>' + errHtml('stock_policy') + '</div>'
       + '<div class="sm-field"><label class="sm-label">Default Sort</label><select class="sm-select" data-bind="serp.default_sort" data-section="serp">'
-      + ['relevance', 'price_asc', 'price_desc', 'newest', 'popular'].map(function (v) { return '<option value="' + v + '"' + (s.default_sort === v ? ' selected' : '') + '>' + v + '</option>'; }).join('')
+      + ['relevance', 'price_asc', 'price_desc', 'popular'].map(function (v) { return '<option value="' + v + '"' + (s.default_sort === v ? ' selected' : '') + '>' + v + '</option>'; }).join('')
       + '</select>' + errHtml('default_sort') + '</div></div>'
       + '<div class="sm-grid sm-grid-2">'
-      + '<div class="sm-field"><label class="sm-label">Desktop Columns</label><input class="sm-input" type="number" min="1" max="6" data-bind="serp.desktop_columns" data-section="serp" value="' + Number(s.desktop_columns || 4) + '">' + errHtml('desktop_columns') + '</div>'
-      + '<div class="sm-field"><label class="sm-label">Mobile Columns</label><input class="sm-input" type="number" min="1" max="4" data-bind="serp.mobile_columns" data-section="serp" value="' + Number(s.mobile_columns || 2) + '">' + errHtml('mobile_columns') + '</div></div>'
+      + '<div class="sm-field"><label class="sm-label">Desktop Columns</label><input class="sm-input" type="number" min="1" max="6" data-bind="serp.desktop_cols" data-section="serp" value="' + Number(s.desktop_cols || 4) + '">' + errHtml('desktop_cols') + '</div>'
+      + '<div class="sm-field"><label class="sm-label">Mobile Columns</label><input class="sm-input" type="number" min="1" max="4" data-bind="serp.mobile_cols" data-section="serp" value="' + Number(s.mobile_cols || 2) + '">' + errHtml('mobile_cols') + '</div></div>'
       + toggleRow('serp.typo_tolerance', 'Typo tolerance', 'Automatically match misspellings and close variants.', 'serp')
       + toggleRow('serp.price_filter', 'Price range filter', 'Show price slider/buckets in SERP facets.', 'serp')
-      + '<div class="sm-field" style="margin-top:12px"><label class="sm-label">No-results Headline</label><input class="sm-input" type="text" data-bind="serp.no_results_title" data-section="serp" value="' + esc(s.no_results_title || '') + '"></div>'
-      + '<div class="sm-field"><label class="sm-label">No-results Body</label><textarea class="sm-textarea" data-bind="serp.no_results_body" data-section="serp">' + esc(s.no_results_body || '') + '</textarea></div>'
+      + '<div class="sm-field" style="margin-top:12px"><label class="sm-label">No-results Headline</label><input class="sm-input" type="text" data-bind="serp.empty_headline" data-section="serp" value="' + esc(s.empty_headline || '') + '"></div>'
+      + '<div class="sm-field"><label class="sm-label">No-results Body</label><textarea class="sm-textarea" data-bind="serp.empty_body" data-section="serp">' + esc(s.empty_body || '') + '</textarea></div>'
       + '<div class="sm-field"><label class="sm-label">Fallback Queries (comma-separated)</label><input class="sm-input" type="text" placeholder="e.g. brakes, filters, oil" data-bind="serp.fallback_queries" data-section="serp" value="' + esc(s.fallback_queries || '') + '"></div>'
-      + '<div class="sm-field"><label class="sm-label">Custom SERP CSS</label><textarea class="sm-textarea" data-bind="serp.custom_css" data-section="serp">' + esc(s.custom_css || '') + '</textarea></div>'
+      + '<div class="sm-field"><label class="sm-label">Custom SERP CSS</label><textarea class="sm-textarea" data-bind="serp.custom_css" data-section="serp">' + esc(s.custom_css || '') + '</textarea>' + errHtml('custom_css') + '</div>'
       + '<div class="sm-card-foot"><button class="sm-btn" type="button" data-restore="serp">Restore default</button><button class="sm-btn sm-btn-primary" type="button" data-save="serp"' + (state.busy ? ' disabled' : '') + '>' + saveBtnLabel + '</button></div></div>';
     return '<div class="sm-split-preview">' + left + previewColumn('serp') + '</div>';
   }
@@ -645,7 +652,7 @@
         return '<div class="sm-layout-card ' + (t.layout === l.id ? 'active' : '') + '" data-layout="' + l.id + '"><div class="sm-layout-thumb"><span></span><span></span></div>' + esc(l.name) + '</div>';
       }).join('')
       + '</div></div>'
-      + '<div class="sm-grid sm-grid-3">' + colorField('typeahead.bg_color', 'Background', 'typeahead', 'bg_color') + colorField('typeahead.accent_color', 'Accent', 'typeahead', 'accent_color') + colorField('typeahead.text_color', 'Text', 'typeahead', 'text_color') + '</div>'
+      + '<div class="sm-grid sm-grid-3">' + colorField('typeahead.surface_color', 'Background', 'typeahead', 'surface_color') + colorField('typeahead.accent_color', 'Accent', 'typeahead', 'accent_color') + colorField('typeahead.text_color', 'Text', 'typeahead', 'text_color') + '</div>'
       + '<div class="sm-grid sm-grid-2">'
       + '<div class="sm-field"><label class="sm-label">Border Radius (px)</label><input class="sm-input" type="number" min="0" max="24" data-bind="typeahead.border_radius" data-section="typeahead" value="' + Number(t.border_radius || 10) + '">' + errHtml('border_radius') + '</div>'
       + '<div class="sm-field"><label class="sm-label">Max Products</label><input class="sm-input" type="number" min="2" max="15" data-bind="typeahead.max_products" data-section="typeahead" value="' + Number(t.max_products || 6) + '">' + errHtml('max_products') + '</div></div>'
@@ -663,12 +670,13 @@
 
   function renderRecommendations() {
     var r = state.config.recommendations || {};
+    var rPl = r.placements || {};
     var saveBtnLabel = state.busy ? '<span class="sm-spinner"></span>Saving…' : 'Save Recommendations';
     var placements = [
       { k: 'pdp_related', label: 'PDP Related Products' },
       { k: 'pdp_also_bought', label: 'PDP Frequently Bought Together' },
       { k: 'pdp_also_viewed', label: 'PDP Customers Also Viewed' },
-      { k: 'cart_upsell', label: 'Cart Page Upsells' },
+      { k: 'cart_cross_sell', label: 'Cart Page Cross-Sells' },
       { k: 'home_trending', label: 'Homepage Trending' }
     ];
     var left = '<div class="sm-card"><div class="sm-card-head"><div><h3 class="sm-card-title">Recommendations</h3></div></div>'
@@ -676,15 +684,15 @@
       + toggleRow('recommendations.exclude_oos', 'Exclude out-of-stock products', 'Hide unavailable SKUs from carousels.', 'recommendations')
       + colorField('recommendations.accent_color', 'Accent Color', 'recommendations', 'accent_color')
       + placements.map(function (pl) {
-        var cfg = r[pl.k] || {};
+        var cfg = rPl[pl.k] || {};
         return '<div style="border:1px solid #e2e8f0;border-radius:12px;padding:12px;margin-top:12px">'
-          + toggleRow('recommendations.' + pl.k + '.enabled', pl.label, '', 'recommendations')
+          + toggleRow('recommendations.placements.' + pl.k + '.enabled', pl.label, '', 'recommendations')
           + '<div class="sm-grid sm-grid-2" style="margin-top:8px">'
-          + '<div class="sm-field"><label class="sm-label">Heading</label><input class="sm-input" type="text" data-bind="recommendations.' + pl.k + '.heading" data-section="recommendations" value="' + esc(cfg.heading || '') + '"></div>'
-          + '<div class="sm-field"><label class="sm-label">Max Items</label><input class="sm-input" type="number" min="1" max="24" data-bind="recommendations.' + pl.k + '.max_items" data-section="recommendations" value="' + Number(cfg.max_items || 8) + '">' + errHtml(pl.k + '.max_items') + '</div></div>'
+          + '<div class="sm-field"><label class="sm-label">Heading</label><input class="sm-input" type="text" data-bind="recommendations.placements.' + pl.k + '.heading" data-section="recommendations" value="' + esc(cfg.heading || '') + '"></div>'
+          + '<div class="sm-field"><label class="sm-label">Max Items</label><input class="sm-input" type="number" min="1" max="24" data-bind="recommendations.placements.' + pl.k + '.max_items" data-section="recommendations" value="' + Number(cfg.max_items || 8) + '">' + errHtml('placements.' + pl.k + '.max_items') + '</div></div>'
           + '<div class="sm-grid sm-grid-2">'
-          + '<div class="sm-field"><label class="sm-label">Desktop Columns</label><input class="sm-input" type="number" min="1" max="6" data-bind="recommendations.' + pl.k + '.desktop_cols" data-section="recommendations" value="' + Number(cfg.desktop_cols || 4) + '">' + errHtml(pl.k + '.desktop_cols') + '</div>'
-          + '<div class="sm-field"><label class="sm-label">Mobile Columns</label><input class="sm-input" type="number" min="1" max="4" data-bind="recommendations.' + pl.k + '.mobile_cols" data-section="recommendations" value="' + Number(cfg.mobile_cols || 2) + '">' + errHtml(pl.k + '.mobile_cols') + '</div></div>'
+          + '<div class="sm-field"><label class="sm-label">Desktop Columns</label><input class="sm-input" type="number" min="1" max="6" data-bind="recommendations.placements.' + pl.k + '.desktop_cols" data-section="recommendations" value="' + Number(cfg.desktop_cols || 4) + '">' + errHtml('placements.' + pl.k + '.desktop_cols') + '</div>'
+          + '<div class="sm-field"><label class="sm-label">Mobile Columns</label><input class="sm-input" type="number" min="1" max="4" data-bind="recommendations.placements.' + pl.k + '.mobile_cols" data-section="recommendations" value="' + Number(cfg.mobile_cols || 2) + '">' + errHtml('placements.' + pl.k + '.mobile_cols') + '</div></div>'
           + '</div>';
       }).join('')
       + '<div class="sm-card-foot"><button class="sm-btn" type="button" data-restore="recommendations">Restore default</button><button class="sm-btn sm-btn-primary" type="button" data-save="recommendations"' + (state.busy ? ' disabled' : '') + '>' + saveBtnLabel + '</button></div></div>';
@@ -710,7 +718,7 @@
       + '<div class="sm-grid sm-grid-2">'
       + '<div class="sm-field"><label class="sm-label">Auto-open Delay (seconds)</label><input class="sm-input" type="number" min="0" max="300" data-bind="chat.auto_open_seconds" data-section="chat" value="' + Number(ch.auto_open_seconds || 15) + '">' + errHtml('auto_open_seconds') + '</div>'
       + '<div class="sm-field"><label class="sm-label">Avatar URL (optional)</label><input class="sm-input" type="text" placeholder="https://…" data-bind="chat.avatar_url" data-section="chat" value="' + esc(ch.avatar_url || '') + '">' + errHtml('avatar_url') + '</div></div>'
-      + '<div class="sm-field"><label class="sm-label">Greeting Message</label><input class="sm-input" type="text" data-bind="chat.greeting" data-section="chat" value="' + esc(ch.greeting || '') + '"></div>'
+      + '<div class="sm-field"><label class="sm-label">Greeting Message</label><input class="sm-input" type="text" data-bind="chat.greeting_text" data-section="chat" value="' + esc(ch.greeting_text || '') + '"></div>'
       + '<div class="sm-field"><label class="sm-label">Escalation Email</label><input class="sm-input" type="email" data-bind="chat.escalation_email" data-section="chat" value="' + esc(ch.escalation_email || '') + '">' + errHtml('escalation_email') + '</div>'
       + '<div class="sm-card-foot"><button class="sm-btn" type="button" data-restore="chat">Restore default</button><button class="sm-btn sm-btn-primary" type="button" data-save="chat"' + (state.busy ? ' disabled' : '') + '>' + saveBtnLabel + '</button></div></div>';
     return '<div class="sm-split-preview">' + left + previewColumn('chat') + '</div>';
@@ -722,6 +730,7 @@
     var cov = state.fitmentStats && state.fitmentStats.coverage;
     var orp = (state.fitmentStats && state.fitmentStats.orphans && (state.fitmentStats.orphans.rows || state.fitmentStats.orphans)) || [];
     var statsCard = '<div class="sm-card"><div class="sm-card-head"><div><h3 class="sm-card-title">Fitment Coverage &amp; Orphans</h3><p class="sm-card-sub">Live catalog fitment telemetry from Seekmodo Gateway.</p></div></div>'
+      + (state.fitmentError ? '<div class="sm-banner warn">' + esc(state.fitmentError) + '</div>' : '')
       + (state.fitmentLoading ? '<div class="sm-help"><span class="sm-spinner"></span>Loading fitment stats…</div>' : (
         cov ? '<div class="sm-grid sm-grid-3" style="margin-bottom:12px">'
           + '<div class="sm-kpi"><div class="sm-kpi-label">Covered Products</div><div class="sm-kpi-val">' + Number(cov.covered_products || cov.covered || 0).toLocaleString() + '</div></div>'
@@ -734,13 +743,15 @@
       + toggleRow('fitment.enabled', 'Enable Vehicle Fitment picker', 'Show Year / Make / Model selector on the storefront.', 'fitment')
       + '<div class="sm-grid sm-grid-2" style="margin-top:12px">'
       + '<div class="sm-field"><label class="sm-label">Filter Mode</label><select class="sm-select" data-bind="fitment.filter_mode" data-section="fitment">'
+      + '<option value="oem"' + (f.filter_mode === 'oem' ? ' selected' : '') + '>OEM (default)</option>'
       + '<option value="strict"' + (f.filter_mode === 'strict' ? ' selected' : '') + '>Strict (matching parts only)</option>'
       + '<option value="boost"' + (f.filter_mode === 'boost' ? ' selected' : '') + '>Boost matching parts</option>'
-      + '<option value="warn"' + (f.filter_mode === 'warn' ? ' selected' : '') + '>Show fitment badge</option></select></div>'
+      + '<option value="warn"' + (f.filter_mode === 'warn' ? ' selected' : '') + '>Show fitment badge</option></select>' + errHtml('filter_mode') + '</div>'
       + '<div class="sm-field"><label class="sm-label">Picker Placement</label><select class="sm-select" data-bind="fitment.picker_placement" data-section="fitment">'
-      + '<option value="header"' + (f.picker_placement === 'header' ? ' selected' : '') + '>Header bar</option>'
+      + '<option value="header_bar"' + (f.picker_placement === 'header_bar' ? ' selected' : '') + '>Header bar</option>'
       + '<option value="below_nav"' + (f.picker_placement === 'below_nav' ? ' selected' : '') + '>Below navigation</option>'
-      + '<option value="sidebar"' + (f.picker_placement === 'sidebar' ? ' selected' : '') + '>Sidebar</option></select></div></div>'
+      + '<option value="sidebar"' + (f.picker_placement === 'sidebar' ? ' selected' : '') + '>Sidebar</option>'
+      + '<option value="custom"' + (f.picker_placement === 'custom' ? ' selected' : '') + '>Custom</option></select>' + errHtml('picker_placement') + '</div></div>'
       + '<div class="sm-card-foot"><button class="sm-btn" type="button" data-restore="fitment">Restore default</button><button class="sm-btn sm-btn-primary" type="button" data-save="fitment"' + (state.busy ? ' disabled' : '') + '>' + saveBtnLabel + '</button></div></div>'
       + statsCard;
     return '<div class="sm-split-preview">' + left + previewColumn('fitment') + '</div>';
@@ -952,15 +963,19 @@
       });
     } else if (state.page === 'vehicle-fitment' && boot.isPaired && !state.fitmentStats) {
       state.fitmentLoading = true;
+      state.fitmentError = null;
       render();
       apiCall('fitment_stats', {}).then(function (res) {
         state.fitmentLoading = false;
         if (res && res.ok) {
           state.fitmentStats = { coverage: res.coverage, orphans: res.orphans };
+        } else {
+          state.fitmentError = (res && res.error) || 'Failed to load fitment stats.';
         }
         render();
-      }).catch(function () {
+      }).catch(function (err) {
         state.fitmentLoading = false;
+        state.fitmentError = 'Failed to load fitment stats: ' + err.message;
         render();
       });
     }
@@ -994,6 +1009,18 @@
         var path = el.getAttribute('data-bind');
         var sec = el.getAttribute('data-section');
         var val = el.type === 'checkbox' ? el.checked : (el.type === 'number' ? Number(el.value) : el.value);
+        if (path === 'settings.mode' && (val === 'enforce' || val === 'off')) {
+          var prev = getPath(state.config, 'settings.mode') || state.mode;
+          if (val !== prev) {
+            var confirmMsg = val === 'enforce'
+              ? 'Switch storefront search to ENFORCE? Live shoppers will be served Seekmodo search results.'
+              : 'Turn Seekmodo search OFF? Storefront search will fall back to native Zen Cart search.';
+            if (!window.confirm(confirmMsg)) {
+              el.value = prev;
+              return;
+            }
+          }
+        }
         setPath(state.config, path, val);
         if (sec) state.dirtySections[sec] = true;
         if (el.type === 'color') {
