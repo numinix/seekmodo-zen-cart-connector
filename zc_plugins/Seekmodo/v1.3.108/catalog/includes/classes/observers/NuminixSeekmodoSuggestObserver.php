@@ -204,15 +204,15 @@ final class NuminixSeekmodoSuggestObserver extends base
             return preg_match('/^#[0-9a-fA-F]{6}$/', $s) ? $s : $fallback;
         };
 
-        $dCols = max(1, min(6, (int) ($serp['desktop_columns'] ?? 4)));
-        $mCols = max(1, min(4, (int) ($serp['mobile_columns'] ?? 2)));
-        $taBg = $safeHex($ta['bg_color'] ?? '#ffffff', '#ffffff');
-        $taAccent = $safeHex($ta['accent_color'] ?? '#10b981', '#10b981');
+        $dCols = max(1, min(6, (int) ($serp['desktop_cols'] ?? 4)));
+        $mCols = max(1, min(4, (int) ($serp['mobile_cols'] ?? 2)));
+        $taBg = $safeHex($ta['surface_color'] ?? '#FFFFFF', '#FFFFFF');
+        $taAccent = $safeHex($ta['accent_color'] ?? '#10B981', '#10B981');
         $taText = $safeHex($ta['text_color'] ?? '#111827', '#111827');
-        $taRadius = max(0, min(24, (int) ($ta['border_radius'] ?? 10)));
+        $taRadius = max(0, min(24, (int) ($ta['border_radius'] ?? 12)));
         $taShadow = !isset($ta['shadow']) || !empty($ta['shadow']) ? '0 14px 36px rgba(17,24,39,.14)' : 'none';
-        $recAccent = $safeHex($rec['accent_color'] ?? '#10b981', '#10b981');
-        $chatAccent = $safeHex($chat['accent_color'] ?? '#10b981', '#10b981');
+        $recAccent = $safeHex($rec['accent_color'] ?? '#10B981', '#10B981');
+        $chatAccent = $safeHex($chat['accent_color'] ?? '#10B981', '#10B981');
 
         $css = ':root{'
             . '--sm-serp-desktop-cols:' . $dCols . ';'
@@ -226,23 +226,26 @@ final class NuminixSeekmodoSuggestObserver extends base
             . '--sm-chat-accent:' . $chatAccent . ';'
             . '}';
         if (!empty($serp['custom_css']) && is_string($serp['custom_css'])) {
-            $custom = str_replace('</style', '<\/style', $serp['custom_css']);
+            $custom = (string) preg_replace('~</style~i', '<\/style', $serp['custom_css']);
             $css .= "\n" . $custom;
         }
 
+        $placements = isset($rec['placements']) && is_array($rec['placements']) ? $rec['placements'] : [];
+        $autoOpen = isset($chat['auto_open']) && $chat['auto_open'] !== false && $chat['auto_open'] !== 'off' && $chat['auto_open'] !== '';
+
         $publicCfg = [
             'serp' => [
-                'desktop_columns'  => $dCols,
-                'mobile_columns'   => $mCols,
+                'desktop_cols'     => $dCols,
+                'mobile_cols'      => $mCols,
                 'price_filter'     => !isset($serp['price_filter']) || !empty($serp['price_filter']),
-                'no_results_title' => (string) ($serp['no_results_title'] ?? ''),
-                'no_results_body'  => (string) ($serp['no_results_body'] ?? ''),
+                'empty_headline'   => (string) ($serp['empty_headline'] ?? ''),
+                'empty_body'       => (string) ($serp['empty_body'] ?? ''),
                 'fallback_queries' => (string) ($serp['fallback_queries'] ?? ''),
             ],
             'typeahead' => [
                 'enabled'           => !isset($ta['enabled']) || !empty($ta['enabled']),
                 'layout'            => (string) ($ta['layout'] ?? 'split-rail'),
-                'bg_color'          => $taBg,
+                'surface_color'     => $taBg,
                 'accent_color'      => $taAccent,
                 'text_color'        => $taText,
                 'border_radius'     => $taRadius,
@@ -253,32 +256,34 @@ final class NuminixSeekmodoSuggestObserver extends base
                 'show_categories'   => !isset($ta['show_categories']) || !empty($ta['show_categories']),
                 'show_popular'      => !isset($ta['show_popular']) || !empty($ta['show_popular']),
                 'show_recent'       => !isset($ta['show_recent']) || !empty($ta['show_recent']),
-                'max_products'      => max(2, min(15, (int) ($ta['max_products'] ?? 6))),
+                'max_products'      => max(2, min(15, (int) ($ta['max_products'] ?? 8))),
             ],
             'recommendations' => [
                 'accent_color' => $recAccent,
                 'exclude_oos'  => !isset($rec['exclude_oos']) || !empty($rec['exclude_oos']),
-                'pdp_related'  => $rec['pdp_related'] ?? [],
-                'pdp_also_bought' => $rec['pdp_also_bought'] ?? [],
-                'pdp_also_viewed' => $rec['pdp_also_viewed'] ?? [],
-                'cart_upsell'  => $rec['cart_upsell'] ?? [],
-                'home_trending'=> $rec['home_trending'] ?? [],
+                'placements'   => [
+                    'pdp_related'     => $placements['pdp_related'] ?? [],
+                    'pdp_also_bought' => $placements['pdp_also_bought'] ?? [],
+                    'pdp_also_viewed' => $placements['pdp_also_viewed'] ?? [],
+                    'cart_cross_sell' => $placements['cart_cross_sell'] ?? [],
+                    'home_trending'   => $placements['home_trending'] ?? [],
+                ],
             ],
             'chat' => [
                 'ask_ai_enabled'       => !empty($chat['ask_ai_enabled']),
                 'shopper_chat_enabled' => !empty($chat['shopper_chat_enabled']),
                 'accent_color'         => $chatAccent,
                 'corner'               => (string) ($chat['corner'] ?? 'bottom-right'),
-                'greeting'             => (string) ($chat['greeting'] ?? ''),
+                'greeting_text'        => (string) ($chat['greeting_text'] ?? ''),
                 'avatar_url'           => (string) ($chat['avatar_url'] ?? ''),
-                'auto_open'            => !empty($chat['auto_open']),
+                'auto_open'            => $autoOpen,
                 'auto_open_seconds'    => max(0, min(300, (int) ($chat['auto_open_seconds'] ?? 15))),
                 'order_lookup_enabled' => !isset($chat['order_lookup_enabled']) || !empty($chat['order_lookup_enabled']),
             ],
             'fitment' => [
                 'enabled'          => !empty($fit['enabled']),
-                'picker_placement' => (string) ($fit['picker_placement'] ?? 'header'),
-                'filter_mode'      => (string) ($fit['filter_mode'] ?? 'strict'),
+                'picker_placement' => (string) ($fit['picker_placement'] ?? 'header_bar'),
+                'filter_mode'      => (string) ($fit['filter_mode'] ?? 'oem'),
                 'vehicle_filter'   => !empty($fit['enabled']),
             ],
             'show_branding' => $this->suggestShowBranding(),

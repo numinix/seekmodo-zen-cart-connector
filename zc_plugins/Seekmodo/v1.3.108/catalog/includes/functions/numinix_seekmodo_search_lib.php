@@ -1483,8 +1483,7 @@ if (!function_exists('_numinix_seekmodo_typesense_tuning_params')) {
                     $sortMap = [
                         'price_asc'  => 'price:asc',
                         'price_desc' => 'price:desc',
-                        'newest'     => 'date_added:desc',
-                        'popular'    => 'ordered:desc',
+                        'popular'    => 'units_sold_lifetime:desc',
                     ];
                     $ds = (string) $serpUi['default_sort'];
                     if (isset($sortMap[$ds])) {

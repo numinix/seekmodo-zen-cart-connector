@@ -205,6 +205,7 @@ $bootData = [
     'billingStatus'    => $subState,
     'lastIndexedAt'    => $lastIndexedAt,
     'installHealth'    => $installHealth,
+    'unauthorized'     => !empty($installHealth['unauthorized']),
     'flashMessages'    => $messages,
     'currentVersion'   => $currentVersion,
     'latestVersion'    => $latestVersion,

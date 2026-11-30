@@ -340,20 +340,14 @@ final class RemoteConfig
             return;
         }
         $db = $GLOBALS['db'];
-        // SM-173 QA #1: When the merchant explicitly changed mode / auto_promote /
-        // indexer_schedule from the Zen Cart admin UI (which cannot write AdminOnlyTool
-        // tenant.config.set on the gateway), preserve their local choice across 5-min
-        // snapshot pulls so their saved mode does not silently revert.
-        $localOverride = false;
-        if (defined('NUMINIX_SEEKMODO_UI_CONFIG') && NUMINIX_SEEKMODO_UI_CONFIG !== '') {
-            $uiDecoded = json_decode((string) NUMINIX_SEEKMODO_UI_CONFIG, true);
-            if (is_array($uiDecoded) && !empty($uiDecoded['settings']['_local_override'])) {
-                $localOverride = true;
-            }
-        }
+        // SM-173 QA #5: Dedicated config key so unrelated UI saves never drop the local override.
+        $localOverride = defined('NUMINIX_SEEKMODO_LOCAL_OVERRIDE')
+            && strtolower(trim((string) NUMINIX_SEEKMODO_LOCAL_OVERRIDE)) === 'true';
         $writes = [
             'NUMINIX_SEEKMODO_MODE'         => (!$localOverride && isset($row['mode']))
                 ? (string) $row['mode'] : null,
+            'NUMINIX_SEEKMODO_PLAN'         => isset($row['plan']) && trim((string) $row['plan']) !== ''
+                ? trim((string) $row['plan']) : null,
             'NUMINIX_SEEKMODO_DEFAULT_MODE' => isset($row['default_mode'])
                 ? (string) $row['default_mode'] : null,
             'NUMINIX_SEEKMODO_AUTO_PROMOTE' => (!$localOverride && array_key_exists('auto_promote', $row))
