@@ -798,7 +798,6 @@
         + '<div class="sm-field"><label class="sm-label">Position</label><select class="sm-select" name="position">'
         + '<option value="top"' + (bPos === 'top' ? ' selected' : '') + '>Top</option>'
         + '<option value="sidebar"' + (bPos === 'sidebar' ? ' selected' : '') + '>Sidebar</option>'
-        + '<option value="inline_after_n"' + (bPos === 'inline_after_n' ? ' selected' : '') + '>Inline (after N results)</option>'
         + '</select></div>'
         + '<div class="sm-field"><label class="sm-label">Scope</label><select class="sm-select" name="scope"><option value="query"' + (bScope !== 'global' ? ' selected' : '') + '>Query</option><option value="global"' + (bScope === 'global' ? ' selected' : '') + '>Global</option></select></div>';
     }
