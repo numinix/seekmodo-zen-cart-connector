@@ -409,7 +409,52 @@ if ($languageId <= 0) {
     $languageId = 1;
 }
 
-$totalSql = "SELECT COUNT(*) AS n FROM " . TABLE_PRODUCTS . " WHERE products_status = 1";
+/**
+ * Return the third-party hideCategories table name when both the table
+ * and its `visibility_status` column exist, else null.
+ */
+function _push_hide_categories_table(): ?string
+{
+    if (function_exists('numinix_seekmodo_hide_categories_table')) {
+        return numinix_seekmodo_hide_categories_table();
+    }
+    global $db;
+    static $resolved = null;
+    if ($resolved !== null) {
+        return $resolved === false ? null : $resolved;
+    }
+    $table = defined('TABLE_HIDE_CATEGORIES')
+        ? trim((string) TABLE_HIDE_CATEGORIES)
+        : ((defined('DB_PREFIX') ? (string) DB_PREFIX : '') . 'hide_categories');
+    if ($table === '' || !preg_match('/^[A-Za-z0-9_]+$/', $table)) {
+        $resolved = false;
+        return null;
+    }
+    try {
+        $tCheck = $db->Execute("SHOW TABLES LIKE '" . $table . "'");
+        if (!$tCheck || $tCheck->RecordCount() === 0) {
+            $resolved = false;
+            return null;
+        }
+        $cCheck = $db->Execute("SHOW COLUMNS FROM `" . $table . "` LIKE 'visibility_status'");
+        if (!$cCheck || $cCheck->RecordCount() === 0) {
+            $resolved = false;
+            return null;
+        }
+        $resolved = $table;
+        return $table;
+    } catch (\Throwable $e) {
+        $resolved = false;
+        return null;
+    }
+}
+
+$hideCatTable = _push_hide_categories_table();
+
+$totalSql = "SELECT COUNT(*) AS n FROM " . TABLE_PRODUCTS . " p"
+    . ($hideCatTable !== null ? " LEFT JOIN `" . $hideCatTable . "` hc ON hc.categories_id = p.master_categories_id" : "")
+    . " WHERE p.products_status = 1"
+    . ($hideCatTable !== null ? " AND (hc.visibility_status IS NULL OR hc.visibility_status < 2)" : "");
 $totalRow = $db->Execute($totalSql);
 $total = $totalRow ? (int)$totalRow->fields['n'] : 0;
 if ($total === 0) {
@@ -496,7 +541,9 @@ $baseSql = "SELECT p.products_id, p.products_model, p.products_type, p.products_
     . "   ON m.manufacturers_id = p.manufacturers_id"
     . " LEFT JOIN " . TABLE_PRODUCT_TYPES . " pt"
     . "   ON pt.type_id = p.products_type"
-    . " WHERE p.products_status = 1";
+    . ($hideCatTable !== null ? " LEFT JOIN `" . $hideCatTable . "` hc ON hc.categories_id = p.master_categories_id" : "")
+    . " WHERE p.products_status = 1"
+    . ($hideCatTable !== null ? " AND (hc.visibility_status IS NULL OR hc.visibility_status < 2)" : "");
 
 if ($npfForceOosColumn !== null) {
     $baseSql = str_replace(

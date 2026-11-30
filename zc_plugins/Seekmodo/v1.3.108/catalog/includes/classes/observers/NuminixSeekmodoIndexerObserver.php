@@ -63,12 +63,30 @@ final class NuminixSeekmodoIndexerObserver extends base
         $status = 0;
         if (isset($db) && is_object($db)) {
             try {
-                $row = $db->Execute(
-                    'SELECT products_status FROM ' . TABLE_PRODUCTS
-                    . ' WHERE products_id = ' . $productsId . ' LIMIT 1'
-                );
-                if ($row && !$row->EOF) {
-                    $status = (int) $row->fields['products_status'];
+                $hideCatTable = function_exists('numinix_seekmodo_hide_categories_table')
+                    ? numinix_seekmodo_hide_categories_table()
+                    : null;
+                if ($hideCatTable !== null) {
+                    $row = $db->Execute(
+                        'SELECT p.products_status, hc.visibility_status FROM ' . TABLE_PRODUCTS . ' p'
+                        . ' LEFT JOIN `' . $hideCatTable . '` hc ON hc.categories_id = p.master_categories_id'
+                        . ' WHERE p.products_id = ' . $productsId . ' LIMIT 1'
+                    );
+                    if ($row && !$row->EOF) {
+                        $status = (int) $row->fields['products_status'];
+                        $vis = isset($row->fields['visibility_status']) ? (int) $row->fields['visibility_status'] : 0;
+                        if ($vis >= 2) {
+                            $status = 0;
+                        }
+                    }
+                } else {
+                    $row = $db->Execute(
+                        'SELECT products_status FROM ' . TABLE_PRODUCTS
+                        . ' WHERE products_id = ' . $productsId . ' LIMIT 1'
+                    );
+                    if ($row && !$row->EOF) {
+                        $status = (int) $row->fields['products_status'];
+                    }
                 }
             } catch (\Throwable $e) {
                 $status = 1;
