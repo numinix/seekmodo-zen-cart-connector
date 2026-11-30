@@ -142,7 +142,12 @@
   window.addEventListener('hashchange', function () {
     var next = resolveHashPage();
     if (next !== state.page) {
+      if (hasDirty() && !window.confirm('You have unsaved changes. Leave this page anyway?')) {
+        window.location.hash = '#' + state.page;
+        return;
+      }
       state.page = next;
+      state.fieldErrors = {};
       render();
       loadPageData();
     }
@@ -465,7 +470,7 @@
       + '</select></div></div>'
       + '<div class="sm-kpi"><div class="sm-kpi-label">Connection</div><div class="sm-kpi-val">' + (boot.isPaired ? 'Paired' : 'Unpaired') + '</div><div class="sm-kpi-meta">' + esc(boot.tenantId || 'No tenant ID') + '</div></div>'
       + '<div class="sm-kpi"><div class="sm-kpi-label">Storefront Shims</div><div class="sm-kpi-val">' + shimsVal + '</div><div class="sm-kpi-meta">Zero core template edits</div></div>'
-      + '<div class="sm-kpi"><div class="sm-kpi-label">Plan &amp; Billing</div><div class="sm-kpi-val">' + esc(boot.plan || 'Active') + '</div><div class="sm-kpi-meta">v' + esc(boot.currentVersion) + (boot.billingStatus === 'cancelled' ? ' · Paused' : '') + '</div></div>'
+      + '<div class="sm-kpi"><div class="sm-kpi-label">Billing Status</div><div class="sm-kpi-val">' + esc(boot.billingStatus === 'cancelled' ? 'Paused' : (boot.isPaired ? 'Active' : 'Unpaired')) + '</div><div class="sm-kpi-meta">Connector v' + esc(boot.currentVersion) + '</div></div>'
       + '</div>';
 
     html += '<div class="sm-card"><div class="sm-card-head"><div><h3 class="sm-card-title">Storefront Features</h3><p class="sm-card-sub">Toggle modules on/off or jump directly into each editor.</p></div></div>'
@@ -640,10 +645,10 @@
     var saveBtnLabel = state.busy ? '<span class="sm-spinner"></span>Saving…' : 'Save Typeahead';
     var layouts = [
       { id: 'split-rail', name: 'Split Rail' },
-      { id: 'grid-cards', name: 'Grid Cards' },
-      { id: 'compact-list', name: 'Compact List' },
-      { id: 'visual-gallery', name: 'Visual Gallery' },
-      { id: 'minimal-bar', name: 'Minimal Bar' }
+      { id: 'cinema-grid', name: 'Cinema Grid' },
+      { id: 'command-bar', name: 'Command Bar' },
+      { id: 'magazine', name: 'Magazine' },
+      { id: 'classic', name: 'Classic' }
     ];
     var left = '<div class="sm-card"><div class="sm-card-head"><div><h3 class="sm-card-title">Typeahead / Suggest</h3></div></div>'
       + toggleRow('typeahead.enabled', 'Enable instant typeahead', 'Attach Seekmodo live dropdown to your storefront search box.', 'typeahead')
@@ -766,15 +771,22 @@
       fields = '<div class="sm-field"><label class="sm-label">Root / Term</label><input class="sm-input" name="root" value="' + esc(ed.root || pre) + '" placeholder="e.g. brake pad"></div>'
         + '<div class="sm-field"><label class="sm-label">Synonyms (comma-separated)</label><input class="sm-input" name="synonyms" value="' + esc(Array.isArray(ed.synonyms) ? ed.synonyms.join(', ') : (ed.synonyms || '')) + '" placeholder="brake pads, disc pads"></div>';
     } else if (tab === 'redirects') {
-      fields = '<div class="sm-field"><label class="sm-label">Query</label><input class="sm-input" name="query" value="' + esc(ed.query || pre) + '" placeholder="e.g. shipping policy"></div>'
-        + '<div class="sm-field"><label class="sm-label">Target URL</label><input class="sm-input" name="url" value="' + esc(ed.url || ed.target_url || '') + '" placeholder="https://… or /shipping"></div>';
-    } else if (tab === 'pins' || tab === 'deboosts') {
+      fields = '<div class="sm-field"><label class="sm-label">Search Terms (comma-separated)</label><input class="sm-input" name="terms" value="' + esc(Array.isArray(ed.terms) ? ed.terms.join(', ') : (ed.query || pre)) + '" placeholder="e.g. shipping policy, returns"></div>'
+        + '<div class="sm-field"><label class="sm-label">Target URL</label><input class="sm-input" name="target_url" value="' + esc(ed.target_url || ed.url || '') + '" placeholder="https://… or /shipping"></div>';
+    } else if (tab === 'pins') {
       fields = '<div class="sm-field"><label class="sm-label">Query</label><input class="sm-input" name="query" value="' + esc(ed.query || pre) + '" placeholder="e.g. oil filter"></div>'
-        + '<div class="sm-field"><label class="sm-label">Product ID(s) (comma-separated)</label><input class="sm-input" name="product_ids" value="' + esc(Array.isArray(ed.product_ids) ? ed.product_ids.join(', ') : (ed.product_id || '')) + '" placeholder="123, 456"></div>';
+        + '<div class="sm-field"><label class="sm-label">Pinned Doc IDs (comma-separated)</label><input class="sm-input" name="pinned_doc_ids" value="' + esc(Array.isArray(ed.pinned_doc_ids) ? ed.pinned_doc_ids.join(', ') : '') + '" placeholder="123, 456"></div>'
+        + '<div class="sm-field"><label class="sm-label">Excluded Doc IDs (optional)</label><input class="sm-input" name="excluded_doc_ids" value="' + esc(Array.isArray(ed.excluded_doc_ids) ? ed.excluded_doc_ids.join(', ') : '') + '" placeholder="789"></div>';
+    } else if (tab === 'deboosts') {
+      fields = '<div class="sm-field"><label class="sm-label">Query</label><input class="sm-input" name="query" value="' + esc(ed.query || pre) + '" placeholder="e.g. oil filter"></div>'
+        + '<div class="sm-field"><label class="sm-label">Doc IDs (comma-separated)</label><input class="sm-input" name="doc_ids" value="' + esc(Array.isArray(ed.doc_ids) ? ed.doc_ids.join(', ') : '') + '" placeholder="123, 456"></div>'
+        + '<div class="sm-field"><label class="sm-label">Factor (0.1–0.9)</label><input class="sm-input" type="number" step="0.1" min="0.1" max="0.9" name="factor" value="' + esc(ed.factor || 0.3) + '"></div>'
+        + '<div class="sm-field"><label class="sm-label">Scope</label><select class="sm-select" name="scope"><option value="query"' + (ed.scope !== 'global' ? ' selected' : '') + '>Query</option><option value="global"' + (ed.scope === 'global' ? ' selected' : '') + '>Global</option></select></div>';
     } else {
       fields = '<div class="sm-field"><label class="sm-label">Query / Trigger</label><input class="sm-input" name="query" value="' + esc(ed.query || pre) + '" placeholder="e.g. winter"></div>'
-        + '<div class="sm-field"><label class="sm-label">Banner Title</label><input class="sm-input" name="title" value="' + esc(ed.title || '') + '" placeholder="Winter Sale — 20% Off"></div>'
-        + '<div class="sm-field"><label class="sm-label">Link URL</label><input class="sm-input" name="url" value="' + esc(ed.url || '') + '" placeholder="/specials"></div>';
+        + '<div class="sm-field"><label class="sm-label">Banner HTML</label><input class="sm-input" name="html" value="' + esc(ed.html || ed.title || '') + '" placeholder="<strong>Winter Sale — 20% Off</strong>"></div>'
+        + '<div class="sm-field"><label class="sm-label">Position</label><select class="sm-select" name="position"><option value="top"' + (ed.position !== 'bottom' ? ' selected' : '') + '>Top</option><option value="bottom"' + (ed.position === 'bottom' ? ' selected' : '') + '>Bottom</option></select></div>'
+        + '<div class="sm-field"><label class="sm-label">Scope</label><select class="sm-select" name="scope"><option value="query"' + (ed.scope !== 'global' ? ' selected' : '') + '>Query</option><option value="global"' + (ed.scope === 'global' ? ' selected' : '') + '>Global</option></select></div>';
     }
     return '<form class="sm-merch-form" id="sm-merch-form">' + fields
       + '<button class="sm-btn sm-btn-primary" type="submit">' + (state.merchEditing ? 'Update Rule' : '+ Add Rule') + '</button>'
@@ -1142,8 +1154,11 @@
         var item = {};
         fd.forEach(function (v, k) {
           var val = String(v).trim();
-          if (k === 'synonyms' || k === 'product_ids') {
-            item[k] = val.split(',').map(function (x) { return x.trim(); }).filter(Boolean);
+          if (k === 'synonyms' || k === 'terms' || k === 'pinned_doc_ids' || k === 'excluded_doc_ids' || k === 'doc_ids') {
+            var arr = val.split(',').map(function (x) { return x.trim(); }).filter(Boolean);
+            if (arr.length || k !== 'excluded_doc_ids') item[k] = arr;
+          } else if (k === 'factor') {
+            item[k] = parseFloat(val) || 0.3;
           } else {
             item[k] = val;
           }
@@ -1205,7 +1220,7 @@
         apiCall('reindex_trigger', {}).then(function (res) {
           state.reindexing = false;
           if (res && res.last_indexed_at) state.lastIndexedAt = res.last_indexed_at;
-          showToast((res && res.message) || (res && res.ok ? 'Catalog push started' : 'Catalog push failed'), (res && res.ok) ? 'ok' : 'err');
+          showToast((res && (res.message || res.error)) || (res && res.ok ? 'Catalog push started' : 'Catalog push failed'), (res && res.ok) ? 'ok' : 'err');
           render();
         }).catch(function (err) {
           state.reindexing = false;
@@ -1219,7 +1234,7 @@
     if (snapBtn) {
       snapBtn.addEventListener('click', function () {
         apiCall('snapshot_refresh', {}).then(function (res) {
-          showToast((res && res.message) || 'Snapshot refreshed', (res && res.ok) ? 'ok' : 'err');
+          showToast((res && (res.message || res.error)) || (res && res.ok ? 'Snapshot refreshed' : 'Snapshot refresh failed'), (res && res.ok) ? 'ok' : 'err');
         }).catch(function (err) {
           showToast('Refresh failed: ' + err.message, 'err');
         });

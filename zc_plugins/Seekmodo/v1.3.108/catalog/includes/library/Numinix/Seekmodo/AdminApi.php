@@ -154,6 +154,30 @@ final class AdminApi
     public static function mergeUiConfig(array $stored): array
     {
         $defaults = self::defaultUiConfig();
+        // Normalize legacy stored values before type-casting (SM-173 QA #4 & #9).
+        if (isset($stored['chat']['auto_open']) && is_string($stored['chat']['auto_open'])) {
+            $ao = strtolower(trim($stored['chat']['auto_open']));
+            $stored['chat']['auto_open'] = !in_array($ao, ['', '0', 'off', 'false', 'no'], true);
+        }
+        if (isset($stored['typeahead']['shadow']) && is_string($stored['typeahead']['shadow'])) {
+            $sh = strtolower(trim($stored['typeahead']['shadow']));
+            $stored['typeahead']['shadow'] = !in_array($sh, ['', '0', 'off', 'none', 'false'], true);
+        }
+        if (isset($stored['typeahead']['layout']) && is_string($stored['typeahead']['layout'])) {
+            $layoutMap = [
+                'grid-cards'     => 'cinema-grid',
+                'minimal-bar'    => 'command-bar',
+                'visual-gallery' => 'magazine',
+                'compact-list'   => 'classic',
+            ];
+            $l = $stored['typeahead']['layout'];
+            if (isset($layoutMap[$l])) {
+                $stored['typeahead']['layout'] = $layoutMap[$l];
+            }
+        }
+        if (isset($stored['serp']['default_sort']) && !in_array((string) $stored['serp']['default_sort'], ['relevance', 'price_asc', 'price_desc', 'popular'], true)) {
+            $stored['serp']['default_sort'] = 'relevance';
+        }
         return self::deepMergeKnown($defaults, $stored);
     }
 
@@ -219,6 +243,12 @@ final class AdminApi
         if (defined('NUMINIX_SEEKMODO_SUGGEST_ENABLED')) {
             $cfg['typeahead']['enabled'] = strtolower((string)NUMINIX_SEEKMODO_SUGGEST_ENABLED) === 'true';
         }
+        if (defined('NUMINIX_SEEKMODO_SUGGEST_LAYOUT') && trim((string)NUMINIX_SEEKMODO_SUGGEST_LAYOUT) !== '') {
+            $cfg['typeahead']['layout'] = trim((string)NUMINIX_SEEKMODO_SUGGEST_LAYOUT);
+        }
+        if (defined('NUMINIX_SEEKMODO_SUGGEST_SHOW_BRANDING')) {
+            $cfg['settings']['show_branding'] = in_array(strtolower(trim((string)NUMINIX_SEEKMODO_SUGGEST_SHOW_BRANDING)), ['1', 'true', 'yes', 'on'], true);
+        }
         if (defined('NUMINIX_SEEKMODO_RECOMMENDATIONS_ENABLED')) {
             $cfg['recommendations']['enabled'] = strtolower((string)NUMINIX_SEEKMODO_RECOMMENDATIONS_ENABLED) === 'true';
         }
@@ -279,7 +309,7 @@ final class AdminApi
                 $errors['custom_css'] = 'HTML tags (<) are not allowed in Custom CSS.';
             }
         } elseif ($section === 'typeahead') {
-            $checkEnum($data['layout'] ?? null, ['split-rail', 'grid-cards', 'compact-list', 'visual-gallery', 'minimal-bar'], 'layout');
+            $checkEnum($data['layout'] ?? null, ['split-rail', 'cinema-grid', 'command-bar', 'magazine', 'classic'], 'layout');
             $checkHex($data['surface_color'] ?? null, 'surface_color');
             $checkHex($data['accent_color'] ?? null, 'accent_color');
             $checkHex($data['text_color'] ?? null, 'text_color');
@@ -324,7 +354,7 @@ final class AdminApi
      * @param bool                 $markLocalOverride
      * @return array<string, mixed>
      */
-    public static function saveUiConfig(array $config, bool $markLocalOverride = false): array
+    public static function saveUiConfig(array $config): array
     {
         $merged = self::mergeUiConfig($config);
         $allowedModes = ['off', 'shadow', 'active', 'enforce'];
@@ -336,10 +366,6 @@ final class AdminApi
             ? $merged['settings']['index_schedule']
             : 'daily';
         $merged['settings']['index_schedule'] = $sched;
-
-        if ($markLocalOverride) {
-            self::upsertConfigValue('NUMINIX_SEEKMODO_LOCAL_OVERRIDE', 'true');
-        }
 
         $json = json_encode($merged, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
         if ($json === false) {
@@ -353,10 +379,79 @@ final class AdminApi
         self::upsertConfigValue('NUMINIX_SEEKMODO_AUTO_PROMOTE', $merged['settings']['auto_promote'] ? 'true' : 'false');
         self::upsertConfigValue('NUMINIX_SEEKMODO_INDEXER_SCHEDULE', $sched);
         self::upsertConfigValue('NUMINIX_SEEKMODO_SUGGEST_ENABLED', $merged['typeahead']['enabled'] ? 'true' : 'false');
+        self::upsertConfigValue('NUMINIX_SEEKMODO_SUGGEST_LAYOUT', (string) ($merged['typeahead']['layout'] ?? 'split-rail'));
         self::upsertConfigValue('NUMINIX_SEEKMODO_SUGGEST_SHOW_BRANDING', !empty($merged['settings']['show_branding']) ? 'true' : 'false');
         self::upsertConfigValue('NUMINIX_SEEKMODO_RECOMMENDATIONS_ENABLED', $merged['recommendations']['enabled'] ? 'true' : 'false');
 
         return $merged;
+    }
+
+    /**
+     * SM-177: Push gateway-owned connector settings via POST /v1/tenant.connector_config.set
+     * using store HMAC, and apply the returned effective config locally.
+     *
+     * @param array<string, mixed> $saved
+     * @param string               $section
+     * @return array{ok:bool,config:array<string,mixed>,error:?string}
+     */
+    private static function syncConnectorConfigToGateway(array $saved, string $section = ''): array
+    {
+        $patch = [];
+        if ($section === '' || $section === 'settings') {
+            $patch['mode'] = (string) ($saved['settings']['mode'] ?? 'active');
+            $patch['auto_promote'] = (bool) ($saved['settings']['auto_promote'] ?? true);
+            $patch['indexer_schedule'] = (string) ($saved['settings']['index_schedule'] ?? 'daily');
+            $patch['show_seekmodo_branding'] = (bool) ($saved['settings']['show_branding'] ?? true);
+        }
+        if ($section === '' || $section === 'serp') {
+            $patch['stock_ranking_policy'] = (string) ($saved['serp']['stock_policy'] ?? 'demote_unpurchasable');
+        }
+        if ($section === '' || $section === 'typeahead') {
+            $patch['suggest_layout'] = (string) ($saved['typeahead']['layout'] ?? 'split-rail');
+        }
+        if ($section === '' || $section === 'chat') {
+            $brief = trim((string) ($saved['chat']['store_context_brief'] ?? ''));
+            $patch['chat_store_context'] = $brief !== '' ? $brief : null;
+            $patch['chat_launcher'] = [
+                'icon_color' => (string) ($saved['chat']['accent_color'] ?? '#10B981'),
+                'flair'      => ['text' => (string) ($saved['chat']['greeting_text'] ?? '')],
+            ];
+        }
+        if (empty($patch)) {
+            return ['ok' => true, 'config' => $saved, 'error' => null];
+        }
+
+        $res = self::gatewayPost('/v1/tenant.connector_config.set', $patch, 5000);
+        if (!$res['ok'] || !is_array($res['data'])) {
+            return ['ok' => false, 'config' => $saved, 'error' => (string) ($res['error'] ?? 'Gateway sync failed')];
+        }
+        $eff = $res['data'];
+        if (isset($eff['mode'])) {
+            $saved['settings']['mode'] = (string) $eff['mode'];
+        }
+        if (array_key_exists('auto_promote', $eff)) {
+            $saved['settings']['auto_promote'] = (bool) $eff['auto_promote'];
+        }
+        if (isset($eff['indexer_schedule'])) {
+            $saved['settings']['index_schedule'] = (string) $eff['indexer_schedule'];
+        }
+        if (array_key_exists('show_seekmodo_branding', $eff)) {
+            $saved['settings']['show_branding'] = (bool) $eff['show_seekmodo_branding'];
+        }
+        if (isset($eff['stock_ranking_policy'])) {
+            $saved['serp']['stock_policy'] = (string) $eff['stock_ranking_policy'];
+        }
+        if (isset($eff['suggest_layout'])) {
+            $saved['typeahead']['layout'] = (string) $eff['suggest_layout'];
+        }
+        $saved = self::saveUiConfig($saved);
+        if (class_exists('Numinix\\Seekmodo\\RemoteConfig')) {
+            $rc = \Numinix\Seekmodo\RemoteConfig::fromConfiguration();
+            if ($rc !== null) {
+                $rc->invalidate();
+            }
+        }
+        return ['ok' => true, 'config' => $saved, 'error' => null];
     }
 
     public static function upsertConfigValue(string $key, string $value): void
@@ -583,7 +678,7 @@ final class AdminApi
                     }
                     $current = self::loadUiConfig();
                     $current[$section] = array_replace_recursive($current[$section] ?? [], $payload['data']);
-                    $saved = self::saveUiConfig($current, $section === 'settings');
+                    $saved = self::saveUiConfig($current);
                 } else {
                     $incoming = isset($payload['config']) && is_array($payload['config']) ? $payload['config'] : [];
                     foreach ($incoming as $secKey => $secVal) {
@@ -594,10 +689,17 @@ final class AdminApi
                             }
                         }
                     }
-                    $saved = self::saveUiConfig($incoming, isset($incoming['settings']));
+                    $saved = self::saveUiConfig($incoming);
                 }
-                // Gateway config sync is tracked in SM-177; keep local save and report gateway_synced=false.
-                return ['ok' => true, 'config' => $saved, 'gateway_synced' => false];
+                $synced = false;
+                $syncErr = null;
+                if ($isPaired) {
+                    $syncRes = self::syncConnectorConfigToGateway($saved, $section);
+                    $synced = $syncRes['ok'];
+                    $saved = $syncRes['config'];
+                    $syncErr = $syncRes['error'];
+                }
+                return ['ok' => true, 'config' => $saved, 'gateway_synced' => $synced, 'sync_error' => $syncErr];
 
             case 'settings_restore_default':
                 $section = isset($payload['section']) ? (string) $payload['section'] : '';
@@ -621,8 +723,14 @@ final class AdminApi
                     $current['settings']['auto_promote'] = $autoKeep;
                     $preserved = ['mode', 'auto_promote'];
                 }
-                $saved = self::saveUiConfig($current, $section === 'settings');
-                return ['ok' => true, 'config' => $saved, 'gateway_synced' => false, 'preserved' => $preserved];
+                $saved = self::saveUiConfig($current);
+                $synced = false;
+                if ($isPaired) {
+                    $syncRes = self::syncConnectorConfigToGateway($saved, $section);
+                    $synced = $syncRes['ok'];
+                    $saved = $syncRes['config'];
+                }
+                return ['ok' => true, 'config' => $saved, 'gateway_synced' => $synced, 'preserved' => $preserved];
 
             case 'mode_set':
                 $mode = isset($payload['mode']) ? (string) $payload['mode'] : 'active';
@@ -631,8 +739,24 @@ final class AdminApi
                 }
                 $cfg = self::loadUiConfig();
                 $cfg['settings']['mode'] = $mode;
-                $saved = self::saveUiConfig($cfg, true);
-                return ['ok' => true, 'mode' => $mode, 'config' => $saved, 'gateway_synced' => false, 'local_override' => true];
+                if ($isPaired) {
+                    $res = self::gatewayPost('/v1/tenant.connector_config.set', ['mode' => $mode], 5000);
+                    if (!$res['ok'] || !is_array($res['data'])) {
+                        return ['ok' => false, 'error' => 'Failed to sync mode to Seekmodo Gateway: ' . (string) ($res['error'] ?? 'unknown error')];
+                    }
+                    $effMode = isset($res['data']['mode']) ? (string) $res['data']['mode'] : $mode;
+                    $cfg['settings']['mode'] = $effMode;
+                    $saved = self::saveUiConfig($cfg);
+                    if (class_exists('Numinix\\Seekmodo\\RemoteConfig')) {
+                        $rc = \Numinix\Seekmodo\RemoteConfig::fromConfiguration();
+                        if ($rc !== null) {
+                            $rc->invalidate();
+                        }
+                    }
+                    return ['ok' => true, 'mode' => $effMode, 'config' => $saved, 'gateway_synced' => true];
+                }
+                $saved = self::saveUiConfig($cfg);
+                return ['ok' => true, 'mode' => $mode, 'config' => $saved, 'gateway_synced' => false];
 
             case 'reindex_trigger':
                 if (!$isPaired) {
@@ -715,11 +839,14 @@ final class AdminApi
                 }
                 $cov = self::gatewayPost('/v1/fitment.coverage', []);
                 $orp = self::gatewayPost('/v1/fitment.orphans', ['limit' => 20]);
+                $ok = !empty($cov['ok']) || !empty($orp['ok']);
+                $err = !$ok ? (string) ($cov['error'] ?? $orp['error'] ?? 'Failed to load fitment stats from gateway.') : null;
                 return [
-                    'ok'       => true,
+                    'ok'       => $ok,
                     'paired'   => true,
                     'coverage' => $cov['data'] ?? null,
                     'orphans'  => $orp['data'] ?? [],
+                    'error'    => $err,
                 ];
 
             case 'merchandising_list':
