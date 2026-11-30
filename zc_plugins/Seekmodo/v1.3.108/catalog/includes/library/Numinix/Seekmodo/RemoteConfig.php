@@ -340,17 +340,12 @@ final class RemoteConfig
             return;
         }
         $db = $GLOBALS['db'];
-        // SM-173 QA #5: Dedicated config key so unrelated UI saves never drop the local override.
-        $localOverride = defined('NUMINIX_SEEKMODO_LOCAL_OVERRIDE')
-            && strtolower(trim((string) NUMINIX_SEEKMODO_LOCAL_OVERRIDE)) === 'true';
         $writes = [
-            'NUMINIX_SEEKMODO_MODE'         => (!$localOverride && isset($row['mode']))
+            'NUMINIX_SEEKMODO_MODE'         => isset($row['mode'])
                 ? (string) $row['mode'] : null,
-            'NUMINIX_SEEKMODO_PLAN'         => isset($row['plan']) && trim((string) $row['plan']) !== ''
-                ? trim((string) $row['plan']) : null,
             'NUMINIX_SEEKMODO_DEFAULT_MODE' => isset($row['default_mode'])
                 ? (string) $row['default_mode'] : null,
-            'NUMINIX_SEEKMODO_AUTO_PROMOTE' => (!$localOverride && array_key_exists('auto_promote', $row))
+            'NUMINIX_SEEKMODO_AUTO_PROMOTE' => array_key_exists('auto_promote', $row)
                 ? ((bool) $row['auto_promote'] ? 'true' : 'false') : null,
             'NUMINIX_SEEKMODO_TIMEOUT_MS'   => isset($row['timeout_ms'])
                 ? (string) (int) $row['timeout_ms'] : null,
@@ -366,7 +361,7 @@ final class RemoteConfig
                 ? (string) (int) $row['index_timeout_ms'] : null,
             'NUMINIX_SEEKMODO_INDEX_BATCH'  => isset($row['index_batch'])
                 ? (string) (int) $row['index_batch'] : null,
-            'NUMINIX_SEEKMODO_INDEXER_SCHEDULE' => (!$localOverride && isset($row['indexer_schedule']))
+            'NUMINIX_SEEKMODO_INDEXER_SCHEDULE' => isset($row['indexer_schedule'])
                 ? (string) $row['indexer_schedule'] : null,
             'NUMINIX_SEEKMODO_INDEXER_CRON_OFFSET_MIN' => isset($row['indexer_cron_offset_min'])
                 ? (string) max(0, min(59, (int) $row['indexer_cron_offset_min'])) : null,
