@@ -25,6 +25,9 @@
 ### Changed
 - **Centralized Chat Inbox & Tickets cleanup.** Removed legacy embedded Chat Inbox / Tickets admin page registrations on install/upgrade; retained storefront Ask AI & Shopper Chat widget configuration with quick-launch links to the centralized Seekmodo Chat Inbox and Seekmodo Tickets on `admin.seekmodo.com`.
 
+### Fixed
+- **QA Hardening & SM-177 Switch-Over.** Switched connector config sync to `POST /v1/tenant.connector_config.set` (gateway-before-local write with `field_errors` surfacing), preserved existing `chat_store_context` and `chat_launcher` fields on Chat save, read `show_seekmodo_branding`/`stock_ranking_policy` from gateway snapshot, fixed Merchandising rule-store `rule_id`/`payload`/`scope_value`/`position` handling, labeled preview-only storefront controls, and tightened `fitment_stats` error handling.
+
 ## v1.3.107 — 2026-11-21
 
 ### Fixed

@@ -168,7 +168,10 @@
         if (section) delete state.dirtySections[section];
         else state.dirtySections = {};
         if (state.config.settings && state.config.settings.mode) state.mode = state.config.settings.mode;
-        showToast(res.gateway_synced ? 'Saved & synced to Seekmodo Gateway' : 'Saved locally (not synced to Seekmodo yet)', 'ok');
+        var saveMsg = res.gateway_synced === true
+          ? 'Saved & synced to Seekmodo Gateway'
+          : (res.gateway_synced === null ? 'Saved' : 'Saved locally (not synced to Seekmodo yet)');
+        showToast(saveMsg, 'ok');
       } else {
         state.fieldErrors = (res && res.errors) || {};
         showToast((res && res.error) || 'Failed to save settings', 'err');
@@ -628,13 +631,14 @@
       + ['relevance', 'price_asc', 'price_desc', 'popular'].map(function (v) { return '<option value="' + v + '"' + (s.default_sort === v ? ' selected' : '') + '>' + v + '</option>'; }).join('')
       + '</select>' + errHtml('default_sort') + '</div></div>'
       + '<div class="sm-grid sm-grid-2">'
-      + '<div class="sm-field"><label class="sm-label">Desktop Columns</label><input class="sm-input" type="number" min="1" max="6" data-bind="serp.desktop_cols" data-section="serp" value="' + Number(s.desktop_cols || 4) + '">' + errHtml('desktop_cols') + '</div>'
-      + '<div class="sm-field"><label class="sm-label">Mobile Columns</label><input class="sm-input" type="number" min="1" max="4" data-bind="serp.mobile_cols" data-section="serp" value="' + Number(s.mobile_cols || 2) + '">' + errHtml('mobile_cols') + '</div></div>'
+      + '<div class="sm-field"><label class="sm-label">Desktop Columns <span class="sm-badge" style="font-size:10px;margin-left:4px">Preview only</span></label><input class="sm-input" type="number" min="1" max="6" data-bind="serp.desktop_cols" data-section="serp" value="' + Number(s.desktop_cols || 4) + '">' + errHtml('desktop_cols') + '</div>'
+      + '<div class="sm-field"><label class="sm-label">Mobile Columns <span class="sm-badge" style="font-size:10px;margin-left:4px">Preview only</span></label><input class="sm-input" type="number" min="1" max="4" data-bind="serp.mobile_cols" data-section="serp" value="' + Number(s.mobile_cols || 2) + '">' + errHtml('mobile_cols') + '</div></div>'
       + toggleRow('serp.typo_tolerance', 'Typo tolerance', 'Automatically match misspellings and close variants.', 'serp')
       + toggleRow('serp.price_filter', 'Price range filter', 'Show price slider/buckets in SERP facets.', 'serp')
-      + '<div class="sm-field" style="margin-top:12px"><label class="sm-label">No-results Headline</label><input class="sm-input" type="text" data-bind="serp.empty_headline" data-section="serp" value="' + esc(s.empty_headline || '') + '"></div>'
-      + '<div class="sm-field"><label class="sm-label">No-results Body</label><textarea class="sm-textarea" data-bind="serp.empty_body" data-section="serp">' + esc(s.empty_body || '') + '</textarea></div>'
-      + '<div class="sm-field"><label class="sm-label">Fallback Queries (comma-separated)</label><input class="sm-input" type="text" placeholder="e.g. brakes, filters, oil" data-bind="serp.fallback_queries" data-section="serp" value="' + esc(s.fallback_queries || '') + '"></div>'
+      + '<div class="sm-field" style="margin-top:12px"><label class="sm-label">No-results Headline <span class="sm-badge" style="font-size:10px;margin-left:4px">Preview only</span></label><input class="sm-input" type="text" data-bind="serp.empty_headline" data-section="serp" value="' + esc(s.empty_headline || '') + '"></div>'
+      + '<div class="sm-field"><label class="sm-label">No-results Body <span class="sm-badge" style="font-size:10px;margin-left:4px">Preview only</span></label><textarea class="sm-textarea" data-bind="serp.empty_body" data-section="serp">' + esc(s.empty_body || '') + '</textarea></div>'
+      + '<div class="sm-field"><label class="sm-label">Fallback Queries (comma-separated) <span class="sm-badge" style="font-size:10px;margin-left:4px">Preview only</span></label><input class="sm-input" type="text" placeholder="e.g. brakes, filters, oil" data-bind="serp.fallback_queries" data-section="serp" value="' + esc(s.fallback_queries || '') + '"></div>'
+      + '<p class="sm-help" style="margin:0 0 10px">Column counts and empty-state copy are saved for live preview; storefront SERP styling wiring is coming soon.</p>'
       + '<div class="sm-field"><label class="sm-label">Custom SERP CSS</label><textarea class="sm-textarea" data-bind="serp.custom_css" data-section="serp">' + esc(s.custom_css || '') + '</textarea>' + errHtml('custom_css') + '</div>'
       + '<div class="sm-card-foot"><button class="sm-btn" type="button" data-restore="serp">Restore default</button><button class="sm-btn sm-btn-primary" type="button" data-save="serp"' + (state.busy ? ' disabled' : '') + '>' + saveBtnLabel + '</button></div></div>';
     return '<div class="sm-split-preview">' + left + previewColumn('serp') + '</div>';
@@ -684,7 +688,7 @@
       { k: 'cart_cross_sell', label: 'Cart Page Cross-Sells' },
       { k: 'home_trending', label: 'Homepage Trending' }
     ];
-    var left = '<div class="sm-card"><div class="sm-card-head"><div><h3 class="sm-card-title">Recommendations</h3></div></div>'
+    var left = '<div class="sm-card"><div class="sm-card-head"><div><h3 class="sm-card-title">Recommendations</h3><p class="sm-card-sub">Preview only — per-placement storefront styling wiring is coming soon (Enable toggle is live).</p></div></div>'
       + toggleRow('recommendations.enabled', 'Enable Recommendations', 'Render Seekmodo product carousels on enabled placements.', 'recommendations')
       + toggleRow('recommendations.exclude_oos', 'Exclude out-of-stock products', 'Hide unavailable SKUs from carousels.', 'recommendations')
       + colorField('recommendations.accent_color', 'Accent Color', 'recommendations', 'accent_color')
@@ -707,7 +711,7 @@
   function renderChat() {
     var ch = state.config.chat || {};
     var saveBtnLabel = state.busy ? '<span class="sm-spinner"></span>Saving…' : 'Save Ask AI & Chat';
-    var left = '<div class="sm-card"><div class="sm-card-head"><div><h3 class="sm-card-title">Ask AI &amp; Shopper Chat</h3><p class="sm-card-sub">Reply to live conversations and tickets in the centralized Seekmodo Portal.</p></div></div>'
+    var left = '<div class="sm-card"><div class="sm-card-head"><div><h3 class="sm-card-title">Ask AI &amp; Shopper Chat</h3><p class="sm-card-sub">Reply to live conversations and tickets in the centralized Seekmodo Portal. Accent color syncs to Seekmodo Gateway; remaining visual controls are preview-only (storefront styling coming soon).</p></div></div>'
       + '<div style="display:flex;gap:10px;margin-bottom:16px;flex-wrap:wrap">'
       + '<a class="sm-btn sm-btn-primary" href="' + esc(boot.portalInboxUrl) + '" target="_blank" rel="noopener">Open Seekmodo Chat Inbox ↗</a>'
       + '<a class="sm-btn" href="' + esc(boot.portalTicketsUrl) + '" target="_blank" rel="noopener">Open Seekmodo Tickets ↗</a></div>'
@@ -744,7 +748,7 @@
           : '<div class="sm-help">No fitment coverage data returned for this store yet.</div>'
       )) + '</div>';
 
-    var left = '<div class="sm-card"><div class="sm-card-head"><div><h3 class="sm-card-title">Vehicle Fitment (Y/M/M)</h3><p class="sm-card-sub">Configure Year / Make / Model picker placement and filtering behavior.</p></div></div>'
+    var left = '<div class="sm-card"><div class="sm-card-head"><div><h3 class="sm-card-title">Vehicle Fitment (Y/M/M)</h3><p class="sm-card-sub">Preview only — storefront picker styling wiring is coming soon. Coverage stats below are live from Seekmodo Gateway.</p></div></div>'
       + toggleRow('fitment.enabled', 'Enable Vehicle Fitment picker', 'Show Year / Make / Model selector on the storefront.', 'fitment')
       + '<div class="sm-grid sm-grid-2" style="margin-top:12px">'
       + '<div class="sm-field"><label class="sm-label">Filter Mode</label><select class="sm-select" data-bind="fitment.filter_mode" data-section="fitment">'
@@ -766,27 +770,37 @@
     var tab = state.merchTab;
     var pre = state.merchPrefill || '';
     var ed = state.merchEditing || {};
+    var p = (ed && ed.payload && typeof ed.payload === 'object') ? ed.payload : ed;
     var fields = '';
     if (tab === 'synonyms') {
-      fields = '<div class="sm-field"><label class="sm-label">Root / Term</label><input class="sm-input" name="root" value="' + esc(ed.root || pre) + '" placeholder="e.g. brake pad"></div>'
-        + '<div class="sm-field"><label class="sm-label">Synonyms (comma-separated)</label><input class="sm-input" name="synonyms" value="' + esc(Array.isArray(ed.synonyms) ? ed.synonyms.join(', ') : (ed.synonyms || '')) + '" placeholder="brake pads, disc pads"></div>';
+      fields = '<div class="sm-field"><label class="sm-label">Root / Term</label><input class="sm-input" name="root" value="' + esc(p.root || pre) + '" placeholder="e.g. brake pad"></div>'
+        + '<div class="sm-field"><label class="sm-label">Synonyms (comma-separated)</label><input class="sm-input" name="synonyms" value="' + esc(Array.isArray(p.synonyms) ? p.synonyms.join(', ') : (p.synonyms || '')) + '" placeholder="brake pads, disc pads"></div>';
     } else if (tab === 'redirects') {
-      fields = '<div class="sm-field"><label class="sm-label">Search Terms (comma-separated)</label><input class="sm-input" name="terms" value="' + esc(Array.isArray(ed.terms) ? ed.terms.join(', ') : (ed.query || pre)) + '" placeholder="e.g. shipping policy, returns"></div>'
-        + '<div class="sm-field"><label class="sm-label">Target URL</label><input class="sm-input" name="target_url" value="' + esc(ed.target_url || ed.url || '') + '" placeholder="https://… or /shipping"></div>';
+      fields = '<div class="sm-field"><label class="sm-label">Search Terms (comma-separated)</label><input class="sm-input" name="terms" value="' + esc(Array.isArray(p.terms) ? p.terms.join(', ') : (p.query || pre)) + '" placeholder="e.g. shipping policy, returns"></div>'
+        + '<div class="sm-field"><label class="sm-label">Target URL</label><input class="sm-input" name="target_url" value="' + esc(p.target_url || p.url || '') + '" placeholder="https://… or /shipping"></div>';
     } else if (tab === 'pins') {
-      fields = '<div class="sm-field"><label class="sm-label">Query</label><input class="sm-input" name="query" value="' + esc(ed.query || pre) + '" placeholder="e.g. oil filter"></div>'
-        + '<div class="sm-field"><label class="sm-label">Pinned Doc IDs (comma-separated)</label><input class="sm-input" name="pinned_doc_ids" value="' + esc(Array.isArray(ed.pinned_doc_ids) ? ed.pinned_doc_ids.join(', ') : '') + '" placeholder="123, 456"></div>'
-        + '<div class="sm-field"><label class="sm-label">Excluded Doc IDs (optional)</label><input class="sm-input" name="excluded_doc_ids" value="' + esc(Array.isArray(ed.excluded_doc_ids) ? ed.excluded_doc_ids.join(', ') : '') + '" placeholder="789"></div>';
+      fields = '<div class="sm-field"><label class="sm-label">Query</label><input class="sm-input" name="query" value="' + esc(p.query || pre) + '" placeholder="e.g. oil filter"></div>'
+        + '<div class="sm-field"><label class="sm-label">Pinned Doc IDs (comma-separated)</label><input class="sm-input" name="pinned_doc_ids" value="' + esc(Array.isArray(p.pinned_doc_ids) ? p.pinned_doc_ids.join(', ') : '') + '" placeholder="123, 456"></div>'
+        + '<div class="sm-field"><label class="sm-label">Excluded Doc IDs (optional)</label><input class="sm-input" name="excluded_doc_ids" value="' + esc(Array.isArray(p.excluded_doc_ids) ? p.excluded_doc_ids.join(', ') : '') + '" placeholder="789"></div>';
     } else if (tab === 'deboosts') {
-      fields = '<div class="sm-field"><label class="sm-label">Query</label><input class="sm-input" name="query" value="' + esc(ed.query || pre) + '" placeholder="e.g. oil filter"></div>'
-        + '<div class="sm-field"><label class="sm-label">Doc IDs (comma-separated)</label><input class="sm-input" name="doc_ids" value="' + esc(Array.isArray(ed.doc_ids) ? ed.doc_ids.join(', ') : '') + '" placeholder="123, 456"></div>'
-        + '<div class="sm-field"><label class="sm-label">Factor (0.1–0.9)</label><input class="sm-input" type="number" step="0.1" min="0.1" max="0.9" name="factor" value="' + esc(ed.factor || 0.3) + '"></div>'
-        + '<div class="sm-field"><label class="sm-label">Scope</label><select class="sm-select" name="scope"><option value="query"' + (ed.scope !== 'global' ? ' selected' : '') + '>Query</option><option value="global"' + (ed.scope === 'global' ? ' selected' : '') + '>Global</option></select></div>';
+      var dScope = p.scope || ed.scope || 'query';
+      var dVal = p.scope_value || ed.scope_value || p.query || pre;
+      fields = '<div class="sm-field"><label class="sm-label">Query (when Scope = Query)</label><input class="sm-input" name="scope_value" value="' + esc(dVal) + '" placeholder="e.g. oil filter"></div>'
+        + '<div class="sm-field"><label class="sm-label">Doc IDs (comma-separated)</label><input class="sm-input" name="doc_ids" value="' + esc(Array.isArray(p.doc_ids) ? p.doc_ids.join(', ') : '') + '" placeholder="123, 456"></div>'
+        + '<div class="sm-field"><label class="sm-label">Factor (0.1–0.9)</label><input class="sm-input" type="number" step="0.1" min="0.1" max="0.9" name="factor" value="' + esc(p.factor || 0.3) + '"></div>'
+        + '<div class="sm-field"><label class="sm-label">Scope</label><select class="sm-select" name="scope"><option value="query"' + (dScope !== 'global' ? ' selected' : '') + '>Query</option><option value="global"' + (dScope === 'global' ? ' selected' : '') + '>Global</option></select></div>';
     } else {
-      fields = '<div class="sm-field"><label class="sm-label">Query / Trigger</label><input class="sm-input" name="query" value="' + esc(ed.query || pre) + '" placeholder="e.g. winter"></div>'
-        + '<div class="sm-field"><label class="sm-label">Banner HTML</label><input class="sm-input" name="html" value="' + esc(ed.html || ed.title || '') + '" placeholder="<strong>Winter Sale — 20% Off</strong>"></div>'
-        + '<div class="sm-field"><label class="sm-label">Position</label><select class="sm-select" name="position"><option value="top"' + (ed.position !== 'bottom' ? ' selected' : '') + '>Top</option><option value="bottom"' + (ed.position === 'bottom' ? ' selected' : '') + '>Bottom</option></select></div>'
-        + '<div class="sm-field"><label class="sm-label">Scope</label><select class="sm-select" name="scope"><option value="query"' + (ed.scope !== 'global' ? ' selected' : '') + '>Query</option><option value="global"' + (ed.scope === 'global' ? ' selected' : '') + '>Global</option></select></div>';
+      var bScope = p.scope || ed.scope || 'query';
+      var bVal = p.scope_value || ed.scope_value || p.query || pre;
+      var bPos = p.position || 'top';
+      fields = '<div class="sm-field"><label class="sm-label">Query / Trigger (when Scope = Query)</label><input class="sm-input" name="scope_value" value="' + esc(bVal) + '" placeholder="e.g. winter"></div>'
+        + '<div class="sm-field"><label class="sm-label">Banner HTML</label><input class="sm-input" name="html" value="' + esc(p.html || p.title || '') + '" placeholder="<strong>Winter Sale — 20% Off</strong>"></div>'
+        + '<div class="sm-field"><label class="sm-label">Position</label><select class="sm-select" name="position">'
+        + '<option value="top"' + (bPos === 'top' ? ' selected' : '') + '>Top</option>'
+        + '<option value="sidebar"' + (bPos === 'sidebar' ? ' selected' : '') + '>Sidebar</option>'
+        + '<option value="inline_after_n"' + (bPos === 'inline_after_n' ? ' selected' : '') + '>Inline (after N results)</option>'
+        + '</select></div>'
+        + '<div class="sm-field"><label class="sm-label">Scope</label><select class="sm-select" name="scope"><option value="query"' + (bScope !== 'global' ? ' selected' : '') + '>Query</option><option value="global"' + (bScope === 'global' ? ' selected' : '') + '>Global</option></select></div>';
     }
     return '<form class="sm-merch-form" id="sm-merch-form">' + fields
       + '<button class="sm-btn sm-btn-primary" type="submit">' + (state.merchEditing ? 'Update Rule' : '+ Add Rule') + '</button>'
@@ -807,9 +821,25 @@
     } else {
       tableHtml = '<div class="sm-table-wrap"><table class="sm-table"><thead><tr><th>Rule / Query</th><th>Details</th><th style="width:140px">Actions</th></tr></thead><tbody>'
         + items.map(function (it, idx) {
-          var keyLabel = it.query || it.root || it.id || ('Rule #' + (idx + 1));
-          var detail = it.synonyms ? (Array.isArray(it.synonyms) ? it.synonyms.join(', ') : it.synonyms)
-            : (it.url || it.target_url || (it.product_ids ? (Array.isArray(it.product_ids) ? it.product_ids.join(', ') : it.product_ids) : (it.title || JSON.stringify(it))));
+          var p = (it && it.payload && typeof it.payload === 'object') ? it.payload : it;
+          var scopeStr = it.scope || p.scope || '';
+          var scopeVal = it.scope_value || p.scope_value || '';
+          var keyLabel = p.query || p.root || (Array.isArray(p.terms) && p.terms.length ? p.terms.join(', ') : '') || (scopeStr === 'global' ? '(Global)' : scopeVal) || it.rule_id || it.id || ('Rule #' + (idx + 1));
+          var detail = '';
+          if (state.merchTab === 'synonyms') {
+            detail = Array.isArray(p.synonyms) ? p.synonyms.join(', ') : (p.synonyms || '—');
+          } else if (state.merchTab === 'redirects') {
+            detail = p.target_url || p.url || '—';
+          } else if (state.merchTab === 'pins') {
+            var pins = Array.isArray(p.pinned_doc_ids) ? p.pinned_doc_ids.join(', ') : '';
+            var excls = Array.isArray(p.excluded_doc_ids) ? p.excluded_doc_ids.join(', ') : '';
+            detail = (pins ? ('Pin: ' + pins) : '') + (pins && excls ? ' · ' : '') + (excls ? ('Exclude: ' + excls) : '') || '—';
+          } else if (state.merchTab === 'deboosts') {
+            var docs = Array.isArray(p.doc_ids) ? p.doc_ids.join(', ') : '';
+            detail = 'Docs: ' + (docs || '—') + ' · Factor: ' + (p.factor !== undefined ? p.factor : '0.3') + (scopeStr ? (' · ' + scopeStr) : '');
+          } else {
+            detail = (p.position ? ('[' + p.position + '] ') : '') + String(p.html || p.title || '—').replace(/<[^>]+>/g, '').slice(0, 120);
+          }
           return '<tr><td><strong>' + esc(keyLabel) + '</strong></td><td>' + esc(detail) + '</td>'
             + '<td style="white-space:nowrap"><button class="sm-btn" style="padding:4px 8px;font-size:12px;margin-right:4px" type="button" data-merch-edit="' + idx + '">Edit</button>'
             + '<button class="sm-btn sm-btn-danger" style="padding:4px 8px;font-size:12px" type="button" data-merch-del="' + idx + '">Delete</button></td></tr>';
@@ -1163,7 +1193,13 @@
             item[k] = val;
           }
         });
-        if (state.merchEditing && state.merchEditing.id) item.id = state.merchEditing.id;
+        if (item.scope === 'global') {
+          delete item.scope_value;
+        }
+        if (state.merchEditing) {
+          var editId = state.merchEditing.rule_id || state.merchEditing.id;
+          if (editId) item.id = editId;
+        }
         apiCall('merchandising_save', { kind: state.merchTab, item: item }).then(function (res) {
           if (res && res.ok) {
             state.merchEditing = null;
@@ -1197,7 +1233,8 @@
         var idx = Number(el.getAttribute('data-merch-del'));
         var item = state.merchItems[idx];
         if (!item || !window.confirm('Delete this ' + state.merchTab + ' rule?')) return;
-        apiCall('merchandising_delete', { kind: state.merchTab, item: item }).then(function (res) {
+        var delId = item.rule_id || item.id;
+        apiCall('merchandising_delete', { kind: state.merchTab, item: { id: delId } }).then(function (res) {
           if (res && res.ok) {
             showToast('Rule deleted', 'ok');
             loadPageData();
