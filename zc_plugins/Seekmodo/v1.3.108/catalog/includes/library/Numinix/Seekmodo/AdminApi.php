@@ -246,11 +246,25 @@ final class AdminApi
         if (defined('NUMINIX_SEEKMODO_SUGGEST_LAYOUT') && trim((string)NUMINIX_SEEKMODO_SUGGEST_LAYOUT) !== '') {
             $cfg['typeahead']['layout'] = trim((string)NUMINIX_SEEKMODO_SUGGEST_LAYOUT);
         }
-        if (defined('NUMINIX_SEEKMODO_SUGGEST_SHOW_BRANDING')) {
-            $cfg['settings']['show_branding'] = in_array(strtolower(trim((string)NUMINIX_SEEKMODO_SUGGEST_SHOW_BRANDING)), ['1', 'true', 'yes', 'on'], true);
-        }
         if (defined('NUMINIX_SEEKMODO_RECOMMENDATIONS_ENABLED')) {
             $cfg['recommendations']['enabled'] = strtolower((string)NUMINIX_SEEKMODO_RECOMMENDATIONS_ENABLED) === 'true';
+        }
+        if (class_exists('Numinix\\Seekmodo\\RemoteConfig')) {
+            $snap = \Numinix\Seekmodo\RemoteConfig::cachedSnapshotOrNull();
+            if (is_array($snap)) {
+                if (array_key_exists('show_seekmodo_branding', $snap)) {
+                    $cfg['settings']['show_branding'] = (bool) $snap['show_seekmodo_branding'];
+                }
+                if (isset($snap['stock_ranking_policy']) && is_string($snap['stock_ranking_policy']) && $snap['stock_ranking_policy'] !== '') {
+                    $cfg['serp']['stock_policy'] = $snap['stock_ranking_policy'];
+                }
+                if (isset($snap['chat_store_context']) && is_string($snap['chat_store_context'])) {
+                    $cfg['chat']['store_context_brief'] = $snap['chat_store_context'];
+                }
+                if (isset($snap['chat_launcher']) && is_array($snap['chat_launcher']) && !empty($snap['chat_launcher']['icon_color'])) {
+                    $cfg['chat']['accent_color'] = (string) $snap['chat_launcher']['icon_color'];
+                }
+            }
         }
         if ($cfg['settings']['storefront_origin'] === '') {
             $origin = (defined('HTTPS_CATALOG_SERVER') && HTTPS_CATALOG_SERVER)
@@ -351,7 +365,6 @@ final class AdminApi
      * core scalar keys to their canonical `NUMINIX_SEEKMODO_*` rows.
      *
      * @param array<string, mixed> $config
-     * @param bool                 $markLocalOverride
      * @return array<string, mixed>
      */
     public static function saveUiConfig(array $config): array
@@ -411,19 +424,34 @@ final class AdminApi
         }
         if ($section === '' || $section === 'chat') {
             $brief = trim((string) ($saved['chat']['store_context_brief'] ?? ''));
-            $patch['chat_store_context'] = $brief !== '' ? $brief : null;
-            $patch['chat_launcher'] = [
-                'icon_color' => (string) ($saved['chat']['accent_color'] ?? '#10B981'),
-                'flair'      => ['text' => (string) ($saved['chat']['greeting_text'] ?? '')],
-            ];
+            if ($brief !== '') {
+                $patch['chat_store_context'] = $brief;
+            }
+            $existingLauncher = [];
+            if (class_exists('Numinix\\Seekmodo\\RemoteConfig')) {
+                $snap = \Numinix\Seekmodo\RemoteConfig::cachedSnapshotOrNull();
+                if (is_array($snap) && isset($snap['chat_launcher']) && is_array($snap['chat_launcher'])) {
+                    $existingLauncher = $snap['chat_launcher'];
+                }
+            }
+            $existingLauncher['icon_color'] = (string) ($saved['chat']['accent_color'] ?? '#10B981');
+            $patch['chat_launcher'] = $existingLauncher;
         }
         if (empty($patch)) {
-            return ['ok' => true, 'config' => $saved, 'error' => null];
+            return ['ok' => true, 'config' => $saved, 'error' => null, 'field_errors' => []];
         }
 
         $res = self::gatewayPost('/v1/tenant.connector_config.set', $patch, 5000);
         if (!$res['ok'] || !is_array($res['data'])) {
-            return ['ok' => false, 'config' => $saved, 'error' => (string) ($res['error'] ?? 'Gateway sync failed')];
+            $fieldErrors = (is_array($res['data']) && isset($res['data']['field_errors']) && is_array($res['data']['field_errors']))
+                ? $res['data']['field_errors']
+                : [];
+            return [
+                'ok'           => false,
+                'config'       => $saved,
+                'error'        => (string) ($res['error'] ?? 'Gateway sync failed'),
+                'field_errors' => $fieldErrors,
+            ];
         }
         $eff = $res['data'];
         if (isset($eff['mode'])) {
@@ -676,9 +704,8 @@ final class AdminApi
                     if (!empty($errors)) {
                         return ['ok' => false, 'error' => 'Please fix the highlighted fields.', 'errors' => $errors];
                     }
-                    $current = self::loadUiConfig();
-                    $current[$section] = array_replace_recursive($current[$section] ?? [], $payload['data']);
-                    $saved = self::saveUiConfig($current);
+                    $candidate = self::loadUiConfig();
+                    $candidate[$section] = array_replace_recursive($candidate[$section] ?? [], $payload['data']);
                 } else {
                     $incoming = isset($payload['config']) && is_array($payload['config']) ? $payload['config'] : [];
                     foreach ($incoming as $secKey => $secVal) {
@@ -689,17 +716,23 @@ final class AdminApi
                             }
                         }
                     }
-                    $saved = self::saveUiConfig($incoming);
+                    $candidate = self::mergeUiConfig($incoming);
                 }
-                $synced = false;
-                $syncErr = null;
-                if ($isPaired) {
-                    $syncRes = self::syncConnectorConfigToGateway($saved, $section);
-                    $synced = $syncRes['ok'];
-                    $saved = $syncRes['config'];
-                    $syncErr = $syncRes['error'];
+                $hasGatewayKeys = in_array($section, ['', 'settings', 'serp', 'typeahead', 'chat'], true);
+                if ($isPaired && $hasGatewayKeys) {
+                    $syncRes = self::syncConnectorConfigToGateway($candidate, $section);
+                    if (!$syncRes['ok']) {
+                        return [
+                            'ok'             => false,
+                            'error'          => 'Failed to sync to Seekmodo Gateway: ' . (string) ($syncRes['error'] ?? 'unknown error'),
+                            'errors'         => $syncRes['field_errors'] ?? [],
+                            'gateway_synced' => false,
+                        ];
+                    }
+                    return ['ok' => true, 'config' => $syncRes['config'], 'gateway_synced' => true, 'sync_error' => null];
                 }
-                return ['ok' => true, 'config' => $saved, 'gateway_synced' => $synced, 'sync_error' => $syncErr];
+                $saved = self::saveUiConfig($candidate);
+                return ['ok' => true, 'config' => $saved, 'gateway_synced' => $hasGatewayKeys ? false : null, 'sync_error' => null];
 
             case 'settings_restore_default':
                 $section = isset($payload['section']) ? (string) $payload['section'] : '';
@@ -723,14 +756,21 @@ final class AdminApi
                     $current['settings']['auto_promote'] = $autoKeep;
                     $preserved = ['mode', 'auto_promote'];
                 }
-                $saved = self::saveUiConfig($current);
-                $synced = false;
-                if ($isPaired) {
-                    $syncRes = self::syncConnectorConfigToGateway($saved, $section);
-                    $synced = $syncRes['ok'];
-                    $saved = $syncRes['config'];
+                $hasGatewayKeys = in_array($section, ['', 'settings', 'serp', 'typeahead', 'chat'], true);
+                if ($isPaired && $hasGatewayKeys) {
+                    $syncRes = self::syncConnectorConfigToGateway($current, $section);
+                    if (!$syncRes['ok']) {
+                        return [
+                            'ok'             => false,
+                            'error'          => 'Failed to sync defaults to Seekmodo Gateway: ' . (string) ($syncRes['error'] ?? 'unknown error'),
+                            'errors'         => $syncRes['field_errors'] ?? [],
+                            'gateway_synced' => false,
+                        ];
+                    }
+                    return ['ok' => true, 'config' => $syncRes['config'], 'gateway_synced' => true, 'preserved' => $preserved];
                 }
-                return ['ok' => true, 'config' => $saved, 'gateway_synced' => $synced, 'preserved' => $preserved];
+                $saved = self::saveUiConfig($current);
+                return ['ok' => true, 'config' => $saved, 'gateway_synced' => $hasGatewayKeys ? false : null, 'preserved' => $preserved];
 
             case 'mode_set':
                 $mode = isset($payload['mode']) ? (string) $payload['mode'] : 'active';
@@ -839,7 +879,7 @@ final class AdminApi
                 }
                 $cov = self::gatewayPost('/v1/fitment.coverage', []);
                 $orp = self::gatewayPost('/v1/fitment.orphans', ['limit' => 20]);
-                $ok = !empty($cov['ok']) || !empty($orp['ok']);
+                $ok = !empty($cov['ok']) && !empty($orp['ok']);
                 $err = !$ok ? (string) ($cov['error'] ?? $orp['error'] ?? 'Failed to load fitment stats from gateway.') : null;
                 return [
                     'ok'       => $ok,
