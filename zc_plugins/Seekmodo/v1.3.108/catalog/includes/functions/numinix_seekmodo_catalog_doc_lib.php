@@ -894,6 +894,7 @@ if (!function_exists('numinix_seekmodo_catalog_docs_for_ids')) {
             $languageId = 1;
         }
         $npfColumn = numinix_seekmodo_catalog_doc_npf_column();
+        $hideCatTable = numinix_seekmodo_hide_categories_table();
         $idList = implode(',', $productIds);
         $sql = "SELECT p.products_id, p.products_model, p.products_type, p.products_price,"
             . " p.products_tax_class_id, p.products_quantity, p.products_status, p.master_categories_id,"
@@ -909,7 +910,9 @@ if (!function_exists('numinix_seekmodo_catalog_docs_for_ids')) {
             . "   ON m.manufacturers_id = p.manufacturers_id"
             . " LEFT JOIN " . TABLE_PRODUCT_TYPES . " pt"
             . "   ON pt.type_id = p.products_type"
-            . " WHERE p.products_id IN (" . $idList . ")";
+            . ($hideCatTable !== null ? " LEFT JOIN `" . $hideCatTable . "` hc ON hc.categories_id = p.master_categories_id" : "")
+            . " WHERE p.products_id IN (" . $idList . ")"
+            . ($hideCatTable !== null ? " AND (hc.visibility_status IS NULL OR hc.visibility_status < 2)" : "");
         if ($npfColumn !== null) {
             $sql = str_replace(
                 ' p.product_is_call,',
@@ -941,6 +944,51 @@ if (!function_exists('numinix_seekmodo_catalog_docs_for_ids')) {
             numinix_seekmodo_catalog_doc_prime_category_ids([]);
         }
         return $docs;
+    }
+}
+
+if (!function_exists('numinix_seekmodo_hide_categories_table')) {
+    /**
+     * Return the third-party hideCategories table name when both the table
+     * and its `visibility_status` column exist, else null.
+     *
+     * `visibility_status`: 0 = normal, 1 = no menu, 2 = fully hidden (direct link only).
+     */
+    function numinix_seekmodo_hide_categories_table(): ?string
+    {
+        global $db;
+        static $resolved = null;
+        if ($resolved !== null) {
+            return $resolved === false ? null : $resolved;
+        }
+        if (!isset($db) || !is_object($db)) {
+            $resolved = false;
+            return null;
+        }
+        $table = defined('TABLE_HIDE_CATEGORIES')
+            ? trim((string) TABLE_HIDE_CATEGORIES)
+            : ((defined('DB_PREFIX') ? (string) DB_PREFIX : '') . 'hide_categories');
+        if ($table === '' || !preg_match('/^[A-Za-z0-9_]+$/', $table)) {
+            $resolved = false;
+            return null;
+        }
+        try {
+            $tCheck = $db->Execute("SHOW TABLES LIKE '" . $table . "'");
+            if (!$tCheck || $tCheck->RecordCount() === 0) {
+                $resolved = false;
+                return null;
+            }
+            $cCheck = $db->Execute("SHOW COLUMNS FROM `" . $table . "` LIKE 'visibility_status'");
+            if (!$cCheck || $cCheck->RecordCount() === 0) {
+                $resolved = false;
+                return null;
+            }
+            $resolved = $table;
+            return $table;
+        } catch (\Throwable $e) {
+            $resolved = false;
+            return null;
+        }
     }
 }
 
