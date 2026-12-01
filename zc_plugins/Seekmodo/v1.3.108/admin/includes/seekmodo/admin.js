@@ -153,13 +153,13 @@
     }
   });
 
-  function saveConfig(section) {
+  function saveConfig(section, dataOverride) {
     if (state.busy) return;
     state.busy = true;
     state.fieldErrors = {};
     render();
-    var payload = section && state.config[section]
-      ? { section: section, data: state.config[section] }
+    var payload = section && (dataOverride || state.config[section])
+      ? { section: section, data: dataOverride || state.config[section] }
       : { config: state.config };
     apiCall('settings_save', payload).then(function (res) {
       state.busy = false;
@@ -1095,7 +1095,13 @@
         var path = el.getAttribute('data-tile-toggle');
         var sec = el.getAttribute('data-section');
         setPath(state.config, path, el.checked);
-        saveConfig(sec);
+        if (sec === 'chat' && path && path.indexOf('chat.') === 0) {
+          var partial = {};
+          partial[path.slice(5)] = el.checked;
+          saveConfig(sec, partial);
+        } else {
+          saveConfig(sec);
+        }
       });
     });
 
