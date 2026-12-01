@@ -255,6 +255,7 @@ final class AdminApi
         if ($isPaired && !$seeded) {
             $seeded = self::seedGatewayOwnedKeysOnce($cfg);
         }
+        $launcherOverlayApplied = false;
         if ($seeded && class_exists('Numinix\\Seekmodo\\RemoteConfig')) {
             $snap = \Numinix\Seekmodo\RemoteConfig::cachedSnapshotOrNull();
             if (is_array($snap)) {
@@ -266,7 +267,14 @@ final class AdminApi
                 }
                 if (isset($snap['chat_launcher']) && is_array($snap['chat_launcher']) && !empty($snap['chat_launcher']['icon_color'])) {
                     $cfg['chat']['accent_color'] = (string) $snap['chat_launcher']['icon_color'];
+                    $launcherOverlayApplied = true;
                 }
+            }
+        }
+        if ($isPaired && !$launcherOverlayApplied && defined('SEEKMODO_AI_CHATBOT_LAUNCHER_JSON') && trim((string) SEEKMODO_AI_CHATBOT_LAUNCHER_JSON) !== '') {
+            $decLauncher = json_decode((string) SEEKMODO_AI_CHATBOT_LAUNCHER_JSON, true);
+            if (is_array($decLauncher) && !empty($decLauncher['icon_color'])) {
+                $cfg['chat']['accent_color'] = (string) $decLauncher['icon_color'];
             }
         }
         if ($cfg['settings']['storefront_origin'] === '') {
@@ -404,20 +412,24 @@ final class AdminApi
 
     private static function isGatewaySeeded(): bool
     {
+        $tenantId = defined('NUMINIX_SEEKMODO_TENANT_ID') ? trim((string) NUMINIX_SEEKMODO_TENANT_ID) : '';
+        if ($tenantId === '') {
+            return false;
+        }
         if (isset($GLOBALS['db']) && defined('TABLE_CONFIGURATION')) {
             $res = $GLOBALS['db']->Execute(
                 "SELECT configuration_value FROM " . TABLE_CONFIGURATION . " WHERE configuration_key = 'NUMINIX_SEEKMODO_GATEWAY_SEEDED' LIMIT 1"
             );
             if ($res && !$res->EOF) {
-                return trim((string) $res->fields['configuration_value']) === '1';
+                return trim((string) $res->fields['configuration_value']) === $tenantId;
             }
             return false;
         }
-        return defined('NUMINIX_SEEKMODO_GATEWAY_SEEDED') && trim((string) constant('NUMINIX_SEEKMODO_GATEWAY_SEEDED')) === '1';
+        return defined('NUMINIX_SEEKMODO_GATEWAY_SEEDED') && trim((string) constant('NUMINIX_SEEKMODO_GATEWAY_SEEDED')) === $tenantId;
     }
 
     /**
-     * Push local owned keys once after pairing/upgrade before overlaying gateway defaults.
+     * Push local owned keys once per paired tenant_id before overlaying gateway defaults.
      *
      * @param array<string, mixed> $cfg
      */
@@ -428,16 +440,23 @@ final class AdminApi
             return false;
         }
         $attempted = true;
+        $tenantId = defined('NUMINIX_SEEKMODO_TENANT_ID') ? trim((string) NUMINIX_SEEKMODO_TENANT_ID) : '';
+        if ($tenantId === '') {
+            return false;
+        }
         $patch = [
             'show_seekmodo_branding' => (bool) ($cfg['settings']['show_branding'] ?? true),
             'stock_ranking_policy'   => (string) ($cfg['serp']['stock_policy'] ?? 'demote_unpurchasable'),
             'suggest_layout'         => (string) ($cfg['typeahead']['layout'] ?? 'split-rail'),
         ];
-        $res = self::gatewayPost('/v1/tenant.connector_config.set', $patch, 4000);
+        $res = self::gatewayPost('/v1/tenant.connector_config.set', $patch, 1500);
         if (!$res['ok']) {
+            if (function_exists('error_log')) {
+                @error_log('Seekmodo AdminApi: seedGatewayOwnedKeysOnce failed for tenant ' . $tenantId . ': ' . (string) ($res['error'] ?? 'unknown'));
+            }
             return false;
         }
-        self::upsertConfigValue('NUMINIX_SEEKMODO_GATEWAY_SEEDED', '1');
+        self::upsertConfigValue('NUMINIX_SEEKMODO_GATEWAY_SEEDED', $tenantId);
         if (class_exists('Numinix\\Seekmodo\\RemoteConfig')) {
             $rc = \Numinix\Seekmodo\RemoteConfig::fromConfiguration();
             if ($rc !== null) {
@@ -448,7 +467,11 @@ final class AdminApi
     }
 
     /**
-     * Load the full current gateway chat_launcher from a fresh pull() or stored SEEKMODO_AI_CHATBOT_LAUNCHER_JSON.
+     * Load the full current gateway chat_launcher from a fresh pull() (after invalidate)
+     * or, ONLY when pull() fails, from stored SEEKMODO_AI_CHATBOT_LAUNCHER_JSON.
+     *
+     * Returns an array ([] when gateway has no launcher yet), or null when pull() failed
+     * and no stored launcher is available.
      *
      * @return array<string, mixed>|null
      */
@@ -457,12 +480,18 @@ final class AdminApi
         if (class_exists('Numinix\\Seekmodo\\RemoteConfig')) {
             $rc = \Numinix\Seekmodo\RemoteConfig::fromConfiguration();
             if ($rc !== null) {
+                $rc->invalidate();
                 $row = $rc->pull();
-                if (is_array($row) && isset($row['chat_launcher']) && is_array($row['chat_launcher'])) {
-                    return $row['chat_launcher'];
+                if (is_array($row)) {
+                    // Pull succeeded: null chat_launcher means "no launcher on gateway yet",
+                    // so return [] rather than falling back to stale local JSON.
+                    return (isset($row['chat_launcher']) && is_array($row['chat_launcher']))
+                        ? $row['chat_launcher']
+                        : [];
                 }
             }
         }
+        // Only fall back to stored JSON when pull() failed.
         if (defined('SEEKMODO_AI_CHATBOT_LAUNCHER_JSON') && trim((string) SEEKMODO_AI_CHATBOT_LAUNCHER_JSON) !== '') {
             $dec = json_decode((string) SEEKMODO_AI_CHATBOT_LAUNCHER_JSON, true);
             if (is_array($dec) && !empty($dec)) {
@@ -480,7 +509,7 @@ final class AdminApi
      * @param string               $section
      * @return array{ok:bool,config:array<string,mixed>,error:?string,field_errors:array<string,string>}
      */
-    private static function syncConnectorConfigToGateway(array $saved, string $section = ''): array
+    private static function syncConnectorConfigToGateway(array $saved, string $section = '', bool $includeChatAccent = true): array
     {
         $patch = [];
         if ($section === '' || $section === 'settings') {
@@ -495,7 +524,7 @@ final class AdminApi
         if ($section === '' || $section === 'typeahead') {
             $patch['suggest_layout'] = (string) ($saved['typeahead']['layout'] ?? 'split-rail');
         }
-        if ($section === '' || $section === 'chat') {
+        if (($section === '' || $section === 'chat') && $includeChatAccent) {
             // Never send chat_store_context (no UI field in Zen Cart admin).
             // Only send chat_launcher when accent_color actually changed vs the live gateway launcher.
             $newColor = trim((string) ($saved['chat']['accent_color'] ?? '#10B981'));
@@ -549,7 +578,13 @@ final class AdminApi
                 $errParts[] = $localKey . ': ' . $msgStr;
             }
             $baseErr = (string) ($res['error'] ?? 'Gateway sync failed');
-            $fullErr = !empty($errParts) ? ($baseErr . ' (' . implode('; ', $errParts) . ')') : $baseErr;
+            if (!empty($errParts)) {
+                $fullErr = $baseErr . ' (' . implode('; ', $errParts) . ')';
+            } elseif (is_array($res['data']) && !empty($res['data']['detail']['reason'])) {
+                $fullErr = $baseErr . ': ' . (string) $res['data']['detail']['reason'];
+            } else {
+                $fullErr = $baseErr;
+            }
             return [
                 'ok'           => false,
                 'config'       => $saved,
@@ -823,8 +858,9 @@ final class AdminApi
                     $candidate = self::mergeUiConfig($incoming);
                 }
                 $hasGatewayKeys = in_array($section, ['', 'settings', 'serp', 'typeahead', 'chat'], true);
+                $includeChatAccent = ($section !== 'chat') || (isset($payload['data']) && is_array($payload['data']) && array_key_exists('accent_color', $payload['data']));
                 if ($isPaired && $hasGatewayKeys) {
-                    $syncRes = self::syncConnectorConfigToGateway($candidate, $section);
+                    $syncRes = self::syncConnectorConfigToGateway($candidate, $section, $includeChatAccent);
                     if (!$syncRes['ok']) {
                         return [
                             'ok'             => false,
