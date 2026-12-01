@@ -489,7 +489,7 @@
       + '<div class="sm-grid sm-grid-3">'
       + featureTile('Typeahead / Suggest', 'typeahead', 'typeahead.enabled', 'Instant search dropdown with 5 layouts.')
       + featureTile('Recommendations', 'recommendations', 'recommendations.enabled', 'PDP, Cart, and Homepage product carousels.')
-      + featureTile('Ask AI & Chat', 'chat', 'chat.ask_ai_enabled', 'AI shopping assistant + centralized Inbox & Tickets.')
+      + featureTile('Ask AI & Chat', 'chat', null, 'AI shopping assistant + centralized Inbox & Tickets (Ask AI managed in Seekmodo Cloud).')
       + featureTile('Vehicle Fitment', 'vehicle-fitment', 'fitment.enabled', 'Year / Make / Model fitment picker and filtering.')
       + '<div class="sm-kpi"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><strong>Merchandising</strong><span class="sm-badge ' + (boot.isPaired ? 'ok' : 'off') + '">' + (boot.isPaired ? 'Ready' : 'Unpaired') + '</span></div>'
       + '<div class="sm-help" style="margin-bottom:12px">Synonyms, Pins, Deboosts, Redirects, and Banners.</div>'
@@ -724,7 +724,7 @@
       + '<div style="display:flex;gap:10px;margin-bottom:16px;flex-wrap:wrap">'
       + '<a class="sm-btn sm-btn-primary" href="' + esc(boot.portalInboxUrl) + '" target="_blank" rel="noopener">Open Seekmodo Chat Inbox ↗</a>'
       + '<a class="sm-btn" href="' + esc(boot.portalTicketsUrl) + '" target="_blank" rel="noopener">Open Seekmodo Tickets ↗</a></div>'
-      + toggleRow('chat.ask_ai_enabled', 'Enable Ask AI', 'Catalog-grounded answers with citations and add-to-cart.', 'chat')
+      + '<div class="sm-toggle-row"><div><div class="sm-toggle-label">Ask AI <span class="sm-badge ' + (ch.ask_ai_enabled ? 'ok' : 'off') + '" style="margin-left:6px">' + (ch.ask_ai_enabled ? 'Enabled in Cloud' : 'Off in Cloud') + '</span></div>' + '<div class="sm-toggle-sub">Catalog-grounded answers with citations and add-to-cart. Managed in <a href="' + esc(boot.portalUrl) + '" target="_blank" rel="noopener">Seekmodo Cloud ↗</a>.</div></div></div>'
       + toggleRow('chat.shopper_chat_enabled', 'Enable Shopper Chat widget', 'Floating storefront chat launcher with human handoff.', 'chat')
       + toggleRow('chat.order_lookup_enabled', 'Enable Order Status Lookup', 'Allow shoppers to check order status inside chat.', 'chat')
       + toggleRow('chat.auto_open', 'Auto-open greeting', 'Automatically open the chat launcher after a delay.', 'chat')

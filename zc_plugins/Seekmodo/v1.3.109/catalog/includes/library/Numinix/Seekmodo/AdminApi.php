@@ -265,6 +265,9 @@ final class AdminApi
                 if (isset($snap['stock_ranking_policy']) && is_string($snap['stock_ranking_policy']) && $snap['stock_ranking_policy'] !== '') {
                     $cfg['serp']['stock_policy'] = $snap['stock_ranking_policy'];
                 }
+                if (array_key_exists('ask_ai_enabled', $snap)) {
+                    $cfg['chat']['ask_ai_enabled'] = (bool) $snap['ask_ai_enabled'];
+                }
                 if (isset($snap['chat_launcher']) && is_array($snap['chat_launcher']) && !empty($snap['chat_launcher']['icon_color'])) {
                     $cfg['chat']['accent_color'] = (string) $snap['chat_launcher']['icon_color'];
                     $launcherOverlayApplied = true;
