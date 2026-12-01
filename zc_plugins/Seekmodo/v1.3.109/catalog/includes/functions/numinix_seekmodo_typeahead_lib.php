@@ -328,6 +328,9 @@ if (!function_exists('_numinix_seekmodo_typeahead_via_suggest')) {
                 $payload['lang'] = $lang;
             }
         }
+        // This path records the typeahead impression itself (below), so the
+        // gateway must not write a second one for the same render.
+        $payload['impression_recorded_by_connector'] = true;
 
         $startMs = (int)(microtime(true) * 1000);
         $resp = numinix_seekmodo_suggest($payload);
