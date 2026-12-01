@@ -12,6 +12,14 @@
 ### Fixed
 - **Storefront page loads no longer wait on the chatbot session.** Chat list, status, and reply requests release the Zen Cart PHP session before the Seekmodo call. A fee added to the cart reopens the session only for that update.
 
+## v1.3.109 — 2026-11-30
+
+### Added
+- **Support for third-party Zen Cart `hideCategories` plugin.** Full catalog push (`numinix_seekmodo_push_catalog.php`), delta doc builder (`numinix_seekmodo_catalog_doc_lib.php`), and real-time indexer observer (`NuminixSeekmodoIndexerObserver.php`) safely detect `{prefix}hide_categories` (`visibility_status`) and exclude `visibility_status >= 2` (direct-link-only hidden category) products from Seekmodo search without erroring on stores without the plugin.
+
+### Fixed
+- **SM-173 / SM-177 Admin UI & Gateway sync hardening.** Switched connector config sync to `POST /v1/tenant.connector_config.set` (gateway-before-local write with `detail.field_errors` + `detail.reason` surfacing), preserved Cloud `chat_launcher` fields via fresh `pull()` and only sent `chat_launcher` when `chat.accent_color` is edited, keyed one-time gateway seeding (`NUMINIX_SEEKMODO_GATEWAY_SEEDED`) by `tenant_id`, fixed Merchandising rule-store `rule_id`/`payload`/`scope_value`/banner `position` handling, and labeled preview-only storefront controls.
+
 ## v1.3.108 — 2026-11-28
 
 ### Added
