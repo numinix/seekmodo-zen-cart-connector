@@ -453,6 +453,25 @@ if (!function_exists('_numinix_seekmodo_event_session_id')) {
     }
 }
 
+if (!function_exists('_numinix_seekmodo_event_once')) {
+    /**
+     * Per-request dedupe for click / impression mirrors. More than one
+     * observer or fallback can render the same SERP or click in a single
+     * PHP request; the gateway would then store identical rows. Returns
+     * false when this fingerprint was already sent in this request.
+     */
+    function _numinix_seekmodo_event_once(string $fingerprint): bool
+    {
+        static $seen = [];
+        if (isset($seen[$fingerprint])) {
+            return false;
+        }
+        $seen[$fingerprint] = true;
+
+        return true;
+    }
+}
+
 if (!function_exists('numinix_seekmodo_mirror_click')) {
     /**
      * Mirror a click event to the Seekmodo gateway.
@@ -518,6 +537,11 @@ if (!function_exists('numinix_seekmodo_mirror_click')) {
         [$searchEventId, $filterBy, $filters] = _numinix_seekmodo_event_filter_context(
             array_merge($opts, ['keyword' => $keyword])
         );
+        if (!_numinix_seekmodo_event_once(
+            'click|' . $surface . '|' . $keyword . '|' . $productsId . '|' . $position . '|' . (string) ($searchEventId ?? '')
+        )) {
+            return;
+        }
         if ($searchEventId !== null && (int) $searchEventId > 0) {
             numinix_seekmodo_ltr_remember_product_click($productsId, (int) $searchEventId);
         }
@@ -634,6 +658,11 @@ if (!function_exists('numinix_seekmodo_mirror_impression')) {
         }
 
         [$searchEventId, $filterBy, $filters] = _numinix_seekmodo_event_filter_context($opts);
+        if (!_numinix_seekmodo_event_once(
+            'impression|' . $surface . '|' . $keyword . '|' . implode(',', $productIds) . '|' . (string) ($searchEventId ?? '')
+        )) {
+            return;
+        }
 
         $event = [
             'kind' => 'impression',

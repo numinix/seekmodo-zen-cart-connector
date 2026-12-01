@@ -107,6 +107,14 @@ class NuminixSeekmodoObserver extends \base
      */
     private const POSITION_MAP_LIMIT = 250;
 
+    /**
+     * Short-lived handshake cookie set by the SERP click beacon right
+     * before it posts the click. The product-page PHP fallback reads it
+     * and skips, so one click is not stored once by the beacon and again
+     * by the page request. Value: "{products_id}:{search_event_id}".
+     */
+    private const CLICK_HANDSHAKE_COOKIE = 'numinix_sm_clk';
+
     public function __construct()
     {
         $this->attach($this, [
@@ -691,6 +699,11 @@ class NuminixSeekmodoObserver extends \base
         if ($productsId <= 0) {
             return;
         }
+        // The SERP beacon already posted this click (see
+        // emitSerpClickBeacon). Recording it again here would double it.
+        if ($this->serpBeaconAlreadyRecordedClick($productsId)) {
+            return;
+        }
         $isLocalSerp = $this->referrerIsLocalSerp();
         $isLocalReferer = $this->referrerIsSameHost();
         $current = function_exists('numinix_seekmodo_current_search_event')
@@ -733,6 +746,24 @@ class NuminixSeekmodoObserver extends \base
             null,
             ['surface' => $surface]
         );
+    }
+
+    /**
+     * True when the SERP click beacon set the handshake cookie for this
+     * products_id within the last minute, i.e. it already mirrored the
+     * click for this navigation.
+     */
+    private function serpBeaconAlreadyRecordedClick(int $productsId): bool
+    {
+        $raw = isset($_COOKIE[self::CLICK_HANDSHAKE_COOKIE])
+            ? (string) $_COOKIE[self::CLICK_HANDSHAKE_COOKIE]
+            : '';
+        if ($raw === '') {
+            return false;
+        }
+        $parts = explode(':', $raw, 2);
+
+        return count($parts) === 2 && (int) $parts[0] === $productsId;
     }
 
     /**
@@ -1433,6 +1464,8 @@ class NuminixSeekmodoObserver extends \base
             . 'var fd=new FormData();fd.append("keyword",kw);fd.append("products_id",pid);'
             . 'fd.append("position",String(pos||0));fd.append("surface",surface);'
             . 'if(seid>0)fd.append("search_event_id",String(seid));'
+            // Handshake for the product-page fallback (see onProductInfo).
+            . 'try{document.cookie="' . self::CLICK_HANDSHAKE_COOKIE . '="+pid+":"+seid+";path=/;max-age=60;SameSite=Lax";}catch(e){}'
             . 'if(navigator.sendBeacon){navigator.sendBeacon(url,fd);}'
             . 'else{fetch(url,{method:"POST",body:fd,keepalive:true,credentials:"same-origin"});}'
             . '},true);})();</script>';
