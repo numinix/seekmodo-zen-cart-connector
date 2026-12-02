@@ -821,12 +821,41 @@ final class NuminixSeekmodoSuggestObserver extends base
         return urlMatches(u);
       });
     }
+    function corpusTotal(data, fallback) {
+      var n = 0;
+      if (data && typeof data === 'object') {
+        if (data.meta && typeof data.meta === 'object') {
+          if (typeof data.meta.total === 'number' && isFinite(data.meta.total)) {
+            n = Math.max(n, data.meta.total);
+          }
+          if (data.meta.counts && typeof data.meta.counts.products === 'number'
+              && isFinite(data.meta.counts.products)) {
+            n = Math.max(n, data.meta.counts.products);
+          }
+        }
+        if (typeof data.total === 'number' && isFinite(data.total)) {
+          n = Math.max(n, data.total);
+        }
+      }
+      if (typeof fallback === 'number' && isFinite(fallback)) {
+        n = Math.max(n, fallback);
+      }
+      return n;
+    }
+    function applyCorpusTotal(data, total) {
+      if (!data || typeof data !== 'object') return data;
+      if (!data.meta || typeof data.meta !== 'object') data.meta = {};
+      // View all must use corpus total, not the language-filtered page size.
+      data.meta.total = Math.max(corpusTotal(data), typeof total === 'number' ? total : 0);
+      if (typeof data.total === 'number') data.total = data.meta.total;
+      return data;
+    }
     function filterEnvelope(data) {
       if (!data || typeof data !== 'object') return data;
       if (Array.isArray(data.products)) {
+        var preserved = corpusTotal(data, data.products.length);
         data.products = filterProducts(data.products);
-        if (typeof data.total === 'number') data.total = data.products.length;
-        if (data.meta && typeof data.meta === 'object') data.meta.total = data.products.length;
+        applyCorpusTotal(data, preserved);
       }
       if (Array.isArray(data.categories)) {
         var seen = {};
