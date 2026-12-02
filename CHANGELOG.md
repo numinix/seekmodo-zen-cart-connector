@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## v1.3.110 — 2026-12-02
+
+### Fixed
+- **Suggest wide overlay collapsed inside narrow search forms after theme style tokens.** Re-pin when position:fixed overlay styles are missing (pplyAnchor cache hit), clear the anchor on disconnect, and pin during the loading skeleton.
+
+
 ### Added
 - **Private forward threads in Seekmodo Tickets (admin).** Bundled AI Chatbot Tickets UI can open and continue Freshdesk-style forward threads (`forward_create` / `forward_reply`). Third-party recipients stay off the customer timeline.
 - **Seekmodo AI Chatbot ticket-resolved FAQ learning.** Nightly `post_chat_analysis.php` only enqueues resolved tickets that had a bot-failure answer followed by a human admin reply; `PostChatAnalyzer` returns one `kb_fact` FAQ or a permanent skip. Inbox `open_from_session` opens a handed_off ticket when the assistant cannot answer. Requires Numinix MCP analysis.job source `ticket_resolved`.
@@ -10,7 +16,6 @@
 - **Seekmodo AI Chatbot catalog fit** — system prompt takes voice, currency, and order-help options from store context and the tools listed for the session (no hardcoded UK gift-shop engraving list). Numinix.com/.ca get digital order, license, and Zammad ticket helpers.
 
 ### Fixed
-- **Suggest wide overlay collapsed inside narrow search forms after theme style tokens.** Re-pin when `position:fixed` overlay styles are missing (`applyAnchor` cache hit), clear the anchor on disconnect, and pin during the loading skeleton.
 - **Storefront page loads no longer wait on the chatbot session.** Chat list, status, and reply requests release the Zen Cart PHP session before the Seekmodo call. A fee added to the cart reopens the session only for that update.
 
 ## v1.3.109 — 2026-11-30
