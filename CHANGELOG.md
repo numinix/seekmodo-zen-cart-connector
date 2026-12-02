@@ -5,7 +5,7 @@
 ## v1.3.110 — 2026-12-02
 
 ### Fixed
-- **Suggest wide overlay collapsed inside narrow search forms after theme style tokens.** Re-pin when position:fixed overlay styles are missing (pplyAnchor cache hit), clear the anchor on disconnect, and pin during the loading skeleton.
+- **Suggest wide overlay collapsed inside narrow search forms after theme style tokens.** Re-pin when position:fixed overlay styles are missing (`applyAnchor` cache hit), clear the anchor on disconnect, and pin during the loading skeleton.
 
 
 ### Added
