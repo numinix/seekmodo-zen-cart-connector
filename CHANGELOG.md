@@ -17,6 +17,7 @@
 
 ### Fixed
 - **Storefront page loads no longer wait on the chatbot session.** Chat list, status, and reply requests release the Zen Cart PHP session before the Seekmodo call. A fee added to the cart reopens the session only for that update.
+- **Legacy Ajax Auto Search Suggest no longer fatals under Seekmodo (NX-6103).** When Seekmodo is enabled, `ajax/ajax_search.php` short-circuits to `[]` instead of requiring the broken ZC 2.x search language bootstrap. Pairing also turns `AJAX_SEARCH_ENABLED` off when that Numinix plugin config row exists.
 
 ## v1.3.109 — 2026-11-30
 
