@@ -659,7 +659,7 @@ final class AdminApi
      */
     public static function gatewayPost(string $path, array $payload = [], int $timeoutMs = 5000): array
     {
-        $url = defined('NUMINIX_SEEKMODO_URL') ? rtrim((string)NUMINIX_SEEKMODO_URL, '/') : 'https://mcp.seekmodo.com';
+        $url = Client::serverGatewayUrl(defined('NUMINIX_SEEKMODO_URL') ? (string)NUMINIX_SEEKMODO_URL : 'https://mcp.seekmodo.com');
         $tenant = defined('NUMINIX_SEEKMODO_TENANT_ID') ? trim((string)NUMINIX_SEEKMODO_TENANT_ID) : '';
         $secret = defined('NUMINIX_SEEKMODO_SHARED_SECRET') ? trim((string)NUMINIX_SEEKMODO_SHARED_SECRET) : '';
 

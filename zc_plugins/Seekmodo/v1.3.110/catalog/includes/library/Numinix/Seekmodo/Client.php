@@ -26,11 +26,11 @@ if (!\function_exists('numinix_seekmodo_log_append')) {
  *
  * Two non-functional contracts the rest of the connector relies on:
  *
- *   1. Hot-path budget. Every call honors a per-request timeout
- *      (default 250 ms; tunable via NUMINIX_SEEKMODO_TIMEOUT_MS).
- *      Anything slower than that counts as a failure for circuit
- *      accounting, so storefront latency NEVER tracks gateway
- *      latency — slow gateway → tripped breaker → native LIKE.
+ *   1. Hot-path budget. Search / suggest / events honor a per-request
+ *      timeout (default 1500 ms; tunable via
+ *      NUMINIX_SEEKMODO_SEARCH_TIMEOUT_MS). A timeout counts as a
+ *      breaker failure but does not set the 5-minute origin-outage
+ *      flag; only connection failures and 5xx do.
  *
  *   2. Circuit breaker. 5 failures in a rolling 60 s window opens
  *      the breaker for 30 s, mirroring the bot-check SDK threshold.
@@ -77,6 +77,11 @@ class Client
     /** Phase 1 HA: skip dead mcp wait after transport/5xx (5 min TTL). */
     private const OUTAGE_KEY = 'numinix.seekmodo.gateway_outage';
     private const OUTAGE_TTL_S = 300;
+    /** CURLE_OPERATION_TIMEOUTED; literal so the class loads without ext-curl. */
+    private const CURL_ERRNO_TIMEOUT = 28;
+    /** Production gateway host; server-side calls skip its Cloudflare proxy. */
+    private const PUBLIC_GATEWAY_HOST = 'mcp.seekmodo.com';
+    private const DIRECT_GATEWAY_HOST = 'direct.mcp.seekmodo.com';
 
     // Subscription state flags written to APCu (read-only by admin).
     // 60-min TTL means a one-off blip is forgotten on its own; sustained
@@ -289,7 +294,7 @@ class Client
             ? $debugRaw
             : strtolower((string) $debugRaw) === 'true';
         return new self(
-            $url,
+            self::serverGatewayUrl($url),
             $tenant,
             $secret,
             $mode,
@@ -378,6 +383,46 @@ class Client
         if (function_exists('apcu_delete')) {
             @apcu_delete(self::OUTAGE_KEY);
         }
+    }
+
+    /**
+     * Base URL for server-to-server gateway calls. mcp.seekmodo.com is
+     * proxied by Cloudflare, which adds 150ms-3.8s per call from shared
+     * hosts (40-80ms direct); direct.mcp.seekmodo.com is the same origin
+     * without the proxy hop. Only that exact host is rewritten, so custom
+     * and dev gateway URLs pass through. Browser-facing, MCP discovery,
+     * CSP and stored mcp_url values keep the public host.
+     */
+    public static function serverGatewayUrl(string $url): string
+    {
+        $url = rtrim(trim($url), '/');
+        $host = parse_url($url, PHP_URL_HOST);
+        if (is_string($host) && strcasecmp($host, self::PUBLIC_GATEWAY_HOST) === 0) {
+            $url = (string) preg_replace(
+                '#^(https?://)mcp\.seekmodo\.com(?=[:/]|$)#i',
+                '$1' . self::DIRECT_GATEWAY_HOST,
+                $url
+            );
+        }
+
+        return $url;
+    }
+
+    /**
+     * True when a failed call means the gateway is unreachable: a
+     * connection failure, no HTTP response, or 5xx. A cURL timeout
+     * (CURLE_OPERATION_TIMEOUTED, errno 28) is a slow answer from a
+     * gateway that is up, so it only counts as a breaker failure;
+     * marking it an outage pushed every shopper onto native search
+     * for OUTAGE_TTL_S.
+     */
+    private static function isOriginOutageFailure(int $curlErrno, int $status): bool
+    {
+        if ($curlErrno === self::CURL_ERRNO_TIMEOUT) {
+            return false;
+        }
+
+        return $curlErrno !== 0 || $status === 0 || $status >= 500;
     }
 
     public function isOriginOutage(): bool
@@ -735,7 +780,7 @@ class Client
         // tenant — we don't degrade the breaker for our own typo.
         if ($errNum !== 0 || $status === 0 || $status >= 500 || $status === 429) {
             $this->breaker->record(self::CIRCUIT_KEY, false, self::CIRCUIT_THRESHOLD, self::CIRCUIT_COOLDOWN_S);
-            if ($errNum !== 0 || $status === 0 || $status >= 500) {
+            if (self::isOriginOutageFailure($errNum, $status)) {
                 $this->markOriginOutage();
             }
             $this->log('warn', 'transport_failure', [
