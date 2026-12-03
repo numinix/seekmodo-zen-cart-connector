@@ -78,6 +78,9 @@ function restock_post(string $tool, array $body): ?array
         return null;
     }
     $url = rtrim((string) NUMINIX_SEEKMODO_URL, '/');
+    if (class_exists('\Numinix\Seekmodo\Client')) {
+        $url = \Numinix\Seekmodo\Client::serverGatewayUrl($url);
+    }
     $tenant = trim((string) NUMINIX_SEEKMODO_TENANT_ID);
     $secret = trim((string) NUMINIX_SEEKMODO_SHARED_SECRET);
     if ($url === '' || $tenant === '' || $secret === '') {

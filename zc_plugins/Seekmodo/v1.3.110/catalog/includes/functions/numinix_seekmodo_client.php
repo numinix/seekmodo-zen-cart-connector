@@ -11,9 +11,9 @@
  *     ANY failure; the caller's existing direct-Typesense / LIKE
  *     code stays as the last line of defence (§5.2 of the project
  *     plan).
- *   - Hot path is hard-capped at NUMINIX_SEEKMODO_TIMEOUT_MS
- *     (default 250 ms). Storefront latency NEVER tracks gateway
- *     latency.
+ *   - Hot path is hard-capped at NUMINIX_SEEKMODO_SEARCH_TIMEOUT_MS
+ *     (default 1500 ms). A timeout falls back to native for that
+ *     request only; it does not set the 5-minute outage flag.
  *   - Circuit-breaker state is shared across php-fpm workers via
  *     APCu when the extension is loaded; otherwise per-process —
  *     the breaker's own contract bounds damage to one worker per
@@ -24,7 +24,9 @@
  *   NUMINIX_SEEKMODO_TENANT_ID        per-store identifier
  *   NUMINIX_SEEKMODO_SHARED_SECRET    per-store HMAC key (64-hex)
  *   NUMINIX_SEEKMODO_MODE             off | shadow | enforce
- *   NUMINIX_SEEKMODO_TIMEOUT_MS       optional, defaults to 250
+ *   NUMINIX_SEEKMODO_SEARCH_TIMEOUT_MS optional, defaults to 1500
+ *   NUMINIX_SEEKMODO_INDEX_TIMEOUT_MS  optional, defaults to 30000
+ *   NUMINIX_SEEKMODO_TIMEOUT_MS       legacy fallback for the search timeout
  *   NUMINIX_SEEKMODO_INDEX_BATCH      optional, defaults to 500
  *   NUMINIX_SEEKMODO_DEBUG            optional, true|false
  *

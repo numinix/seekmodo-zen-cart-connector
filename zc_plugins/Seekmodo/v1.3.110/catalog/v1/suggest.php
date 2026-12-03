@@ -129,7 +129,37 @@ if (!isset($body['ua']) || $body['ua'] === '') {
     }
 }
 
-$envelope = numinix_seekmodo_suggest($body);
+// Share the gateway envelope across shoppers for 5 minutes. The widget's
+// own cache is per page load, so every reload paid a full gateway round
+// trip for a query asked seconds earlier. The key leaves out shopper
+// context. Envelopes with `recent` rows are per-session; empty or
+// bot-flagged envelopes would blank a query for real shoppers. None of
+// those are stored.
+$suggestCacheTtlS = 300;
+$suggestCacheKey = null;
+$envelope = null;
+if (function_exists('_numinix_seekmodo_search_cache_get') && function_exists('_numinix_seekmodo_search_cache_put')) {
+    $shared = array_diff_key($body, array_flip(['session_id', 'ua', 'ip', 'referer']));
+    ksort($shared);
+    $tenant = defined('NUMINIX_SEEKMODO_TENANT_ID') ? trim((string) NUMINIX_SEEKMODO_TENANT_ID) : '';
+    $suggestCacheKey = 'sm_suggest_v1:' . $tenant . ':'
+        . sha1((string) json_encode($shared, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
+    $hit = _numinix_seekmodo_search_cache_get($suggestCacheKey, $suggestCacheTtlS);
+    if (is_array($hit)) {
+        $envelope = $hit;
+    }
+}
+if ($envelope === null) {
+    $envelope = numinix_seekmodo_suggest($body);
+    if ($suggestCacheKey !== null
+        && is_array($envelope)
+        && empty($envelope['recent'])
+        && empty($envelope['bot_check']['is_bot'])
+        && (!empty($envelope['products']) || !empty($envelope['keywords']))
+    ) {
+        _numinix_seekmodo_search_cache_put($suggestCacheKey, $envelope, $suggestCacheTtlS);
+    }
+}
 if (!is_array($envelope)) {
     echo json_encode($empty, JSON_UNESCAPED_SLASHES);
     return;

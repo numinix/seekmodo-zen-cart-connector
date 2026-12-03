@@ -105,8 +105,12 @@ if (!function_exists('_numinix_bot_check_backend_cfg')) {
     function _numinix_bot_check_backend_cfg(): array
     {
         if (numinix_bot_check_backend() === 'gateway') {
+            $url = _numinix_bot_check_cfg('NUMINIX_SEEKMODO_URL');
+            if ($url !== '' && class_exists('\Numinix\Seekmodo\Client')) {
+                $url = \Numinix\Seekmodo\Client::serverGatewayUrl($url);
+            }
             return [
-                'url' => _numinix_bot_check_cfg('NUMINIX_SEEKMODO_URL'),
+                'url' => $url,
                 'tenant' => _numinix_bot_check_cfg('NUMINIX_SEEKMODO_TENANT_ID'),
                 'secret' => _numinix_bot_check_cfg('NUMINIX_SEEKMODO_SHARED_SECRET'),
                 'scheme' => 'seekmodo',

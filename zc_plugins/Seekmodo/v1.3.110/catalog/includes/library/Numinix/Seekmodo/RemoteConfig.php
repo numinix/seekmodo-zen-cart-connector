@@ -236,7 +236,9 @@ final class RemoteConfig
         if ($raw === false) {
             return null;
         }
-        $url = $this->url . self::ENDPOINT;
+        // $this->url keeps the public host for the discovery file;
+        // only the HTTP call skips the Cloudflare proxy.
+        $url = Client::serverGatewayUrl($this->url) . self::ENDPOINT;
         $sig = hash_hmac('sha256', $raw, $this->sharedSecret);
         $headers = [
             'Content-Type: application/json',
