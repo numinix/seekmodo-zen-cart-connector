@@ -195,6 +195,7 @@ final class Pairing
     {
         $report = [
             'mode_set' => false,
+            'ajax_search_disabled' => false,
             'first_push_forked' => false,
             'snapshot_pulled' => false,
             'errors' => [],
@@ -215,6 +216,18 @@ final class Pairing
             $report['mode_set'] = true;
         } catch (\Throwable $e) {
             $report['errors'][] = 'mode_set: ' . $e->getMessage();
+        }
+
+        // 1b. If Numinix Ajax Auto Search Suggest is installed, turn it
+        // off. Seekmodo suggest replaces that jQuery UI autocomplete;
+        // leaving AJAX_SEARCH_ENABLED=true double-fires and the legacy
+        // ajax/ajax_search.php path fatals under ZC 2.x / PHP 8 when
+        // language packs are missing in the ajax bootstrap (NX-6103).
+        try {
+            $report['ajax_search_disabled'] = self::disable_legacy_ajax_search_suggest();
+        } catch (\Throwable $e) {
+            $report['ajax_search_disabled'] = false;
+            $report['errors'][] = 'ajax_search_disable: ' . $e->getMessage();
         }
 
         // 2. Fork an initial catalog push. The pusher inherits the
@@ -813,6 +826,36 @@ final class Pairing
             return '';
         }
         return (string)$rs->fields['configuration_value'];
+    }
+
+    /**
+     * Turn off Numinix Ajax Auto Search Suggest when that plugin's
+     * AJAX_SEARCH_ENABLED row exists. UPDATE-only — never insert the
+     * key on stores that do not have the plugin.
+     */
+    private static function disable_legacy_ajax_search_suggest(): bool
+    {
+        global $db;
+        if (!isset($db) || !defined('TABLE_CONFIGURATION')) {
+            return false;
+        }
+        $key = 'AJAX_SEARCH_ENABLED';
+        $existsRs = $db->Execute(
+            "SELECT configuration_id, configuration_value FROM " . TABLE_CONFIGURATION
+            . " WHERE configuration_key = '" . zen_db_input($key) . "' LIMIT 1"
+        );
+        if ($existsRs->EOF) {
+            return false;
+        }
+        if ((string) $existsRs->fields['configuration_value'] === 'false') {
+            return true;
+        }
+        $db->Execute(
+            "UPDATE " . TABLE_CONFIGURATION
+            . " SET configuration_value = 'false', last_modified = NOW()"
+            . " WHERE configuration_key = '" . zen_db_input($key) . "'"
+        );
+        return true;
     }
 
     /**

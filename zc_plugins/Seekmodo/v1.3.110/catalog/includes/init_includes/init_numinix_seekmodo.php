@@ -204,3 +204,30 @@ if (!defined('NUMINIX_SEEKMODO_SUGGEST_ENABLED')) {
 if (!defined('NUMINIX_SEEKMODO_SUGGEST_USE_LEGACY')) {
     define('NUMINIX_SEEKMODO_SUGGEST_USE_LEGACY', 'false');
 }
+
+// NX-6103 / legacy Ajax Auto Search Suggest: when Seekmodo owns search,
+// short-circuit Numinix `ajax/ajax_search.php` so residual clients and
+// bots do not fatal on missing ZC 2.x language constants in that ajax
+// bootstrap (ERROR_AT_LEAST_ONE_INPUT / NAVBAR_TITLE_1). Match only
+// ajax_search.php — not ajax_search_log.php (click beacon).
+(static function (): void {
+    if (!function_exists('numinix_seekmodo_enabled') || !numinix_seekmodo_enabled()) {
+        return;
+    }
+    $script = isset($_SERVER['SCRIPT_NAME']) ? (string) $_SERVER['SCRIPT_NAME'] : '';
+    $scriptBase = basename(str_replace('\\', '/', $script));
+    if ($scriptBase !== 'ajax_search.php') {
+        $uri = isset($_SERVER['REQUEST_URI']) ? (string) $_SERVER['REQUEST_URI'] : '';
+        $uriPath = parse_url($uri, PHP_URL_PATH);
+        $uriBase = is_string($uriPath) ? basename($uriPath) : '';
+        if ($uriBase !== 'ajax_search.php') {
+            return;
+        }
+    }
+    if (!headers_sent()) {
+        header('HTTP/1.1 200 OK');
+        header('Content-Type: application/json; charset=utf-8');
+    }
+    echo '[]';
+    exit;
+})();
