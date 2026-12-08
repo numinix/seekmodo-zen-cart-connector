@@ -135,8 +135,20 @@ if (basename(dirname(__DIR__, 2)) !== 'Seekmodo') {
         }
         exit(2);
     }
-    require $___smNewest;
-    exit(0);
+    // Run it as its own process. PHP declared this file's functions when it
+    // compiled it, so requiring a second copy would fatal on redeclare.
+    if (PHP_SAPI !== 'cli' || !function_exists('proc_open')) {
+        if (PHP_SAPI === 'cli') {
+            fwrite(STDERR, "ERROR: proc_open is disabled; run $___smNewest directly\n");
+        }
+        exit(2);
+    }
+    $___smProc = proc_open(
+        array_merge([PHP_BINARY, $___smNewest], array_slice((array) ($_SERVER['argv'] ?? []), 1)),
+        [STDIN, STDOUT, STDERR],
+        $___smPipes
+    );
+    exit(is_resource($___smProc) ? proc_close($___smProc) : 2);
 }
 
 $___smLogLib = __DIR__ . '/includes/functions/numinix_seekmodo_log_lib.php';

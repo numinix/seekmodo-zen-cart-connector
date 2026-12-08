@@ -88,7 +88,11 @@ $root = sys_get_temp_dir() . '/sm_root_' . bin2hex(random_bytes(4));
 foreach (['v1.3.9', 'v1.3.10'] as $v) {
     @mkdir("$root/zc_plugins/Seekmodo/$v/catalog", 0775, true);
     foreach (['numinix_seekmodo_push_catalog.php', 'numinix_seekmodo_index_delta.php', 'numinix_seekmodo_reconcile_cron.php'] as $s) {
-        file_put_contents("$root/zc_plugins/Seekmodo/$v/catalog/$s", "<?php echo '$v ' . implode(' ', array_slice(\$argv, 1)); exit(7);");
+        // Declare the real script's functions, so a hand-off that loads both
+        // copies into one process fails here the way it would on a store.
+        preg_match_all('/^function (\w+)\(/m', (string) file_get_contents("$tree/catalog/$s"), $fns);
+        $decls = implode('', array_map(static fn (string $f): string => "function $f() {}\n", $fns[1]));
+        file_put_contents("$root/zc_plugins/Seekmodo/$v/catalog/$s", "<?php\n{$decls}echo '$v ' . implode(' ', array_slice(\$argv, 1)); exit(7);");
     }
 }
 foreach (['numinix_seekmodo_push_catalog.php', 'numinix_seekmodo_index_delta.php', 'numinix_seekmodo_reconcile_cron.php'] as $s) {
