@@ -728,6 +728,7 @@ final class AdminApi
             'numinix_seekmodo_recommend.php',
             'numinix_seekmodo_pair_callback.php',
             'numinix_seekmodo_push_catalog.php',
+            'numinix_seekmodo_index_trigger.php',
         ];
         $presentShims = [];
         $missingShims = [];
@@ -811,11 +812,82 @@ final class AdminApi
                     'status' => $isPaired ? ($indexOk ? 'ok' : 'warn') : 'warn',
                     'detail' => $indexDetail,
                 ],
+                self::catalogSyncCheck(
+                    $isPaired,
+                    defined('NUMINIX_SEEKMODO_INDEXER_SCHEDULE') ? (string) NUMINIX_SEEKMODO_INDEXER_SCHEDULE : 'daily',
+                    defined('NUMINIX_SEEKMODO_LAST_FULL_PUSH_AT') ? (int) NUMINIX_SEEKMODO_LAST_FULL_PUSH_AT : 0,
+                    defined(IndexTrigger::LAST_AT_KEY) ? (int) constant(IndexTrigger::LAST_AT_KEY) : 0,
+                    defined('NUMINIX_SEEKMODO_CRON_NOTICE') ? (string) NUMINIX_SEEKMODO_CRON_NOTICE : '',
+                    time()
+                ),
             ],
             'present_shims'   => $presentShims,
             'missing_shims'   => $missingShims,
             'last_indexed_at' => defined('NUMINIX_TYPESENSE_LAST_INDEXED_AT') ? (string) NUMINIX_TYPESENSE_LAST_INDEXED_AT : '',
             'unauthorized'    => $gatewayUnauthorized,
+        ];
+    }
+
+    /**
+     * v1.3.113 — "Catalog Sync" health row: whether full pushes are
+     * current and who schedules them (Seekmodo's index trigger or a
+     * store cron). Warns once the last full push is older than 26 hours
+     * on any automated schedule.
+     *
+     * @return array{id: string, title: string, status: string, detail: string}
+     */
+    public static function catalogSyncCheck(
+        bool $isPaired,
+        string $schedule,
+        int $lastFullPushAt,
+        int $lastTriggerAt,
+        string $cronNotice,
+        int $now
+    ): array {
+        $row = ['id' => 'catalog_sync', 'title' => 'Catalog Sync Schedule'];
+        if (!$isPaired) {
+            return $row + ['status' => 'warn', 'detail' => 'Pair your store to schedule catalog pushes.'];
+        }
+        $schedule = strtolower(trim($schedule)) !== '' ? strtolower(trim($schedule)) : 'daily';
+        $ago = static function (int $ts) use ($now): string {
+            $s = max(0, $now - $ts);
+            if ($s < 3600) {
+                return max(1, intdiv($s, 60)) . 'm ago';
+            }
+            if ($s < 172800) {
+                return intdiv($s, 3600) . 'h ago';
+            }
+            return intdiv($s, 86400) . ' days ago';
+        };
+        $triggered = $lastTriggerAt > 0 && ($now - $lastTriggerAt) < 26 * 3600;
+        $fresh = $lastFullPushAt > 0 && ($now - $lastFullPushAt) < 26 * 3600;
+        $lastPush = $lastFullPushAt > 0 ? ('Last full push ' . $ago($lastFullPushAt) . '.') : 'No full push recorded yet.';
+
+        if ($fresh || $schedule === 'manual') {
+            $who = $triggered
+                ? ('Seekmodo schedules pushes (' . $schedule . '; last trigger ' . $ago($lastTriggerAt) . ').')
+                : ($schedule === 'manual' ? 'Schedule is manual.' : 'Pushes run from a store cron.');
+            return $row + ['status' => 'ok', 'detail' => $lastPush . ' ' . $who];
+        }
+        if ($triggered) {
+            return $row + [
+                'status' => 'warn',
+                'detail' => $lastPush . ' Seekmodo triggered a push ' . $ago($lastTriggerAt)
+                    . ' but it did not finish. Check logs/numinix_seekmodo_indexer.log.',
+            ];
+        }
+        $cronLines = [];
+        foreach (preg_split("/\r\n|\n|\r/", $cronNotice) ?: [] as $line) {
+            $line = trim($line);
+            if (preg_match('/^(?:[0-9*,\/-]+\s+){5}\S/', $line) === 1) {
+                $cronLines[] = $line;
+            }
+        }
+        return $row + [
+            'status' => 'warn',
+            'detail' => $lastPush . ' Seekmodo has not reached this store\'s index trigger'
+                . ' (numinix_seekmodo_index_trigger.php) in the last 26 hours.'
+                . ($cronLines !== [] ? (' Until it does, add this cron: ' . implode(' | ', $cronLines)) : ''),
         ];
     }
 

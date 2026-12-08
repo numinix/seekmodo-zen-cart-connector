@@ -36,12 +36,25 @@ final class CronReconciler
         if ($pluginVer === '') {
             return ['ok' => false, 'notice' => 'cannot resolve plugin version path'];
         }
+        $target = '/etc/cron.d/numinix-seekmodo-' . $tenantSlug;
+        if (self::triggeredBySeekmodo()) {
+            // v1.3.113 — Seekmodo runs the full push and delta through
+            // numinix_seekmodo_index_trigger.php, so a cron would only
+            // run them twice. Drop our own cron.d file and the notice.
+            if (is_file($target)) {
+                @unlink($target);
+            }
+            $this->clearCronNotice();
+            return ['ok' => true, 'scheduled_by' => 'seekmodo'];
+        }
         $docroot = rtrim((string) DIR_FS_CATALOG, '/\\');
+        // v1.3.113 — the catalog-root copies hand off to the newest
+        // plugin version, so a cron line naming them survives updates.
         $fullCmd = 'cd ' . $docroot . ' && /usr/bin/php '
-            . $pluginVer . '/catalog/numinix_seekmodo_push_catalog.php'
+            . $this->scriptPath($docroot, $pluginVer, 'numinix_seekmodo_push_catalog.php')
             . ' >>' . $this->logPath('indexer') . ' 2>&1';
         $deltaCmd = 'cd ' . $docroot . ' && /usr/bin/php '
-            . $pluginVer . '/catalog/numinix_seekmodo_index_delta.php'
+            . $this->scriptPath($docroot, $pluginVer, 'numinix_seekmodo_index_delta.php')
             . ' >>' . $this->logPath('delta') . ' 2>&1';
         $user = $this->cronUser();
         $renderScript = $this->renderScriptPath();
@@ -62,15 +75,33 @@ final class CronReconciler
             return ['ok' => false, 'notice' => 'cron render failed'];
         }
         $managedBlock = trim($rendered) . "\n";
-        $target = '/etc/cron.d/numinix-seekmodo-' . $tenantSlug;
         $written = $this->writeManagedCron($target, $managedBlock);
         if ($written) {
             $this->clearCronNotice();
             return ['ok' => true, 'path' => $target];
         }
-        $notice = "Install Seekmodo cron (copy into cPanel or {$target}):\n" . $managedBlock;
+        // cPanel and `crontab -e` lines take no user column; cron.d lines do.
+        $userless = preg_replace('/^(?!#)((?:\S+\s+){5})\S+\s+/m', '$1', $managedBlock) ?? $managedBlock;
+        $notice = "Seekmodo has not triggered a catalog push on this store yet. Until it does,"
+            . " add these lines with cPanel Cron Jobs or `crontab -e`:\n" . $userless;
         $this->storeCronNotice($notice);
         return ['ok' => false, 'notice' => $notice];
+    }
+
+    /**
+     * True when Seekmodo triggered a push or delta in the last 26 hours,
+     * which means it is scheduling this store's indexing itself.
+     */
+    public static function triggeredBySeekmodo(?int $now = null): bool
+    {
+        $last = defined(IndexTrigger::LAST_AT_KEY) ? (int) constant(IndexTrigger::LAST_AT_KEY) : 0;
+        return $last > 0 && (($now ?? time()) - $last) < 26 * 3600;
+    }
+
+    private function scriptPath(string $docroot, string $pluginVer, string $script): string
+    {
+        $root = $docroot . '/' . $script;
+        return is_file($root) ? $root : $pluginVer . '/catalog/' . $script;
     }
 
     private function tenantSlug(string $tenantId): string
@@ -171,14 +202,10 @@ final class CronReconciler
         if (!isset($GLOBALS['db']) || !defined('TABLE_CONFIGURATION')) {
             return;
         }
-        $key = 'NUMINIX_SEEKMODO_CRON_NOTICE';
-        $val = zen_db_input($notice);
+        // v1.3.113 — upsert: no installer ever created this row, so the
+        // earlier UPDATE-only write silently stored nothing.
         try {
-            $GLOBALS['db']->Execute(
-                'UPDATE ' . TABLE_CONFIGURATION
-                . " SET configuration_value = '{$val}', last_modified = NOW()"
-                . " WHERE configuration_key = '{$key}'"
-            );
+            AdminApi::upsertConfigValue('NUMINIX_SEEKMODO_CRON_NOTICE', $notice);
         } catch (\Throwable $e) {
             // best-effort
         }

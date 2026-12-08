@@ -279,6 +279,14 @@ final class AutoPromoter
                     $payload[$key] = $value;
                 }
             }
+            // v1.3.113 — publish the catalog index trigger so Seekmodo
+            // can schedule full and delta pushes without a store cron.
+            if (!array_key_exists('index_trigger', $payload) && class_exists(IndexTrigger::class)) {
+                $trigger = IndexTrigger::snapshotPayload();
+                if ($trigger !== null) {
+                    $payload['index_trigger'] = $trigger;
+                }
+            }
             // Cloud Inbox — publish chatbot HMAC endpoint when installed.
             if (!array_key_exists('inbox', $payload) && class_exists(InboxProbe::class)) {
                 $inbox = InboxProbe::current();

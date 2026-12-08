@@ -5,15 +5,36 @@
  * Delta indexer tick — flushes pending delete tombstones and upserts
  * dirty product ids queued by admin saves / plugin releases.
  *
- * Cron (every 15 minutes, offset per tenant when reconciler is active).
- * Schedule minutes as 0,15,30,45 (equivalent to every-15-min step syntax)
- * so the example cannot terminate this docblock early.
+ * Seekmodo runs this every 15 minutes through
+ * numinix_seekmodo_index_trigger.php, so most stores need no cron. A
+ * store that prefers its own cron should call the catalog-root copy,
+ * which keeps working across plugin updates. Schedule minutes as
+ * 0,15,30,45 (equivalent to every-15-min step syntax) so the example
+ * cannot terminate this docblock early.
  *
  *   0,15,30,45 * * * * <user> cd <docroot> && \
- *     /usr/bin/php zc_plugins/Seekmodo/v1.3.28/catalog/numinix_seekmodo_index_delta.php \
+ *     /usr/bin/php <docroot>/numinix_seekmodo_index_delta.php \
  *     >>/var/log/numinix_seekmodo_delta.log 2>&1
  */
 declare(strict_types=1);
+
+// v1.3.113 — the installer copies this script into the catalog root so
+// cron lines never name a plugin version. Run from there, it hands off
+// to the newest installed zc_plugins/Seekmodo/v* copy, which finds the
+// catalog root relative to its own location.
+if (basename(dirname(__DIR__, 2)) !== 'Seekmodo') {
+    $___smCopies = glob(__DIR__ . '/zc_plugins/Seekmodo/v*/catalog/' . basename(__FILE__)) ?: [];
+    usort($___smCopies, 'strnatcmp');
+    $___smNewest = end($___smCopies);
+    if (!is_string($___smNewest) || !is_file($___smNewest)) {
+        if (PHP_SAPI === 'cli') {
+            fwrite(STDERR, 'ERROR: no zc_plugins/Seekmodo/v*/catalog/' . basename(__FILE__) . ' under ' . __DIR__ . "\n");
+        }
+        exit(2);
+    }
+    require $___smNewest;
+    exit(0);
+}
 
 $___smLogLib = __DIR__ . '/includes/functions/numinix_seekmodo_log_lib.php';
 if (is_file($___smLogLib)) {

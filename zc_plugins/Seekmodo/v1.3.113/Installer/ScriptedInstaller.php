@@ -659,6 +659,7 @@ class ScriptedInstaller extends ScriptedInstallBase
             'numinix_seekmodo_index_delta.php',
             'numinix_seekmodo_forget_me.php',
             'numinix_seekmodo_reconcile_cron.php',
+            'numinix_seekmodo_index_trigger.php',
         ];
 
         foreach ($shims as $file) {

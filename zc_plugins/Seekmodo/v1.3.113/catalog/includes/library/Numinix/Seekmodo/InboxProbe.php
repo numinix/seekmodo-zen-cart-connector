@@ -85,7 +85,7 @@ final class InboxProbe
         return null;
     }
 
-    private static function absoluteCatalogUrl(string $relativePath): string
+    public static function absoluteCatalogUrl(string $relativePath): string
     {
         $relativePath = ltrim(str_replace('\\', '/', $relativePath), '/');
         $base = self::catalogBaseUrl();

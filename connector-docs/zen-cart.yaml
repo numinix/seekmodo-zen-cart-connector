@@ -41,7 +41,7 @@ sections:
       - type: list
         items:
           - "<strong>Storefront search</strong> — routes product search through the Seekmodo gateway with native <code>LIKE</code> fallback."
-          - "<strong>Indexer cron</strong> — bulk catalog upserts to Seekmodo, auto-chunked at 500 documents per request."
+          - "<strong>Catalog indexing</strong> — bulk catalog upserts to Seekmodo, auto-chunked at 500 documents per request and scheduled by Seekmodo, with no store cron."
           - "<strong>Click beacon</strong> — mirrors search and product-click events for analytics and LTR attribution."
           - "<strong>Type-ahead</strong> — prefix-tuned autocomplete with commerce-aware scoring."
           - "<strong>AI chatbot &amp; tickets</strong> — optional Seekmodo AI Chatbot plugin in the same zip (widget, inbox, mail); enable after pairing on an active plan."
@@ -203,7 +203,7 @@ sections:
         level: 3
         text: Catalog indexing
       - type: paragraph
-        text: "The indexer runs from your existing Zen Cart cron via <code>numinix_seekmodo_run_bulk_upsert()</code>. Schedule is controlled by <code>NUMINIX_SEEKMODO_INDEXER_SCHEDULE</code> on admin.seekmodo.com (hourly, every_4h, daily, or manual)."
+        text: "No cron is needed. Seekmodo calls <code>numinix_seekmodo_index_trigger.php</code> in your catalog root to run the full catalog push on the schedule set on admin.seekmodo.com (hourly, every_4h, every_12h, daily, or manual), and the delta indexer every 15 minutes. Admin &rarr; Tools &rarr; Connect to Seekmodo &rarr; <strong>Catalog Sync Schedule</strong> shows the last push, and lists fallback cron lines if Seekmodo cannot reach your store. Those lines name the catalog-root scripts, so plugin updates never break them."
       - type: heading
         level: 3
         text: Type-ahead and click attribution

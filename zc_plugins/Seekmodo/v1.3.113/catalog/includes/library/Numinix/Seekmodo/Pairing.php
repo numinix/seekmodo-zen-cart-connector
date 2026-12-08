@@ -349,7 +349,33 @@ final class Pairing
      */
     private static function fork_initial_push(): array
     {
-        $built = self::initial_push_command();
+        $res = self::fork_cli_script('numinix_seekmodo_push_catalog.php', ['--ack-quota']);
+        if ($res['forked'] && function_exists('apcu_store')) {
+            // Stamp the throttle marker. Best-effort.
+            @\apcu_store(self::FIRST_PUSH_THROTTLE_KEY, (string) time(), self::FIRST_PUSH_THROTTLE_S);
+        }
+        return $res;
+    }
+
+    /** Catalog CLI scripts a request may fork, and the log each one appends to. */
+    private const FORKABLE_SCRIPTS = [
+        'numinix_seekmodo_push_catalog.php' => 'numinix_seekmodo_indexer.log',
+        'numinix_seekmodo_index_delta.php' => 'numinix_seekmodo_delta.log',
+    ];
+
+    /**
+     * v1.3.113 — fork the full push or the delta indexer detached from
+     * the request. Used by the post-pair first push, the admin
+     * "Push catalog now" button, and numinix_seekmodo_index_trigger.php
+     * (Seekmodo's scheduled pushes). On hosts with flock(1), a second
+     * fork of the same script exits at once while the first still runs.
+     *
+     * @param string[] $args Extra CLI flags, such as `--ack-quota`.
+     * @return array{forked: bool, err: string|null, cmd: string}
+     */
+    public static function fork_cli_script(string $script, array $args = []): array
+    {
+        $built = self::cli_script_command($script, $args);
         $cmd = (string) ($built['cmd'] ?? '');
         if ($cmd === '') {
             return ['forked' => false, 'err' => $built['err'] ?? 'pusher command unavailable', 'cmd' => ''];
@@ -366,24 +392,24 @@ final class Pairing
         } catch (\Throwable $e) {
             return ['forked' => false, 'err' => 'shell_exec threw: ' . $e->getMessage(), 'cmd' => $cmd];
         }
-
-        // Stamp the throttle marker. Best-effort.
-        if (function_exists('apcu_store')) {
-            @\apcu_store(self::FIRST_PUSH_THROTTLE_KEY, (string) time(), self::FIRST_PUSH_THROTTLE_S);
-        }
         return ['forked' => true, 'err' => null, 'cmd' => $cmd];
     }
 
     /**
-     * Build the detached catalog-push command without executing it.
+     * Build the detached command for one of FORKABLE_SCRIPTS without
+     * executing it.
      *
+     * @param string[] $args
      * @return array{cmd: string, err: string|null}
      */
-    private static function initial_push_command(): array
+    private static function cli_script_command(string $script, array $args): array
     {
-        $pusherPath = realpath(__DIR__ . '/../../../../numinix_seekmodo_push_catalog.php');
+        if (!isset(self::FORKABLE_SCRIPTS[$script])) {
+            return ['err' => 'script not forkable: ' . $script, 'cmd' => ''];
+        }
+        $pusherPath = realpath(__DIR__ . '/../../../../' . $script);
         if ($pusherPath === false || !is_file($pusherPath)) {
-            return ['err' => 'pusher script not found at expected path', 'cmd' => ''];
+            return ['err' => $script . ' not found at expected path', 'cmd' => ''];
         }
 
         // Resolve a PHP CLI binary. Under php-fpm, PHP_BINARY often
@@ -409,7 +435,10 @@ final class Pairing
         if (!is_dir($logDir)) {
             @mkdir($logDir, 0755, true);
         }
-        $logFile = $logDir . '/numinix_seekmodo_indexer.log';
+        $logFile = $logDir . '/' . self::FORKABLE_SCRIPTS[$script];
+        $flockPrefix = @is_executable('/usr/bin/flock')
+            ? '/usr/bin/flock -n ' . escapeshellarg($logDir . '/' . basename($script, '.php') . '.lock') . ' '
+            : '';
 
         // Pass the storefront host through to the child so its
         // `numinix_seekmodo_is_locked_out` gate sees the same host
@@ -450,10 +479,12 @@ final class Pairing
         // descriptors tethered. `--ack-quota` stamps the manual
         // reindex intent so Essential-plan quota preflight does not
         // skip an admin-initiated Push catalog now.
-        $cmd = $envPrefix . 'nohup setsid '
+        $cmd = $envPrefix . 'nohup setsid ' . $flockPrefix
             . escapeshellarg($php) . ' '
             . escapeshellarg($pusherPath)
-            . ' --ack-quota'
+            . implode('', array_map(static function (string $a): string {
+                return ' ' . escapeshellarg($a);
+            }, $args))
             . ' >> ' . escapeshellarg($logFile)
             . ' 2>&1 < /dev/null &';
 
