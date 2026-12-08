@@ -174,8 +174,10 @@ if ($action === 'chat_status') {
         session_write_close();
     }
     if ($chat === null) {
-        http_response_code(404);
-        echo json_encode(['error' => 'chat_not_found']);
+        // A new chat has no archive row until the shopper's first
+        // message, and the open widget polls before that. Answer 200 so
+        // routine polls do not show up as thousands of 404s.
+        echo json_encode(['chat_found' => false]);
         exit;
     }
     $chatId = (int) ($chat['chat_id'] ?? 0);
