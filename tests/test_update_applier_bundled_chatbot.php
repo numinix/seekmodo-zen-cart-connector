@@ -51,6 +51,9 @@ try {
     $z->addFromString('zc_plugins/Seekmodo/v1.0.1/manifest.php', '<?php return [];');
     $z->addFromString('zc_plugins/SeekmodoAiChatbot/v1.1.1/marker.txt', 'new 1.1.1');
     $z->addFromString('zc_plugins/SeekmodoAiChatbot/v1.2.0/marker.txt', 'new 1.2.0');
+    $z->addFromString('zc_plugins/SeekmodoAiChatbot/v1.1.1/catalog/seekmodo_ai_chat.php', 'chat 1.1.1 new');
+    $z->addFromString('zc_plugins/SeekmodoAiChatbot/v1.2.0/catalog/seekmodo_ai_chat.php', 'chat 1.2.0');
+    $z->addFromString('zc_plugins/SeekmodoAiChatbot/v1.2.0/catalog/seekmodo_ai_chatbot_inbox_api.php', 'inbox 1.2.0');
     $z->close();
     $zipBody = (string) file_get_contents($zipPath);
 
@@ -76,6 +79,11 @@ try {
             put($root . '/zc_plugins/SeekmodoAiChatbot/v1.1.1/marker.txt', 'old 1.1.1');
             put($root . '/zc_plugins/SeekmodoAiChatbot/v1.1.1/stale.php', 'removed upstream');
             put($root . '/zc_plugins/SeekmodoAiChatbot/v1.0.9/marker.txt', 'old 1.0.9');
+            put($root . '/zc_plugins/SeekmodoAiChatbot/v1.1.1/catalog/seekmodo_ai_chat.php', 'chat 1.1.1 old');
+            put($root . '/zc_plugins/SeekmodoAiChatbot/v1.1.1/catalog/seekmodo_ai_chatbot_inbox_api.php', 'inbox 1.1.1 old');
+            // Root endpoints: one plain copy of the plugin file, one custom loader.
+            put($root . '/seekmodo_ai_chat.php', 'chat 1.1.1 old');
+            put($root . '/seekmodo_ai_chatbot_inbox_api.php', 'custom loader');
         }
         return new UpdateApplier($root . '/zc_plugins/Seekmodo', $current);
     };
@@ -91,6 +99,8 @@ try {
     check(!file_exists($chat . '/v1.1.1/stale.php'), 'replaced chatbot tree has no leftover files');
     check(file_get_contents($chat . '/v1.2.0/marker.txt') === 'new 1.2.0', 'new chatbot version installed');
     check(file_get_contents($chat . '/v1.0.9/marker.txt') === 'old 1.0.9', 'unbundled chatbot version untouched');
+    check(file_get_contents($tmp . '/store-chat/seekmodo_ai_chat.php') === 'chat 1.2.0', 'root endpoint copy refreshed from the newest bundled version');
+    check(file_get_contents($tmp . '/store-chat/seekmodo_ai_chatbot_inbox_api.php') === 'custom loader', 'custom root loader left alone');
 
     $rolled = $applier->rollback('v1.0.0');
     check($rolled['ok'] === true, 'rollback succeeds: ' . ($rolled['error'] ?? ''));
@@ -98,6 +108,8 @@ try {
     check(is_file($chat . '/v1.1.1/stale.php'), 'rollback restores every old chatbot file');
     check(!is_dir($chat . '/v1.2.0'), 'rollback removes the chatbot version the update added');
     check(file_get_contents($chat . '/v1.0.9/marker.txt') === 'old 1.0.9', 'rollback keeps other chatbot versions');
+    check(file_get_contents($tmp . '/store-chat/seekmodo_ai_chat.php') === 'chat 1.1.1 old', 'rollback restores the root endpoint copy');
+    check(file_get_contents($tmp . '/store-chat/seekmodo_ai_chatbot_inbox_api.php') === 'custom loader', 'rollback leaves the custom loader alone');
 
     // Store without the chatbot: the update must not install it uninvited.
     $result = $makeStore($tmp . '/store-plain', false)->apply($entry);

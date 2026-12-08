@@ -34,6 +34,9 @@ final class UpdateApplier
     private const BACKUP_PREFIX = '.backup-';
     private const KEEP_BACKUPS = 3;
     private const CHATBOT_PLUGIN = 'SeekmodoAiChatbot';
+    /** Store-root copies of the chatbot's catalog/<file> (SeekmodoAiChatbot\CatalogEndpoints::FILES). */
+    private const CHATBOT_ENDPOINTS = ['seekmodo_ai_chat.php', 'seekmodo_ai_chatbot_inbox_api.php', 'seekmodo_ai_chatbot_portal_token.php'];
+    private const CHATBOT_ENDPOINT_BACKUP = 'catalog-root';
 
     private string $pluginRoot;
     private string $currentVersionDir;
@@ -205,6 +208,41 @@ final class UpdateApplier
                 return ['installed' => [], 'error' => 'unable to install Seekmodo AI Chatbot ' . $version . ' into ' . $target];
             }
         }
+
+        // The chatbot's public endpoints are copies of the plugin's
+        // catalog/<file> at the store root, so they hold endpoint logic of
+        // their own. Refresh a copy only when it matches a chatbot version
+        // that was installed before this update: anything else is a custom
+        // or deploy-tracked loader and stays as it is.
+        $known = [];
+        foreach ($this->versionDirs($backup) as $version) {
+            foreach (self::CHATBOT_ENDPOINTS as $file) {
+                $path = $backup . DIRECTORY_SEPARATOR . $version . DIRECTORY_SEPARATOR . 'catalog' . DIRECTORY_SEPARATOR . $file;
+                if (is_file($path)) {
+                    $known[(string)hash_file('sha256', $path)] = true;
+                }
+            }
+        }
+        usort($versions, static fn(string $a, string $b): int => UpdateClient::parseVersion($a) <=> UpdateClient::parseVersion($b));
+        $newCatalog = $live . DIRECTORY_SEPARATOR . end($versions) . DIRECTORY_SEPARATOR . 'catalog';
+        $savedRoot = $backup . DIRECTORY_SEPARATOR . self::CHATBOT_ENDPOINT_BACKUP;
+        foreach (self::CHATBOT_ENDPOINTS as $file) {
+            $rootFile = $this->catalogRoot() . DIRECTORY_SEPARATOR . $file;
+            $source = $newCatalog . DIRECTORY_SEPARATOR . $file;
+            if (!is_file($rootFile) || !is_file($source) || !isset($known[(string)hash_file('sha256', $rootFile)])) {
+                continue;
+            }
+            $temp = $rootFile . '.' . bin2hex(random_bytes(6)) . '.tmp';
+            if ((!is_dir($savedRoot) && !@mkdir($savedRoot, 0775, true))
+                || !@copy($rootFile, $savedRoot . DIRECTORY_SEPARATOR . $file)
+                || !@copy($source, $temp)
+                || !@rename($temp, $rootFile)
+            ) {
+                @unlink($temp);
+                $this->restoreChatbot($oldVersion);
+                return ['installed' => [], 'error' => 'unable to refresh the Seekmodo AI Chatbot endpoint ' . $rootFile];
+            }
+        }
         return ['installed' => $versions];
     }
 
@@ -232,12 +270,23 @@ final class UpdateApplier
                 return false;
             }
         }
+        foreach (self::CHATBOT_ENDPOINTS as $file) {
+            $savedFile = $backup . DIRECTORY_SEPARATOR . self::CHATBOT_ENDPOINT_BACKUP . DIRECTORY_SEPARATOR . $file;
+            if (is_file($savedFile) && !@copy($savedFile, $this->catalogRoot() . DIRECTORY_SEPARATOR . $file)) {
+                return false;
+            }
+        }
         return true;
     }
 
     private function chatbotRoot(): string
     {
         return dirname($this->pluginRoot) . DIRECTORY_SEPARATOR . self::CHATBOT_PLUGIN;
+    }
+
+    private function catalogRoot(): string
+    {
+        return dirname($this->pluginRoot, 2);
     }
 
     /**
