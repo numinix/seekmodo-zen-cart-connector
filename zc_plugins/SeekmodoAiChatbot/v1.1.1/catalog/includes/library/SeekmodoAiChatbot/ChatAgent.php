@@ -3225,10 +3225,24 @@ final class ChatAgent
             $customerName = 'Chatbot customer';
         }
 
-        $summary = trim((string) ($arguments['summary'] ?? ''));
-        if ($summary === '') {
-            $summary = 'Customer requested human support via the storefront chatbot.';
+        $customerQuestion = trim((string) ($arguments['customer_question'] ?? ''));
+        if ($customerQuestion === '') {
+            $customerQuestion = $this->lastCustomerQuestionFromMessages($this->activeMessages);
         }
+        if ($customerQuestion === '') {
+            return [
+                'ok' => false,
+                'error' => 'customer_question_required',
+                'message' => 'Pass customer_question in the shopper\'s own words (not your answer or order facts), then call open_support_ticket again.',
+            ];
+        }
+        // ai_summary = internal note for agents. summary kept as deprecated alias.
+        $aiSummary = trim((string) ($arguments['ai_summary'] ?? $arguments['summary'] ?? ''));
+        if ($aiSummary === '') {
+            $aiSummary = 'Customer requested human support via the storefront chatbot.';
+        }
+        // Live-notify subject still uses a short line.
+        $summary = $aiSummary;
 
         // Prefer live agent when an admin is online in admin (Chat Inbox / dashboard poll).
         // Live path does not require email verification — the agent can still claim and reply in-widget.
@@ -3311,18 +3325,44 @@ final class ChatAgent
             // continue without chat id if archive fails
         }
 
+        // Prefer Seekmodo Tickets API when paired — correct customer / AI / transcript shape.
+        $viaApi = $this->openSupportTicketViaSeekmodo(
+            $customerQuestion,
+            $aiSummary,
+            $customerEmail,
+            $customerName,
+            $chatId
+        );
+        if ($viaApi !== null) {
+            if (!empty($viaApi['ok'])) {
+                $meta['tickets_sent'] = (int) ($meta['tickets_sent'] ?? 0) + 1;
+                self::$sessionMeta[$sessionId] = $meta;
+                $this->saveHistory($sessionId, $this->activeMessages);
+                if ($chatId > 0) {
+                    try {
+                        ChatArchive::setStatus($chatId, 'handed_off');
+                    } catch (\Throwable $e) {
+                        // ignore
+                    }
+                }
+            }
+            $viaApi['contact_url'] = $contactUrl;
+            $viaApi['customer_email'] = $customerEmail;
+            $viaApi['chat_id'] = $chatId;
+            return $viaApi;
+        }
+
         $subject = TicketMail::supportRequestSubject($chatId, $customerEmail);
-        $body = "A shopper asked the storefront chatbot to contact customer support.\n\n"
-            . "Customer name: {$customerName}\n"
-            . "Customer email: {$customerEmail}\n"
-            . "Chat session: {$sessionId}\n"
-            . ($chatId > 0 ? "Support ticket: #{$chatId}\n" : '')
-            . "Logged in: " . ($this->shopper['logged_in'] ? 'yes' : 'no') . "\n"
-            . "Summary: {$summary}\n\n"
-            . "----- Chat transcript -----\n"
-            . $transcript
-            . "\n----- End transcript -----\n"
-            . TicketMail::footerWithChatId($chatId);
+        $body = TicketOpen::formatEmailBody(
+            $customerName,
+            $customerEmail,
+            $customerQuestion,
+            $transcript,
+            $aiSummary,
+            $sessionId,
+            $chatId,
+            !empty($this->shopper['logged_in'])
+        ) . TicketMail::footerWithChatId($chatId);
 
         $messageId = ChatbotSmtpMailer::mintMessageId($chatId);
         $mailbox = MailConfig::address() !== '' ? MailConfig::address() : $toEmail;
@@ -3380,6 +3420,90 @@ final class ChatAgent
             'chat_id' => $chatId,
             'contact_url' => $contactUrl,
         ];
+    }
+
+    /**
+     * Open via Seekmodo create_from_chatbot when the store is paired.
+     *
+     * @return array<string, mixed>|null null when not paired / cannot act
+     */
+    private function openSupportTicketViaSeekmodo(
+        string $customerQuestion,
+        string $aiSummary,
+        string $customerEmail,
+        string $customerName,
+        int $chatId
+    ): ?array {
+        if (!class_exists(SeekmodoTickets::class) || !SeekmodoTickets::isPaired()) {
+            return null;
+        }
+        $ownerEmail = defined('STORE_OWNER_EMAIL_ADDRESS')
+            ? strtolower(trim((string) STORE_OWNER_EMAIL_ADDRESS)) : '';
+        $ownerName = defined('STORE_OWNER') ? trim((string) STORE_OWNER) : '';
+        if ($ownerEmail === '' || strpos($ownerEmail, '@') === false) {
+            return null;
+        }
+        $transcript = [];
+        foreach ($this->activeMessages as $msg) {
+            if (!is_array($msg)) {
+                continue;
+            }
+            $role = (string) ($msg['role'] ?? '');
+            $content = trim((string) ($msg['content'] ?? ''));
+            if ($content === '' || ($role !== 'user' && $role !== 'assistant')) {
+                continue;
+            }
+            $transcript[] = ['role' => $role, 'content' => $content];
+        }
+        $subject = $customerQuestion !== ''
+            ? (function_exists('mb_substr') ? mb_substr($customerQuestion, 0, 80) : substr($customerQuestion, 0, 80))
+            : 'Chat support request';
+        $payload = TicketOpen::createFromChatbotPayload(
+            $customerQuestion,
+            $customerEmail,
+            $customerName === 'Chatbot customer' ? '' : $customerName,
+            $aiSummary,
+            $transcript,
+            $subject,
+            $chatId > 0 ? ('store:' . $chatId) : '',
+            ['email' => $ownerEmail, 'name' => $ownerName !== '' ? $ownerName : $ownerEmail],
+            false,
+            false
+        );
+        $result = SeekmodoTickets::dispatch($payload);
+        if (!empty($result['ok'])) {
+            $number = (int) ($result['number'] ?? 0);
+            return [
+                'ok' => true,
+                'message' => 'Support ticket opened successfully. Tell the shopper that customer support will reply to their email address.'
+                    . ($number > 0 ? (' Ticket #' . $number . '.') : ''),
+                'ticket_number' => $number,
+                'created' => !empty($result['created']),
+            ];
+        }
+        // Fall through to email if the API rejects the open.
+        return null;
+    }
+
+    /**
+     * @param list<array{role?: string, content?: string}> $messages
+     */
+    private function lastCustomerQuestionFromMessages(array $messages): string
+    {
+        for ($i = count($messages) - 1; $i >= 0; $i--) {
+            $msg = $messages[$i];
+            if (!is_array($msg)) {
+                continue;
+            }
+            if ((string) ($msg['role'] ?? '') !== 'user') {
+                continue;
+            }
+            $content = trim((string) ($msg['content'] ?? ''));
+            if ($content !== '') {
+                return $content;
+            }
+        }
+        return '';
     }
 
     /**
@@ -3493,7 +3617,8 @@ final class ChatAgent
         return $this->openSupportTicket([
             'customer_email' => $customerEmail,
             'customer_name' => $customerName,
-            'summary' => $summary,
+            'customer_question' => $this->lastCustomerQuestionFromMessages($this->activeMessages) ?: $summary,
+            'ai_summary' => $summary,
         ]);
     }
 
@@ -3863,7 +3988,8 @@ final class ChatAgent
               . "- Logged-in shoppers: use/confirm their account email, then call open_support_ticket. No email verification code is needed.\n"
               . "- Guest shoppers: (1) collect their email, (2) call mcp_email_verification_send, (3) ask them to paste the 6-digit code from their inbox, (4) call mcp_email_verification_verify, (5) only then call open_support_ticket.\n"
               . "- NEVER display, invent, or guess a verification_code. The code arrives only in the shopper's email.\n"
-              . "- Optionally ask for their name and a short summary before opening the ticket.\n"
+              . "- When calling open_support_ticket, set customer_question to the shopper's ask in their own words. Put facts you found (order status, ship dates, suggested reply) in ai_summary — never as customer_question.\n"
+              . "- Optionally ask for their name before opening the ticket.\n"
               . "- Do not invent a ticket ID. Only confirm after open_support_ticket returns ok=true.\n"
               . "- Do not use customer_email from chat for order ownership checks — that remains login-only. Support tickets are the exception where collecting an email is allowed.\n"
             : "- Support tickets are not configured for this store; use the Contact us link (or Contact Us page) instead.\n";
@@ -4769,7 +4895,7 @@ TXT;
                 'type' => 'function',
                 'function' => [
                     'name' => 'open_support_ticket',
-                    'description' => 'Escalate when you cannot help or the shopper asks for a human. If a store admin is online (admin/dashboard), notifies them for live chat (no guest email verification). If no admin is online, returns no_admin_online — tell the shopper a live agent is unavailable and offer an email ticket; only if they agree, call again with confirm_email_ticket=true (guests must verify email first). On failure, share contact_url Markdown. Prefer mcp_nx_support_ticket_create when that tool is listed.',
+                    'description' => 'Escalate when you cannot help or the shopper asks for a human. Pass customer_question in the shopper\'s words; put AI findings in ai_summary (internal). If a store admin is online (admin/dashboard), notifies them for live chat (no guest email verification). If no admin is online, returns no_admin_online — tell the shopper a live agent is unavailable and offer an email ticket; only if they agree, call again with confirm_email_ticket=true (guests must verify email first). On failure, share contact_url Markdown. Prefer mcp_nx_support_ticket_create when that tool is listed.',
                     'parameters' => [
                         'type' => 'object',
                         'properties' => [
@@ -4781,16 +4907,24 @@ TXT;
                                 'type' => 'string',
                                 'description' => 'Optional shopper name',
                             ],
+                            'customer_question' => [
+                                'type' => 'string',
+                                'description' => 'The shopper\'s ask in their own words (required). Never put your answer, order facts, or ship dates here.',
+                            ],
+                            'ai_summary' => [
+                                'type' => 'string',
+                                'description' => 'Optional internal note for agents: facts you found, why you escalated, suggested reply. Not shown as the customer message.',
+                            ],
                             'summary' => [
                                 'type' => 'string',
-                                'description' => 'Short summary of what the shopper needs help with',
+                                'description' => 'Deprecated alias for ai_summary. Do not put the shopper ask here.',
                             ],
                             'confirm_email_ticket' => [
                                 'type' => 'boolean',
                                 'description' => 'Set true only after the shopper agrees to an email ticket because no live admin is available',
                             ],
                         ],
-                        'required' => ['customer_email'],
+                        'required' => ['customer_email', 'customer_question'],
                     ],
                 ],
             ];
