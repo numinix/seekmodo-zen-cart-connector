@@ -816,6 +816,9 @@ class ChatbotWidgetObserver extends base
             const intervalMs = chatStatus === 'live' ? 2000 : (chatStatus === 'handed_off' ? 5000 : 10000);
             refreshChatStatus(sessionId);
             statusPollTimer = setInterval(function () {
+                // Nothing to poll until the shopper has sent a message:
+                // the server has no chat for this session yet.
+                if (!hasRealMessages(transcript)) return;
                 refreshChatStatus(sessionId);
             }, intervalMs);
         }
