@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## v1.3.112 — 2026-12-08
+
 ### Fixed
 - **Connector updates now install the bundled Seekmodo AI Chatbot.** The Seekmodo Updates page used to install only the `Seekmodo/` folder from the release zip, so stores kept running whatever chatbot they first installed and never got chat fixes. On stores that already have `zc_plugins/SeekmodoAiChatbot/`, an update now installs the chatbot versions in the zip, refreshes the store-root chat endpoints that are plain copies of an earlier chatbot (custom loaders are left alone), keeps a copy of the previous chatbot next to the connector backup, and rollback restores it. Stores without the chatbot are left as they are. This takes effect for updates applied from v1.3.112 or later.
 
