@@ -78,4 +78,6 @@ jobs:
           coverage: none
       - name: Run index trigger smoke
         run: php tests/test_index_trigger.php
+      - name: Run plugin activator smoke
+        run: php tests/test_plugin_activator.php
 

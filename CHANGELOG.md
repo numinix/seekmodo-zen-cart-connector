@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## v1.3.114 — 2026-12-08
+
+### Fixed
+- **Suggest clicks are credited to the right search again.** v1.3.111 cached `/v1/suggest` answers for 5 minutes, shared across shoppers on the server and kept in the browser's `localStorage`. A cached answer replayed the first shopper's `meta.search_event_id`, so later shoppers' clicks trained ranking against someone else's search. It also hid each shopper's own recent searches, and on multi-language stores a browser cache hit could show links from the language the shopper had just left. Both caches are removed: every suggest request reaches the gateway, as before v1.3.111.
+- **Connector updates now activate the new version.** After an update from the Seekmodo Updates or Connect page, the next admin page load was meant to run the new version's installer, but it looked for an installer class that does not exist, so Plugin Manager kept the old version active. The admin now runs Zen Cart's Plugin Manager upgrade for the version the update installed (and for the version a rollback restored), which runs its installer and makes it the active version.
+- **The bundled Seekmodo AI Chatbot is activated after an update.** When an update installs a chatbot version newer than the active one, the admin upgrades the chatbot through Plugin Manager on the next page load (and the connector on the page after, since Zen Cart loads one plugin installer per request). A rollback that removes the active chatbot version moves it back to the newest version on disk. Stores without the chatbot are left alone. A failed upgrade is logged to the PHP error log and not retried until the next admin login.
 ## v1.3.113 — 2026-12-08
 
 ### Added

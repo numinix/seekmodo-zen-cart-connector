@@ -123,35 +123,44 @@ foreach ([
 // Keeping the indirection out of the Updates page itself avoids
 // re-entrancy bugs in opcache when the .php files under us get
 // swapped mid-request.
+//
+// v1.3.114: run it through Zen Cart's Plugin Manager upgrade
+// (PluginActivator), which also moves plugin_control to the new version.
+// The old code looked for a namespaced installer class that never
+// existed, so updates left the store on the old version. The bundled
+// Seekmodo AI Chatbot is activated the same way.
 $pendingUpgradePath = __DIR__ . '/../../../../.pending-upgrade';
-if (is_file($pendingUpgradePath)) {
-    $rawPending = trim((string)file_get_contents($pendingUpgradePath));
-    if ($rawPending !== '' && preg_match('~^v\d+\.\d+\.\d+$~', $rawPending) === 1) {
-        $newInstaller = __DIR__ . '/../../../../' . $rawPending . '/Installer/ScriptedInstaller.php';
-        if (is_file($newInstaller)) {
-            // ScriptedInstaller relies on $pluginManager being
-            // present; if it's not, we silently skip — the next
-            // Plugin Manager refresh will pick the new version up
-            // anyway (Zen Cart 1.5.8 detects manifest.php on every
-            // admin login).
-            if (isset($pluginManager) && is_object($pluginManager)) {
-                require_once $newInstaller;
-                if (class_exists('\\Numinix\\Seekmodo\\Installer\\ScriptedInstaller')) {
-                    try {
-                        $installer = new \Numinix\Seekmodo\Installer\ScriptedInstaller($pluginManager, $db);
-                        if (method_exists($installer, 'executeUpgrade')) {
-                            $installer->executeUpgrade();
-                        } elseif (method_exists($installer, 'executeInstall')) {
-                            $installer->executeInstall();
-                        }
-                    } catch (\Throwable $e) {
-                        error_log('numinix-seekmodo: pending-upgrade for ' . $rawPending . ' failed: ' . $e->getMessage());
-                    }
-                }
-            }
+// Plugin Manager declares its own \ScriptedInstaller on its page, so
+// activation waits for any other admin page.
+if (isset($db, $installedPlugins) && is_array($installedPlugins) && defined('DIR_FS_CATALOG')
+    && !(isset($_GET['cmd']) && (string)$_GET['cmd'] === (defined('FILENAME_PLUGIN_MANAGER') ? FILENAME_PLUGIN_MANAGER : 'plugin_manager'))
+    && class_exists('\\Numinix\\Seekmodo\\PluginActivator')
+) {
+    $seekmodoPending = is_file($pendingUpgradePath) ? trim((string)file_get_contents($pendingUpgradePath)) : null;
+    $seekmodoSkip = isset($_SESSION['seekmodo_activation_failed']) && is_array($_SESSION['seekmodo_activation_failed'])
+        ? $_SESSION['seekmodo_activation_failed'] : [];
+    $seekmodoNext = \Numinix\Seekmodo\PluginActivator::next(
+        $installedPlugins,
+        DIR_FS_CATALOG . 'zc_plugins',
+        $seekmodoPending === '' ? null : $seekmodoPending,
+        $seekmodoSkip
+    );
+    if ($seekmodoNext !== null) {
+        [$seekmodoKey, $seekmodoVersion, $seekmodoOld] = $seekmodoNext;
+        $seekmodoDone = \Numinix\Seekmodo\PluginActivator::upgrade($db, $seekmodoKey, $seekmodoVersion, $seekmodoOld);
+        if ($seekmodoDone === false) {
+            $_SESSION['seekmodo_activation_failed'][] = $seekmodoKey . '@' . $seekmodoVersion;
         }
+        if ($seekmodoDone !== null && $seekmodoKey === \Numinix\Seekmodo\PluginActivator::CONNECTOR) {
+            @unlink($pendingUpgradePath);
+        }
+    } elseif ($seekmodoPending !== null
+        && !in_array(\Numinix\Seekmodo\PluginActivator::CONNECTOR . '@' . $seekmodoPending, $seekmodoSkip, true)
+    ) {
+        // Nothing to activate: the sentinel names the active version or
+        // a version that is not on disk.
+        @unlink($pendingUpgradePath);
     }
-    @unlink($pendingUpgradePath);
 }
 
 // Soft + sitewide billing notices (unpaid / over_quota / cancelled).
