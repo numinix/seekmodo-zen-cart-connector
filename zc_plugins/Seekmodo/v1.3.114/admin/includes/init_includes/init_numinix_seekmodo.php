@@ -151,7 +151,8 @@ if (isset($db, $installedPlugins) && is_array($installedPlugins) && defined('DIR
         if ($seekmodoDone === false) {
             $_SESSION['seekmodo_activation_failed'][] = $seekmodoKey . '@' . $seekmodoVersion;
         }
-        if ($seekmodoDone !== null && $seekmodoKey === \Numinix\Seekmodo\PluginActivator::CONNECTOR) {
+        // Keep the sentinel on failure so the next admin login retries.
+        if ($seekmodoDone === true && $seekmodoKey === \Numinix\Seekmodo\PluginActivator::CONNECTOR) {
             @unlink($pendingUpgradePath);
         }
     } elseif ($seekmodoPending !== null
