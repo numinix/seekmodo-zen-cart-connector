@@ -24,7 +24,7 @@ class SeekmodoTickets
      * bulk_update) stay in admin.seekmodo.com.
      */
     public const ADMIN_ACTIONS = [
-        'list', 'get', 'poll', 'agents', 'create', 'reply', 'note', 'update',
+        'list', 'get', 'poll', 'agents', 'create', 'create_from_chatbot', 'reply', 'note', 'update',
         'assign', 'watch', 'unwatch', 'presence', 'convert_from_chat', 'settings_get',
         'forward_create', 'forward_reply',
         'attachment_get', 'participants_add', 'participants_remove', 'macros_list',
