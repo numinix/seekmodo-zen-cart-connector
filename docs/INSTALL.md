@@ -169,6 +169,12 @@ shims from the plugin tree into your catalog root (same directory as
 | `numinix_seekmodo_index_delta.php` | Delta indexing |
 | `numinix_seekmodo_forget_me.php` | Shopper forget-me |
 | `numinix_seekmodo_reconcile_cron.php` | Cron reconciliation |
+| `numinix_seekmodo_index_trigger.php` | Seekmodo-scheduled full and delta pushes (v1.3.113+) |
+
+The catalog-root copies of `numinix_seekmodo_push_catalog.php`,
+`numinix_seekmodo_index_delta.php` and `numinix_seekmodo_reconcile_cron.php`
+run the newest installed `zc_plugins/Seekmodo/v*` copy, so a cron line
+that names them keeps working after every plugin update.
 
 The observer / library code under
 `zc_plugins/Seekmodo/v<X.Y.Z>/catalog/includes/` loads via Zen
@@ -351,8 +357,17 @@ within ~5 seconds.
 ## 7. Recurring maintenance
 
 There isn't much. The plugin pulls policy from the gateway in real
-time, the indexer runs from your existing Zen Cart cron, and the
-circuit breaker handles transient gateway issues automatically.
+time, and the circuit breaker handles transient gateway issues
+automatically.
+
+You do not need a cron for indexing. From v1.3.113, Seekmodo calls
+`numinix_seekmodo_index_trigger.php` on your indexer schedule (set on
+admin.seekmodo.com) to run the full catalog push, and every 15 minutes
+to run the delta indexer. Admin → Tools → Connect to Seekmodo →
+**Catalog Sync Schedule** shows the last full push and the last
+trigger. If Seekmodo cannot reach the store for 26 hours, that row
+turns yellow and shows the cron lines to add as a fallback; they name
+the catalog-root scripts, so plugin updates never break them.
 
 When a new release ships, you'll receive an email from
 `releases@seekmodo.com`. Re-run the **Upload New Plugin** flow with
