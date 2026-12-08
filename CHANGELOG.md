@@ -2,11 +2,15 @@
 
 ## Unreleased
 
+## v1.3.111 — 2026-12-08
+
 ### Changed
 - **Server-side gateway calls skip the Cloudflare proxy.** When the gateway URL is the production `https://mcp.seekmodo.com`, search, suggest, index, events, config snapshot, admin API, restock and gateway bot-check calls go to `https://direct.mcp.seekmodo.com` (same origin; 40-80ms instead of 150ms-3.8s per call through the proxy). Browser-facing URLs, MCP discovery, CSP and the stored gateway URL keep `mcp.seekmodo.com`. Custom gateway URLs are unchanged.
 - **Suggest answers are cached for 5 minutes.** The same-origin `/v1/suggest` proxy shares the gateway answer across shoppers (APCu, or the file cache when APCu is missing), and the storefront keeps answers in `localStorage` (up to 60 queries). The cache key ignores session, user agent, IP and referer. Answers with recent searches, bot-flagged answers and empty answers are never stored.
 
 ### Fixed
+- **Seekmodo AI Chatbot status polls no longer return 404 before a chat exists.** An open chat panel polls `chat_status` every 10 seconds, and a new chat has no saved row until the shopper's first message, so each poll returned `404 chat_not_found` (about 18,000 a day on one busy store). `chat_status` now answers `200 {"chat_found":false}` for a session with no chat, and the widget skips polls until the shopper has sent a message. Resumed chats load as before.
+- **Legacy Ajax Auto Search Suggest no longer fatals under Seekmodo (NX-6103).** When Seekmodo is enabled, `ajax/ajax_search.php` short-circuits to `[]` instead of requiring the broken ZC 2.x search language bootstrap. Pairing also turns `AJAX_SEARCH_ENABLED` off when that Numinix plugin config row exists.
 - **A slow gateway answer no longer forces native search for 5 minutes.** A search or suggest timeout still counts as one circuit-breaker failure but no longer sets the 5-minute origin-outage flag. Only connection failures, no response and 5xx do.
 
 ## v1.3.110 — 2026-12-02
@@ -24,7 +28,6 @@
 
 ### Fixed
 - **Storefront page loads no longer wait on the chatbot session.** Chat list, status, and reply requests release the Zen Cart PHP session before the Seekmodo call. A fee added to the cart reopens the session only for that update.
-- **Legacy Ajax Auto Search Suggest no longer fatals under Seekmodo (NX-6103).** When Seekmodo is enabled, `ajax/ajax_search.php` short-circuits to `[]` instead of requiring the broken ZC 2.x search language bootstrap. Pairing also turns `AJAX_SEARCH_ENABLED` off when that Numinix plugin config row exists.
 
 ## v1.3.109 — 2026-11-30
 
