@@ -1,6 +1,16 @@
-﻿# Seekmodo for Zen Cart - top-level changelog
+# Seekmodo for Zen Cart - top-level changelog
 
 ## Unreleased
+
+## v1.3.113 — 2026-12-08
+
+### Added
+- **Seekmodo schedules catalog pushes, so stores need no cron.** The new catalog-root endpoint `numinix_seekmodo_index_trigger.php` accepts signed requests from the Seekmodo gateway (tenant HMAC, 5-minute timestamp window) and starts the full catalog push on the tenant's indexer schedule, or the delta indexer every 15 minutes, in the background. The store publishes the endpoint in its config snapshot only on the host that may index, so staging copies are never triggered. Runs of the same script no longer overlap on hosts with `flock`. The Seekmodo **Manual full reindex** button now starts the push on Zen Cart stores instead of only opening the quota window.
+- **Catalog Sync Schedule health row.** Admin → Tools → Connect to Seekmodo shows the last full push and whether Seekmodo or a store cron runs it, and turns yellow when the last full push is more than 26 hours old, with the fallback cron lines when Seekmodo has not reached the store.
+
+### Fixed
+- **Cron lines no longer break when the plugin updates.** The catalog-root `numinix_seekmodo_push_catalog.php`, `numinix_seekmodo_index_delta.php` and `numinix_seekmodo_reconcile_cron.php` were full copies that looked for the store four folders above themselves, so run from the root they exited with code 2 and indexed nothing. They now run the newest installed `zc_plugins/Seekmodo/v*` copy, and the cron lines the plugin suggests name these root scripts instead of a version folder.
+- **The plugin stops asking for a cron Seekmodo already covers.** While Seekmodo has triggered a push in the last 26 hours, the cron reconciler removes its own `/etc/cron.d` file and clears the cron notice. The notice now saves on stores without a `NUMINIX_SEEKMODO_CRON_NOTICE` row (previously nothing was stored) and drops the user column that cPanel cron jobs reject.
 
 ## v1.3.112 — 2026-12-08
 
