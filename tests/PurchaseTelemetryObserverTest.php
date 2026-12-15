@@ -31,6 +31,10 @@ if (!class_exists('base')) {
     }
 }
 
+if (!defined('DEFAULT_CURRENCY')) {
+    define('DEFAULT_CURRENCY', 'USD');
+}
+
 $GLOBALS['purchase_calls'] = [];
 function numinix_seekmodo_mirror_purchase(int $productsId, array $opts = []): void
 {
@@ -74,7 +78,7 @@ function fire_purchase_line(array $line, int $insertId = 0): void
 }
 
 $order = new stdClass();
-$order->info = ['currency' => 'cad'];
+$order->info = ['currency' => 'cad', 'currency_value' => 1.0];
 $order->products = [];
 $GLOBALS['order'] = $order;
 $_SESSION = [];
@@ -95,6 +99,35 @@ assert_same('12345', $call['opts']['order_id'] ?? null, 'order id', $errors, $pa
 assert_same('CAD', $call['opts']['currency'] ?? null, 'order currency normalized', $errors, $passed);
 assert_same('456', $call['opts']['extra']['line_item_id'] ?? null, 'line item id', $errors, $passed);
 assert_same('zencart_order_observer', $call['opts']['extra']['source'] ?? null, 'source marker', $errors, $passed);
+
+
+$GLOBALS['purchase_calls'] = [];
+$order->info = ['currency' => 'cad', 'currency_value' => 1.4];
+fire_purchase_line([
+    'products_id' => 99,
+    'qty' => 2,
+    'final_price' => 10.00,
+    'onetime_charges' => 1.00,
+], 458);
+
+assert_true(count($GLOBALS['purchase_calls']) === 1, 'converted purchase emits one line', $errors, $passed);
+$converted = $GLOBALS['purchase_calls'][0];
+assert_same(14.7, $converted['opts']['price'] ?? null, 'base price converted by order currency rate', $errors, $passed);
+assert_same('CAD', $converted['opts']['currency'] ?? null, 'converted price keeps order currency', $errors, $passed);
+
+$GLOBALS['purchase_calls'] = [];
+$order->info = ['currency' => 'cad'];
+fire_purchase_line([
+    'products_id' => 99,
+    'qty' => 2,
+    'final_price' => 10.00,
+    'onetime_charges' => 1.00,
+], 459);
+
+assert_true(count($GLOBALS['purchase_calls']) === 1, 'missing-rate purchase emits one line', $errors, $passed);
+$unconverted = $GLOBALS['purchase_calls'][0];
+assert_same(10.5, $unconverted['opts']['price'] ?? null, 'missing rate leaves base amount unconverted', $errors, $passed);
+assert_same('USD', $unconverted['opts']['currency'] ?? null, 'missing rate falls back to base currency label', $errors, $passed);
 
 $GLOBALS['purchase_calls'] = [];
 fire_purchase_line([
