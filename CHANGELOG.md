@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Added
+- **Call for Price products show "Request a quote" in Suggest.** Products with Zen Cart's Call for Price flag (`product_is_call`) are indexed with `price_display: "quote"`, and the rebundled Suggest widget shows "Request a quote" instead of $0.00. A full catalog push picks up existing products.
+
 ## v1.3.114 — 2026-12-08
 
 ### Fixed

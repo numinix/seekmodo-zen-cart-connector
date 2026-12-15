@@ -780,6 +780,10 @@ if (!function_exists('numinix_seekmodo_catalog_doc_from_row')) {
             || (string) $row['allow_add_to_cart'] !== 'N';
         $stockAllowCheckout = defined('STOCK_ALLOW_CHECKOUT') && STOCK_ALLOW_CHECKOUT === 'true';
         $isCall = (int) ($row['product_is_call'] ?? 0) === 1;
+        if ($isCall) {
+            // Call for Price: Suggest shows "Request a quote", not $0.00.
+            $doc['price_display'] = 'quote';
+        }
         $npfForceOos = false;
         if ($npfForceOosColumn !== null && array_key_exists($npfForceOosColumn, $row)) {
             $npfForceOos = (int) $row[$npfForceOosColumn] === 1;
