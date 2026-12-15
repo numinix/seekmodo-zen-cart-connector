@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## v1.3.115 — unreleased
+
+### Added
+- **Signed-in shoppers send profile signals for segments and offers (SM-223).** `shopper_context` now carries `customer_group`, `order_count`, `last_order_band` (`30d`, `90d`, `365d`, `older`, `never`), `ltv_band` (`none`, `under_100`, `100_499`, `500_1999`, `2000_plus`) and `country`, so a Seekmodo audience segment or offer can target each one. Values are banded rather than exact, and names, emails, and addresses are never sent. A store can add its own signals, such as owned products or license expiry, by defining `numinix_seekmodo_shopper_profile_extra(int $customerId): array`. The profile is cached in the session for 10 minutes, so searches do not query the orders table on every request. Do-Not-Personalize and anonymous shoppers send none of it.
+
 ## v1.3.114 — 2026-12-08
 
 ### Fixed
