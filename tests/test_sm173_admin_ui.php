@@ -9,7 +9,11 @@
 declare(strict_types=1);
 
 $repoRoot = dirname(__DIR__);
-$vDir = $repoRoot . '/zc_plugins/Seekmodo/v1.3.108';
+$trees = glob($repoRoot . '/zc_plugins/Seekmodo/v*', GLOB_ONLYDIR) ?: [];
+usort($trees, static function (string $a, string $b): int {
+    return version_compare(basename($a), basename($b));
+});
+$vDir = (string) end($trees);
 $errors = [];
 $passed = 0;
 
@@ -54,7 +58,7 @@ $unpairedMerch = AdminApi::handleAction('merchandising_list', ['kind' => 'synony
 sm_assert('rejects_unpaired_merch', $unpairedMerch['ok'] === false, $errors, $passed);
 
 $js = (string)file_get_contents($vDir . '/admin/includes/seekmodo/admin.js');
-foreach (['overview', 'analytics', 'settings', 'serp', 'typeahead', 'recommendations', 'chat', 'fitment', 'merchandising', 'install', 'indexing'] as $screen) {
+foreach (['overview', 'analytics', 'settings', 'typeahead', 'recommendations', 'chat', 'merchandising', 'install', 'indexing', 'classic', 'magazine'] as $screen) {
     sm_assert("js_screen_{$screen}", strpos($js, "id: '{$screen}'") !== false, $errors, $passed);
 }
 sm_assert('js_has_mobile_350px', strpos($js, 'Mobile (350px)') !== false, $errors, $passed);

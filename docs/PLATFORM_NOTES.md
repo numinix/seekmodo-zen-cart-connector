@@ -19,16 +19,17 @@ identical on every platform; only the wiring location moves.
 **Install path**
 
 Use **Plugin Manager → Upload New Plugin → Install/Upgrade** (see
-[`INSTALL.md`](INSTALL.md) §2 and §2a). Do **not** rely on copying
-only the `zc_plugins/Seekmodo/` tree — catalog-root shims must land
-in your catalog directory (e.g. `/shop/`).
+[`INSTALL.md`](INSTALL.md) §2 and §2a). Copying only the
+`zc_plugins/Seekmodo/` tree by FTP leaves the plugin unregistered —
+the Plugin Manager **Install** click is still required, but no files
+are ever copied into the catalog root (all endpoints dispatch through
+`index.php?seekmodo_endpoint=<name>`).
 
 **Upgrade path**
 
-Prefer **Plugin Manager → Update** over **Tools → Seekmodo Updates →
-Apply update** when moving between releases on 1.5.7. The in-plugin
-auto-updater replaces the versioned plugin directory but may not
-re-copy catalog-root `numinix_seekmodo_*.php` shims on older cores.
+Always use **Plugin Manager → Update** when moving between releases —
+the in-plugin auto-updater was removed in v1.3.115, and upgrading via
+Plugin Manager is the only supported path on every claimed core.
 
 **Subdirectory catalogs**
 

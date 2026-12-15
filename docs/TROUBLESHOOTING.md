@@ -68,35 +68,32 @@ Fix: try the pairing in a clean browser profile.
 ### Pair callback returns storefront HTML (still "Not connected")
 
 seekmodo.com may show pairing as complete while Zen Cart admin still
-reads **Not connected**. This happens when
-`numinix_seekmodo_pair_callback.php` is **missing from the catalog
-root** — Zen Cart serves the homepage with HTTP 200, our servers
-treat that as success, but credentials never reach the
-`configuration` table.
+reads **Not connected**. This happens when the encapsulated
+pair-callback route isn't answering — Zen Cart serves the homepage
+with HTTP 200, our servers treat that as success, but credentials
+never reach the `configuration` table.
 
 **Confirm:**
 
 ```bash
-curl -s -X POST "https://<host><catalog-path>/numinix_seekmodo_pair_callback.php" \
+curl -s -X POST "https://<host><catalog-path>/index.php?seekmodo_endpoint=pair-callback" \
   -H "Content-Type: application/json" -d "{}"
 ```
 
-JSON (e.g. `{"ok":false,"error":"empty body"}`) = shim is live.
-Homepage HTML = shim missing.
+A JSON error envelope = dispatcher is live. Homepage HTML = the plugin
+isn't installed/enabled, or a custom rewrite strips the query string.
 
 **Also watch for** `Class "Numinix\Seekmodo\Pairing" not found` or
-`seekmodo_plugin_init_missing` — that means the shim file is live but
-the plugin's catalog init did not load (common on Zen Cart 1.5.7 when
-only the eight flat PHP files were copied and `zc_plugins` auto_loaders
-never merged). Connector **v1.3.24+** self-bootstraps init from
-`zc_plugins/Seekmodo/v*` and Redeploys the shims on Install/Upgrade.
+`seekmodo_plugin_init_missing` — that means the dispatcher route is
+live but the plugin's catalog init did not load (common on Zen Cart
+1.5.7 when `zc_plugins` auto_loaders never merged; re-running Plugin
+Manager **Install/Upgrade** fixes it).
 
 **Fix:** follow [`INSTALL.md`](INSTALL.md) §2a — re-run Plugin
-Manager **Install/Upgrade**, or manually copy the eight
-`numinix_seekmodo_*.php` shims from
-`zc_plugins/Seekmodo/v<X.Y.Z>/catalog/` into your catalog root
-(keeping the matching `zc_plugins/Seekmodo/v*` tree in place).
-Then pair again from **Tools → Connect to Seekmodo**.
+Manager **Install/Upgrade** so the plugin row is registered and the
+endpoint dispatcher is active, then pair again from
+**Tools → Connect to Seekmodo**. Do not copy endpoint PHP into the
+catalog root — v1.3.115+ never needs that.
 
 ### Outbound connectivity
 
@@ -227,11 +224,22 @@ job (whatever invokes `transfer_products.php`) drives indexing. The
 plugin's swap-point inside `numinix_typesense_indexer_bulk_upsert()`
 just intercepts what would have been a direct Typesense call.
 
-If you've moved to v1.0.5+ with managed-mode cron rendering, the
-operator-side `tools/install_redline_connector.py` writes
-`/etc/cron.d/numinix-seekmodo-<tenant>` based on
-`NUMINIX_SEEKMODO_INDEXER_SCHEDULE`. Check that file exists and the
-`crond` daemon is running.
+If you rely on the Seekmodo-scheduled indexer (default), verify the
+encapsulated trigger answers:
+
+```bash
+curl -s -X POST "https://<host><catalog-path>/index.php?seekmodo_endpoint=index-trigger" \
+  -H "Content-Type: application/json" -d "{}"
+```
+
+A JSON response (even an auth error) means the route is reachable. If
+you prefer your own scheduler, add a cron line that runs the CLI script
+inside the current version tree —
+`php zc_plugins/Seekmodo/v<X.Y.Z>/catalog/numinix_seekmodo_push_catalog.php`
+— and update the version segment after each plugin upgrade. The plugin
+never writes to `/etc/cron.d` itself; if an old
+`/etc/cron.d/numinix-seekmodo-<tenant>` file exists it was created by
+a pre-remediation version and can be removed.
 
 ## "I see `_text_match:desc, in_stock:desc, _eval(...):asc` errors"
 

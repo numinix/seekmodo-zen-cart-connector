@@ -81,3 +81,23 @@ jobs:
       - name: Run plugin activator smoke
         run: php tests/test_plugin_activator.php
 
+
+  purchase-telemetry-contract:
+    name: purchase telemetry contract
+    runs-on: [self-hosted, linux, x64, numinix-mini]
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.2"
+          coverage: none
+          extensions: curl
+      - name: Run purchase observer extraction test
+        run: php tests/PurchaseTelemetryObserverTest.php
+      - name: Run canonical event shape test
+        run: php tests/test_purchase_event_contract.php
+      - name: Run final events POST envelope test
+        run: php tests/test_events_post_contract.php
+

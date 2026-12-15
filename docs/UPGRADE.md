@@ -11,59 +11,18 @@ each version directory's `CHANGELOG.md`.
 
 ---
 
-## Routine path: in-plugin auto-update (v1.0.7+)
+## Routine path: Plugin Manager Upload + Scripted Installer
 
-**The supported routine update path on Zen Cart 1.5.8+ is the
-in-plugin Updates page.** From the Zen Cart admin, navigate to
-**Tools → Seekmodo Updates**:
-
-> **Zen Cart 1.5.7:** prefer **Plugin Manager → Upload New Plugin →
-> Update/Upgrade** instead of **Apply update** on the Updates page.
-> See [`INSTALL.md`](INSTALL.md) §2a — older cores may not redeploy
-> catalog-root pairing shims via the in-plugin auto-updater alone.
-
-1. The page pulls
-   `https://seekmodo.com/plugins/manifest.json` (5-min APCu cache),
-   compares the manifest's `platforms.zen_cart.latest` against the
-   `pluginVersion` in the local `manifest.php`, and surfaces a
-   release-notes link.
-2. Click **Apply update**.  The connector:
-   - Downloads the signed zip from `manifest.url`.
-   - Re-verifies SHA-256 against `manifest.sha256`.
-   - Verifies the manifest's ed25519 signature against the public
-     key vendored at `zc_plugins/Seekmodo/v<X.Y.Z>/admin/release-signing.pub`.
-     A `kid` mismatch surfaces as "untrusted manifest — manual
-     upgrade required" rather than silently failing open.
-   - Snapshots `zc_plugins/Seekmodo/v<oldver>/` to a sibling
-     `.backup-<oldver>/` directory.
-   - Expands the new tree into `zc_plugins/Seekmodo/v<newver>/`.
-   - Drops a `.pending-upgrade` sentinel; the new version's
-     `ScriptedInstaller::executeUpgrade()` runs on the next admin
-     page-load (this indirection avoids re-entrancy bugs in opcache
-     when files are swapped mid-request).
-3. Storefront traffic continues serving without restart.
-
-**Roll back** from the same page: each backup is listed with a
-**Roll back** button.  Last 3 backups are kept; older ones are
-pruned automatically.
-
-A daily cron (`numinix_seekmodo_check_updates.php`, installed by
-the operator-side `tools/install_redline_connector.py`) refreshes
-the `NUMINIX_SEEKMODO_UPDATE_NOTICE` sentinel.  When a newer
-version is published it surfaces as a top-bar one-liner in the
-Zen Cart admin shell linking to the Updates page.
-
-> **First request after upgrade** can be ~50 ms slower while APCu
-> warms — that's expected. After 1-2 requests it stabilises.
-
-## Recovery path: Plugin Manager Upload + Scripted Installer
-
-Use this when the Updates page can't reach `seekmodo.com` or the
-manifest fails signature verification (e.g. you're behind a strict
-egress firewall, or a zip release was hand-tampered with).
+**The supported update path on every claimed Zen Cart version is
+Plugin Manager → Upload New Plugin.** As of v1.3.115 the in-plugin
+auto-updater is removed from the Plugins Library build: the plugin
+does not poll a release manifest, does not download replacement code,
+and does not verify or apply self-updates. Upgrades are always
+merchant-initiated through Zen Cart's own Plugin Manager.
 
 1. **Download** the new zip + sha256 sidecar from
-   `seekmodo.com/plugins/`. Verify with `sha256sum -c`.
+   `seekmodo.com/plugins/` (or the Zen Cart Plugins Library listing).
+   Verify with `sha256sum -c`.
 2. **Plugin Manager → Upload New Plugin** with the new zip. Zen Cart
    stages the new version directory (`zc_plugins/Seekmodo/v<X.Y.Z>/`)
    alongside the old one.
@@ -72,9 +31,23 @@ egress firewall, or a zip release was hand-tampered with).
    - Reads the existing `NUMINIX_SEEKMODO_*` rows and preserves their
      values.
    - Adds any new rows the version introduces.
+   - Removes files that older installers copied outside `zc_plugins`
+     when they still carry the plugin's own markers (catalog-root
+     `numinix_seekmodo_*.php` shims, `v1/` artifacts, legacy admin
+     drops). Files the merchant or another plugin replaced are left
+     untouched.
    - Updates `plugin_control.version` to the new value.
    - Bumps the active code path to the new directory.
 5. Storefront traffic continues serving without restart.
+
+> **Leftovers from the in-plugin updater era.** Versions before
+> v1.3.115 offered an **Apply update** page, `.backup-<ver>` sibling
+> directories, a daily `numinix_seekmodo_check_updates.php` cron, and
+> a vendored `admin/release-signing.pub`. The v1.3.115+ installer
+> removes plugin-marker-verified leftovers of those features on
+> upgrade; any cron entries or rewrites you added yourself should be
+> removed manually (see [`INSTALL.md`](INSTALL.md) §7 for the cron
+> shape that still applies).
 
 ## Recovery path: `tools/install_redline_connector.py`
 
@@ -90,7 +63,24 @@ as of v1.0.7; per
 
 ## Version notes
 
-### v1.0.7 (current)
+### v1.3.115
+
+- **Plugins Library remediation.** All runtime code stays under
+  `zc_plugins`; public endpoints dispatch through
+  `index.php?seekmodo_endpoint=<name>`; installer no longer copies
+  files into the catalog root, admin folders, e-mail template
+  directories, `.well-known`, or `/etc/cron.d`, and no longer edits
+  `admin/index_dashboard.php`. In-plugin self-update, remote settings
+  pull, server-environment reporting, the dormant bot-check client,
+  and hosted Google Fonts / brand assets are removed.
+- **Privacy-minimised telemetry** (pseudonymous session/IP/customer/
+  order tokens), signed click nonces, authenticated forget-me,
+  inbox HMAC replay protection, chat rate limiting, and hardened
+  admin Markdown rendering.
+- **PHP 7.4+ throughout both plugins** (chatbot `executeUpgrade`
+  signature fixed for Zen Cart 1.5.8+/2.0).
+
+### v1.0.7
 
 - **In-plugin auto-update** (Sprint 4 PR 2-4).  Tools menu now
   exposes a **Seekmodo Updates** page (sibling of *Connect to

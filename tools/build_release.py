@@ -3,10 +3,12 @@
 Repo: github.com/numinix/seekmodo-zen-cart-connector
 
 Produces a Zen Cart-compatible plugin zip plus a SHA-256 sidecar, an
-ed25519 detached signature (for Sprint 4 in-plugin auto-update), and
+ed25519 detached signature for release-provenance verification, and
 (optionally) a ``manifest.json`` entry suitable for publishing to the
 seekmodo monorepo's ``services/marketing-site/public/plugins/``
-directory.
+directory. The Plugins Library connector has no in-plugin updater; the
+signature is distribution metadata only and no signing trust root is
+vendored into the plugin tree.
 
 ================================================================
 ROUTINE RELEASES ARE OPERATOR-LOCAL.
@@ -58,16 +60,13 @@ keypair and embeds a warning ``signed_with: dev-ephemeral`` flag in
 the manifest.json so we never silently ship an unverifiable build
 to production.
 
-The corresponding ed25519 public key is published two ways:
-
-  * As a JWK in ``https://seekmodo.com/.well-known/jwks.json`` (the
-    marketing site's existing JWKS surface — same key that signs
-    pairing JWTs).  Used by the connector's in-plugin "Check for
-    updates" verifier (Sprint 4 PR 2).
-  * As a vendored copy inside each connector release tree at
-    ``zc_plugins/Seekmodo/<vN>/admin/release-signing.pub`` so an
-    attacker cannot swap the manifest.json + JWKS in flight without
-    also tampering with the plugin's own bundled key.
+The corresponding ed25519 public key is published as a JWK in
+``https://seekmodo.com/.well-known/jwks.json`` (the marketing site's
+existing JWKS surface — same key that signs pairing JWTs). It is used
+by operators and release automation to verify the downloadable zip.
+It is deliberately **not** copied into ``zc_plugins``: shipping a
+release trust root inside the plugin was part of the removed in-plugin
+self-updater design.
 
 The signature itself is computed over the raw bytes of the connector
 release zip (the same bytes whose SHA-256 lives in
@@ -121,11 +120,32 @@ MANIFEST_RE = re.compile(r"'pluginVersion'\s*=>\s*'v(\d+)\.(\d+)\.(\d+)'")
 DIST_DIR = REPO_ROOT / "dist"
 CONNECTOR_DOCS_YAML = REPO_ROOT / "connector-docs" / "zen-cart.yaml"
 LICENSE_TXT = REPO_ROOT / "license.txt"
-RENDER_DOCS_SCRIPT = (
-    Path(os.environ.get("SEEKMODO_MONOREPO_ROOT", REPO_ROOT.parent / "seekmodo"))
-    / "tools"
-    / "render_connector_docs.mjs"
-)
+
+
+def _find_seekmodo_monorepo_root() -> Path:
+    """Locate the sibling numinix/seekmodo checkout without assuming a depth.
+
+    Operators keep this connector in several layouts (repo root, connectors/
+    subdirectory, or a git worktree). SEEKMODO_MONOREPO_ROOT still wins when set.
+    """
+    env = os.environ.get("SEEKMODO_MONOREPO_ROOT", "").strip()
+    candidates: list[Path] = []
+    if env:
+        candidates.append(Path(env))
+    for base in [REPO_ROOT.parent, *REPO_ROOT.parents]:
+        candidate = base / "seekmodo"
+        if candidate not in candidates:
+            candidates.append(candidate)
+    for candidate in candidates:
+        if (candidate / "tools" / "render_connector_docs.mjs").is_file():
+            return candidate
+    # Return the first candidate so the downstream missing-file error names a
+    # useful path instead of failing obscurely.
+    return candidates[0] if candidates else REPO_ROOT.parent / "seekmodo"
+
+
+SEEKMODO_MONOREPO_ROOT = _find_seekmodo_monorepo_root()
+RENDER_DOCS_SCRIPT = SEEKMODO_MONOREPO_ROOT / "tools" / "render_connector_docs.mjs"
 
 # Where the ed25519 release-signing private key lives in production.
 # In dev/local we accept a RELEASE_SIGNING_KEY_PATH env override;
@@ -133,9 +153,10 @@ RENDER_DOCS_SCRIPT = (
 # the kid-namespaced path so future rotations can stage a new key on
 # disk before flipping `_RELEASE_SIGNING_KID`, with no clobbering of
 # the prior key. Only after exhausting every path do we fall back to
-# an ephemeral in-memory keypair (which the in-plugin UpdateClient
-# refuses outright via the `dev-ephemeral` flag, so production CI
-# **MUST** land in one of the file paths below).
+# an ephemeral in-memory keypair. Production release publication must
+# not use that fallback; the resulting manifest is explicitly marked
+# ``signed_with: dev-ephemeral`` so it cannot be mistaken for a
+# production-signed artifact.
 _RELEASE_SIGNING_KID = "seekmodo-2026-06-r2"
 _RELEASE_SIGNING_KEY_DEFAULT = "/etc/numinix/release-signing.key"
 _RELEASE_SIGNING_KEY_LEGACY = "/etc/numinix/marketing-jwt.ed25519"
@@ -144,8 +165,9 @@ _RELEASE_SIGNING_KEY_LEGACY = "/etc/numinix/marketing-jwt.ed25519"
 # base64url-nopad). Build hosts that resolve *any* key file under the
 # kid-namespaced path used to stamp this kid onto whatever seed was
 # present — v1.3.27..v1.3.30 shipped with a wrong ``x`` labeled as
-# ``seekmodo-2026-06-r2``, which broke in-plugin upgrades. Pin the
-# expected material so a mis-named private key fails the build.
+# ``seekmodo-2026-06-r2``, which made published signatures fail
+# verification. Pin the expected material so a mis-named private key
+# fails the build.
 _RELEASE_SIGNING_PUB_X = "ozNs5QQUhP6YNjE_KffhJqYtDQL8m2mHzWNivlhgoPA"
 
 # Note the LEGACY pre-rotation kid we still recognize in old manifests
@@ -157,13 +179,13 @@ _LEGACY_RELEASE_SIGNING_KID = "marketing-2026-05"
 
 # Public download base. Every release zip lives at
 # ``<DOWNLOAD_BASE>/<basename>``; the manifest references this URL so
-# in-plugin auto-update can consume it directly. Sprint 2 PR 3 plans
-# this; Sprint 4 implements the consumer side.
+# merchants and release automation can find the current package. The
+# plugin itself does not poll this manifest.
 DOWNLOAD_BASE = "https://seekmodo.com/plugins"
 
-# Which gateway version this connector requires at minimum. Bumped
-# when the connector starts depending on a tenant.snapshot field
-# the gateway only emits at >= some version.
+# Which gateway version this connector requires at minimum for its
+# explicit paired service API calls. Bumped when the connector depends
+# on a gateway response field or endpoint introduced at >= some version.
 MIN_COMPATIBLE_GATEWAY = "0.1.0"
 
 # Which target seekmodo monorepo + branch the auto-PR lands in.
@@ -174,11 +196,7 @@ SEEKMODO_PLUGINS_DIR_REL = "services/marketing-site/public/plugins"
 SEEKMODO_VERSION_HISTORY_PAGE_REL = (
     "services/marketing-site/app/(marketing)/plugins/zen-cart/page.tsx"
 )
-SYNC_VERSION_HISTORY_SCRIPT = (
-    Path(os.environ.get("SEEKMODO_MONOREPO_ROOT", REPO_ROOT.parent / "seekmodo"))
-    / "tools"
-    / "sync_connector_version_history.py"
-)
+SYNC_VERSION_HISTORY_SCRIPT = SEEKMODO_MONOREPO_ROOT / "tools" / "sync_connector_version_history.py"
 
 
 def _run(cmd: list[str], cwd: Path | None = None, check: bool = True, env: dict | None = None) -> subprocess.CompletedProcess:
@@ -244,104 +262,65 @@ def write_manifest_version(manifest: Path, triple: tuple[int, int, int]) -> None
 
 
 # ---------------------------------------------------------------------------
-# SDK vendoring — Phase 3 of the PHP SDK + connector migration.
+# Vendored SDK subset — deterministic and PHP 7.4-compatible.
 #
-# The shared numinix/seekmodo-connector SDK lives in its own repository
-# (sibling at ../seekmodo-php-sdk / package numinix/seekmodo-connector).
-# The connector itself stays composer-free at runtime (Zen Cart hosts
-# rarely have composer; we don't want to require it).
-#
-# At BUILD time we run `composer install --no-dev` at the connector
-# repo root, then copy the SDK's `vendor/numinix/seekmodo-connector/src/`
-# tree into the per-version plugin directory at
-# `catalog/includes/library/Numinix/SeekmodoSdk/`. The plugin's manual
-# PSR-4 autoloader (init_numinix_seekmodo.php) picks the classes up at
-# runtime with zero ceremony.
-#
-# We deliberately vendor under the namespace's PSR-4 root path
-# (Numinix\SeekmodoSdk\ -> library/Numinix/SeekmodoSdk/) — the same
-# convention the autoloader expects for the legacy Numinix\Seekmodo\
-# tree. The SDK has its own namespace root (Numinix\SeekmodoSdk\) so
-# it never collides with the connector's own Numinix\Seekmodo\* classes.
+# The shared numinix/seekmodo-connector SDK as a whole requires PHP 8 and
+# pulls PSR interfaces Zen Cart stores do not need. The Plugins Library
+# connector therefore ships only the small GPL-compatible subset it actually
+# uses. Those files are committed under the versioned plugin tree so the zip
+# contents are reviewable and reproducible without a Composer network fetch.
+# This function validates that subset and can repair it from a sibling SDK
+# checkout; it deliberately never vendors the full PHP 8-only SDK.
 # ---------------------------------------------------------------------------
 
 SDK_PACKAGE = "numinix/seekmodo-connector"
-SDK_VENDOR_REL = Path("vendor") / "numinix" / "seekmodo-connector" / "src"
 SDK_DEST_REL = Path("catalog") / "includes" / "library" / "Numinix" / "SeekmodoSdk"
+SDK_RUNTIME_FILES = [
+    Path("Search") / "MeasurementNormalizer.php",
+]
 
 
 def vendor_sdk(version_dir: Path) -> int:
-    """Vendor `numinix/seekmodo-connector` into the per-version plugin tree.
-
-    Returns the number of PHP files copied. Skips silently (with a clear
-    notice) when `composer` is not on PATH — local devs without composer
-    can still build the legacy class-only zip, the SDK directory just
-    stays empty and the SDK-dependent code paths short-circuit.
-    """
-    print(f"-- vendoring {SDK_PACKAGE} into {SDK_DEST_REL.as_posix()}")
+    """Ensure the PHP 7.4-compatible SDK subset is present in the plugin tree."""
+    print(f"-- validating vendored {SDK_PACKAGE} subset in {SDK_DEST_REL.as_posix()}")
     dest = version_dir / SDK_DEST_REL
-    if dest.is_dir() and any(dest.glob("*.php")):
+    missing = [rel for rel in SDK_RUNTIME_FILES if not (dest / rel).is_file()]
+    if not missing:
         count = sum(1 for _ in dest.rglob("*.php"))
-        print(f"  SDK already present in plugin tree ({count} PHP file(s)); skipping composer.")
+        print(f"  SDK subset present in plugin tree ({count} PHP file(s)); no network fetch needed.")
         return count
 
     sdk_root = os.environ.get("SEEKMODO_PHP_SDK_ROOT", "").strip()
+    candidates = []
     if sdk_root:
-        sdk_src = Path(sdk_root) / "src"
-        if sdk_src.is_dir():
-            print(f"  using SEEKMODO_PHP_SDK_ROOT={sdk_root}")
-            return _copy_sdk_tree(version_dir, sdk_src)
+        candidates.append(Path(sdk_root) / "src")
+    for base in [REPO_ROOT.parent, *REPO_ROOT.parents]:
+        candidate = base / "seekmodo-php-sdk" / "src"
+        if candidate not in candidates:
+            candidates.append(candidate)
 
-    composer = shutil.which("composer") or shutil.which("composer.phar")
-    composer_json = REPO_ROOT / "composer.json"
-    if not composer_json.is_file():
-        print("  WARN: no composer.json at repo root; skipping SDK vendoring.")
-        return 0
-    if composer is None:
-        print("  WARN: composer not on PATH; skipping SDK vendoring.")
-        print("        Install from https://getcomposer.org/ to ship the SDK in the zip.")
-        return 0
-
-    _run([composer, "install", "--no-dev", "--no-interaction", "--prefer-dist"], cwd=REPO_ROOT)
-
-    sdk_src = REPO_ROOT / SDK_VENDOR_REL
-    if not sdk_src.is_dir():
+    sdk_src = next((path for path in candidates if path.is_dir()), None)
+    if sdk_src is None:
         raise SystemExit(
-            f"ERROR: expected {sdk_src} after composer install — package missing from composer.json?"
+            "ERROR: required vendored SDK file(s) missing: "
+            + ", ".join(rel.as_posix() for rel in missing)
+            + ". Commit the SDK subset into the plugin tree or set SEEKMODO_PHP_SDK_ROOT."
         )
-    return _copy_sdk_tree(version_dir, sdk_src)
-
-
-def _copy_sdk_tree(version_dir: Path, sdk_src: Path) -> int:
-    """Copy PHP files from an SDK src tree into the per-version plugin tree."""
-    dest = version_dir / SDK_DEST_REL
-    # Clean the dest so a downgraded SDK doesn't leave stale files behind.
-    if dest.is_dir():
-        for child in dest.iterdir():
-            if child.name == ".gitkeep":
-                continue
-            if child.is_dir():
-                shutil.rmtree(child)
-            else:
-                child.unlink()
-    else:
-        dest.mkdir(parents=True, exist_ok=True)
 
     copied = 0
-    for path in sorted(sdk_src.rglob("*")):
-        if path.is_dir():
-            continue
-        if path.suffix != ".php":
-            continue
-        rel = path.relative_to(sdk_src)
+    for rel in missing:
+        src = sdk_src / rel
+        if not src.is_file():
+            raise SystemExit(f"ERROR: required SDK file missing from {sdk_src}: {rel.as_posix()}")
         out = dest / rel
         out.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(path, out)
+        shutil.copy2(src, out)
         copied += 1
+        print(f"  restored {rel.as_posix()} from {sdk_src}")
 
-    rel_dest = dest.relative_to(REPO_ROOT)
-    print(f"  vendored {copied} SDK file(s) into {rel_dest.as_posix()}")
-    return copied
+    count = sum(1 for _ in dest.rglob("*.php")) if dest.is_dir() else 0
+    print(f"  vendored SDK subset complete ({count} PHP file(s); restored {copied})")
+    return count
 
 
 def _add_plugin_tree_to_zip(
@@ -662,10 +641,9 @@ def _load_or_generate_signing_key() -> tuple[Any, Any, str, str]:
 
         return _NaclSigner(), pub, _RELEASE_SIGNING_KID, _RELEASE_SIGNING_KID
 
-    # Dev-ephemeral fallback.  Surface this loudly — production CI
-    # MUST NOT land here, and the manifest entry will carry a
-    # `signed_with: dev-ephemeral` flag the in-plugin verifier
-    # (Sprint 4 PR 2) refuses on production.
+    # Dev-ephemeral fallback. Surface this loudly — production release
+    # publication MUST NOT land here. The manifest entry carries a
+    # `signed_with: dev-ephemeral` flag so release automation can refuse it.
     print(
         "  WARN: no release-signing key found; generating an ephemeral "
         "keypair for this build (manifest will be flagged dev-ephemeral)."
@@ -700,10 +678,9 @@ def _load_or_generate_signing_key() -> tuple[Any, Any, str, str]:
 def write_detached_signature_for_zip(zip_path: Path, signer: Any) -> tuple[Path, str]:
     """Sign the zip's bytes and write a ``<zip>.sig`` sidecar.
 
-    Returns ``(sidecar_path, signature_b64url_nopad)``. Separated from
-    the keypair-resolution step so callers can vendor the pubkey
-    BEFORE building the zip (so the zip ships the right trust root),
-    then sign the finished zip AFTER. See main() for the order.
+    Returns ``(sidecar_path, signature_b64url_nopad)``. The signature is
+    distribution provenance for operators and release automation; no part
+    of the signing trust root is packaged into the plugin tree.
     """
     payload = zip_path.read_bytes()
     sig = signer.sign(payload)
@@ -711,31 +688,6 @@ def write_detached_signature_for_zip(zip_path: Path, signer: Any) -> tuple[Path,
     sidecar = zip_path.with_suffix(zip_path.suffix + ".sig")
     sidecar.write_text(sig_b64 + "\n", encoding="utf-8", newline="\n")
     return sidecar, sig_b64
-
-
-def vendor_public_key(version_dir: Path, public_raw: bytes, kid: str) -> Path:
-    """Drop a copy of the ed25519 public key into the per-version
-    plugin tree at ``admin/release-signing.pub`` so the plugin's
-    in-page Apply-update verifier can verify against the bundled
-    public key (defence in depth: an attacker who compromised the
-    JWKS endpoint still has to compromise the plugin's own files).
-    Stores both the raw ``x`` value (base64-url) and the ``kid`` so
-    a future key rotation can be detected."""
-    target = version_dir / "admin" / "release-signing.pub"
-    target.parent.mkdir(parents=True, exist_ok=True)
-    payload = {
-        "kid": kid,
-        "alg": "EdDSA",
-        "kty": "OKP",
-        "crv": "Ed25519",
-        "x": _b64url_nopad(public_raw),
-    }
-    target.write_text(
-        json.dumps(payload, indent=2) + "\n",
-        encoding="utf-8",
-        newline="\n",
-    )
-    return target
 
 
 def update_manifest_json(
@@ -768,15 +720,14 @@ def update_manifest_json(
           }
         }
 
-    The `sig` / `sig_kid` / `signed_at` triple lets the connector's
-    in-plugin auto-update verifier (Sprint 4 PR 2) fetch the
-    manifest, verify the signature against the bundled public key
-    (vendored under `admin/release-signing.pub`) and / or the JWKS
-    surface, and only then offer the upgrade.
+    The `sig` / `sig_kid` / `signed_at` triple lets operators and release
+    automation verify the downloaded zip against the published JWKS. The
+    Plugins Library plugin never fetches this manifest or applies updates
+    itself.
 
-    `signed_with` is informational — production builds set it to the
-    key id, dev-ephemeral builds set it to ``"dev-ephemeral"`` so
-    the plugin verifier can refuse them outright.
+    `signed_with` is informational — production builds set it to the key id,
+    dev-ephemeral builds set it to ``"dev-ephemeral"`` so publication
+    automation can refuse them outright.
     """
     if manifest_path.is_file():
         try:
@@ -983,9 +934,8 @@ def main() -> int:
     ap.add_argument("--skip-docs", action="store_true",
                     help="Emergency only: skip rendering README.html into the zip.")
     ap.add_argument("--skip-key-vendor", action="store_true",
-                    help="Do not overwrite admin/release-signing.pub in the plugin tree. "
-                         "Use for docs-only repacks at an unchanged version when the "
-                         "committed production pubkey must be preserved.")
+                    help="Deprecated no-op retained for older operator runbooks. "
+                         "Release signing keys are never vendored into the plugin tree.")
     args = ap.parse_args()
 
     print("== Build connector release ==")
@@ -1015,25 +965,17 @@ def main() -> int:
     print(f"-- resolving release-signing keypair")
     signer, public_raw, sig_source, sig_kid = _load_or_generate_signing_key()
     if args.skip_key_vendor:
-        vendored_pub = version_dir / "admin" / "release-signing.pub"
-        if not vendored_pub.is_file():
-            raise SystemExit(
-                f"ERROR: --skip-key-vendor but {vendored_pub} is missing."
-            )
-        print(f"  skipped key vendor (--skip-key-vendor); using committed {vendored_pub.relative_to(REPO_ROOT)}")
-    else:
-        # Vendor the matching public key into the per-version plugin
-        # tree BEFORE building the zip, so the zip we ship carries the
-        # same trust root the in-plugin verifier will use to validate
-        # the *next* release. Earlier builds vendored AFTER zipping,
-        # which left the shipped zip with whatever pubkey was committed
-        # in the source tree (typically a stale dev-ephemeral leftover)
-        # — silent bit-rot we paper-fixed for v1.0.18 + the
-        # seekmodo-2026-06 rotation. The source tree is also updated so
-        # the same content is committed in the PR that ships this
-        # version.
-        vendored_pub = vendor_public_key(version_dir, public_raw, sig_kid)
-        print(f"  vendored public key -> {vendored_pub.relative_to(REPO_ROOT)}")
+        print("  ignored deprecated --skip-key-vendor (signing keys are never vendored)")
+
+    # v1.3.115 removed the in-plugin updater. A signing public key inside
+    # zc_plugins is therefore not a defence-in-depth asset anymore; it is
+    # updater residue and must never be reintroduced by a release build.
+    # If a version tree was copied forward from an older release, drop the
+    # stale generated artifact before zipping.
+    vendored_pub = version_dir / "admin" / "release-signing.pub"
+    if vendored_pub.is_file():
+        vendored_pub.unlink()
+        print(f"  removed legacy vendored updater key -> {vendored_pub.relative_to(REPO_ROOT)}")
     print(f"  kid={sig_kid}, source={sig_source}")
 
     print()

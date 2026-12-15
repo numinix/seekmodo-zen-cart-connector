@@ -1,6 +1,43 @@
-﻿# Seekmodo for Zen Cart - top-level changelog
+# Seekmodo for Zen Cart - top-level changelog
 
 ## Unreleased
+
+## v1.3.115 — 2026-12-14
+
+### Zen Cart Plugins Library remediation
+
+This release is a packaging, security, privacy, and compatibility remediation of the v1.3.111 Plugins Library review. It also bundles **Seekmodo AI Chatbot v1.1.2**.
+
+### Added
+
+- **Signed-in shoppers send banded profile signals for segments and offers (SM-223).** `shopper_context` now carries `customer_group`, `order_count`, `last_order_band`, `ltv_band`, and `country`. Values are banded rather than exact, and names, e-mails, and addresses are never sent. A store can add its own signals via `numinix_seekmodo_shopper_profile_extra()`. Skipped for Do-Not-Personalize and anonymous shoppers.
+
+### Changed
+
+- **All runtime code stays inside `zc_plugins`.** Storefront endpoints are now encapsulated Zen Cart init-system endpoints routed through `index.php`; the installer no longer copies endpoint files into the store root, admin folders, e-mail template folders, sibling `admin*` directories, `.well-known`, or `/etc/cron.d`, and no longer edits `admin/index_dashboard.php`.
+- **Merchant-local configuration.** The Plugins Library build has no self-updater, does not download release manifests or replacement code, does not pull or accept remote settings snapshots, and does not send server-environment inventory to Seekmodo. Connector mode and UI settings are configured in Zen Cart.
+- **Privacy-minimised telemetry.** Search, suggest, click, recommendation, and event payloads use tenant-scoped pseudonymous session/IP tokens and coarse user-agent classes rather than raw IP addresses, browser strings, or session ids. Referer query strings and fragments are stripped. Chat transcript mirroring no longer sends Zen Cart's sequential customer id, and e-mail is sent only after explicit shopper verification.
+- **Storefront chat disclosure.** The chat widget now tells shoppers before the first message that chat content may be processed by the configured AI/provider and merchant support systems.
+- **Safer indexing.** Indexer and maintenance scripts remain inside `zc_plugins` and refuse direct web execution. Seekmodo's signed index-trigger endpoint can still start catalog sync after pairing; merchants who prefer their own scheduler can configure cron manually.
+- **Complete uninstall behavior.** Uninstall removes plugin-owned configuration keys/groups/admin pages, chat transcript tables, plugin caches, runtime artifacts, and marker-verified files left behind by pre-remediation installers. Unknown or merchant-replaced files are left untouched.
+
+### Fixed
+
+- **Purchase telemetry posts the canonical events contract.** Click, impression, add-to-cart, and purchase mirrors use `event_type` / `product_id` inside the `events[]` envelope. Purchase lines send quantity, effective discounted unit price (including one-time charges), order currency, pseudonymised order id, and line-item metadata; zero-priced lines stay present. Ported from PR #197.
+
+- **Installer/runtime compatibility.** Removed PHP 8-only syntax and installer signature incompatibilities so the connector supports PHP 7.4+ where the underlying Zen Cart version does; the chatbot manifests and source are BOM-free and lint cleanly.
+- **Unauthenticated endpoint abuse.** Removed public quota-stamping, bound forget-me/erasure requests to the authenticated shopper or a signed shopper-owned token, signed click nonces, enforced pair-token expiry, covered inbox signatures against replay, and added multi-dimensional chat rate limits.
+- **Admin chat Markdown XSS.** Message rendering now escapes quote/attribute breakouts and unsafe links in both PHP and JavaScript renderers.
+- **Passive third-party asset loads.** Removed Google Fonts and made Seekmodo branding opt-in/off by default; the suggest bundle no longer requests a remote logo by default.
+- **Hidden host-specific behavior.** Removed Numinix-only conditional chat tools and brand-specific prompt behavior.
+- **Cross-plugin/service isolation.** Removed pairing-time mutation of the legacy Ajax Auto Search Suggest setting, removed the hidden interception of that plugin's `ajax_search.php` endpoint, and removed the dormant standalone bot-check client from the shipping tree.
+- **Packaging/provenance.** Corrected plugin versions, manifests, repository metadata, encoding, uninstall documentation, and package exclusions.
+
+### Compatibility notes
+
+- Seekmodo search supports Zen Cart 1.5.7, 1.5.8, and 2.0.x within those cores' supported PHP ranges (PHP 7.4+ for the connector). Seekmodo AI Chatbot supports Zen Cart 1.5.8 and 2.0.x.
+- Upgrading from pre-v1.3.115 removes marker-verified legacy external files. If you manually installed cron entries that point at old catalog-root scripts, replace them with the current plugin-local commands documented in the install guide or use the signed Seekmodo index trigger.
+- A deliberate migration exception remains for shopper-initiated erasure: the forget-me request sends both the new pseudonymous customer identity and the legacy numeric customer identity so data written by pre-remediation versions can be found and deleted. Ordinary telemetry does not send the raw numeric customer id.
 
 ## v1.3.114 — 2026-12-08
 

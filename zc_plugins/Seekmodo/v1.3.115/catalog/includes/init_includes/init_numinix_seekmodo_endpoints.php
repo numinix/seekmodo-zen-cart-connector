@@ -1,0 +1,57 @@
+<?php
+/**
+ * Encapsulated public endpoint dispatcher.
+ *
+ * Runs at autoload breakpoint 95, after sessions/database/catalog boot and
+ * after the connector's own breakpoint-80 init, but before init_sanitize.php
+ * at breakpoint 96. Requests are addressed as:
+ *
+ *   index.php?seekmodo_endpoint=<name>
+ *
+ * Every routed endpoint either performs a read-only public action or uses
+ * endpoint-specific authentication (tenant HMAC/JWT, shopper session, or a
+ * Zen Cart CSRF token). Unknown names are a plain 404; non-endpoint requests
+ * cost one small string check.
+ */
+
+$___seekmodoEndpoint = isset($_GET['seekmodo_endpoint']) ? (string) $_GET['seekmodo_endpoint'] : '';
+if ($___seekmodoEndpoint !== '') {
+    if (!preg_match('/^[a-z0-9][a-z0-9_-]{0,48}$/', $___seekmodoEndpoint)) {
+        numinix_seekmodo_endpoint_json(['ok' => false, 'error' => 'not_found'], 404);
+    }
+
+    $___seekmodoCatalogDir = dirname(__DIR__, 2);
+    $___seekmodoRoutes = [
+        'suggest' => $___seekmodoCatalogDir . '/numinix_seekmodo_suggest.php',
+        'rich-suggest' => $___seekmodoCatalogDir . '/v1/suggest.php',
+        'click' => $___seekmodoCatalogDir . '/numinix_seekmodo_click.php',
+        'recommend' => $___seekmodoCatalogDir . '/numinix_seekmodo_recommend.php',
+        'forget-me' => $___seekmodoCatalogDir . '/numinix_seekmodo_forget_me.php',
+        'pair-callback' => $___seekmodoCatalogDir . '/numinix_seekmodo_pair_callback.php',
+        'index-trigger' => $___seekmodoCatalogDir . '/numinix_seekmodo_index_trigger.php',
+    ];
+
+    // Backwards-compatible aliases for URLs generated during the transition.
+    $___seekmodoRoutes['rich_suggest'] = $___seekmodoRoutes['rich-suggest'];
+    $___seekmodoRoutes['forget_me'] = $___seekmodoRoutes['forget-me'];
+    $___seekmodoRoutes['pair_callback'] = $___seekmodoRoutes['pair-callback'];
+    $___seekmodoRoutes['index_trigger'] = $___seekmodoRoutes['index-trigger'];
+
+    if (!isset($___seekmodoRoutes[$___seekmodoEndpoint])) {
+        numinix_seekmodo_endpoint_json(['ok' => false, 'error' => 'not_found'], 404);
+    }
+
+    $___seekmodoEndpointFile = $___seekmodoRoutes[$___seekmodoEndpoint];
+    if (!is_file($___seekmodoEndpointFile)) {
+        numinix_seekmodo_endpoint_json(['ok' => false, 'error' => 'endpoint_unavailable'], 503);
+    }
+
+    if (!defined('NUMINIX_SEEKMODO_ENCAPSULATED_ENDPOINT')) {
+        define('NUMINIX_SEEKMODO_ENCAPSULATED_ENDPOINT', true);
+    }
+    require $___seekmodoEndpointFile;
+    // Endpoint scripts return after emitting their response. If one falls
+    // through without output, do not continue into a storefront page render.
+    exit;
+}
+unset($___seekmodoEndpoint, $___seekmodoCatalogDir, $___seekmodoRoutes, $___seekmodoEndpointFile);
