@@ -546,17 +546,18 @@ if (!function_exists('numinix_seekmodo_mirror_click')) {
             numinix_seekmodo_ltr_remember_product_click($productsId, (int) $searchEventId);
         }
 
+        if ($botReason !== null) {
+            $extra['is_bot'] = true;
+            $extra['bot_reason'] = $botReason;
+        }
         $event = [
-            'kind' => 'click',
+            'event_type' => 'click',
             'keyword' => substr($keyword, 0, 255),
-            'products_id' => $productsId,
+            'product_id' => $productsId,
             'position' => max(0, $position),
             'session_id' => $sessionToken,
-            'is_bot' => $botReason !== null,
-            'bot_reason' => $botReason,
             'ua' => isset($_SERVER['HTTP_USER_AGENT']) ? substr((string)$_SERVER['HTTP_USER_AGENT'], 0, 255) : '',
             'ip' => $ip,
-            'ts' => time(),
             'extra' => $extra,
         ];
         if (!empty($_SERVER['HTTP_REFERER'])) {
@@ -664,14 +665,13 @@ if (!function_exists('numinix_seekmodo_mirror_impression')) {
             return;
         }
 
+        $extra['products_ids'] = array_values(array_map('intval', array_slice($productIds, 0, 100)));
         $event = [
-            'kind' => 'impression',
+            'event_type' => 'impression',
             'keyword' => substr($keyword, 0, 255),
-            'products_ids' => array_values(array_map('intval', array_slice($productIds, 0, 100))),
             'session_id' => $sessionToken,
             'ua' => isset($_SERVER['HTTP_USER_AGENT']) ? substr((string)$_SERVER['HTTP_USER_AGENT'], 0, 255) : '',
             'ip' => $ip,
-            'ts' => time(),
             'extra' => $extra,
         ];
         if (!empty($_SERVER['HTTP_REFERER'])) {
@@ -854,26 +854,49 @@ if (!function_exists('numinix_seekmodo_mirror_conversion')) {
         if (isset($opts['extra']) && is_array($opts['extra'])) {
             $extra = $opts['extra'];
         }
-        if (isset($opts['qty']) && (int)$opts['qty'] > 0) {
-            $extra['qty'] = (int)$opts['qty'];
+        $qty = null;
+        if (isset($opts['qty']) && is_numeric($opts['qty']) && (int)$opts['qty'] > 0) {
+            $qty = (int)$opts['qty'];
         }
-        if (isset($opts['price'])) {
-            $extra['price'] = (float)$opts['price'];
+        $hasPrice = array_key_exists('price', $opts) && is_numeric($opts['price']);
+        $currency = '';
+        if (isset($opts['currency']) && is_scalar($opts['currency'])) {
+            $currency = strtoupper(trim((string)$opts['currency']));
+        } elseif (isset($extra['currency']) && is_scalar($extra['currency'])) {
+            $currency = strtoupper(trim((string)$extra['currency']));
+            unset($extra['currency']);
+        }
+        $orderId = '';
+        if (isset($opts['order_id']) && is_scalar($opts['order_id'])) {
+            $orderId = trim((string)$opts['order_id']);
+        } elseif (isset($extra['order_id']) && is_scalar($extra['order_id'])) {
+            $orderId = trim((string)$extra['order_id']);
+            unset($extra['order_id']);
         }
 
         [$searchEventId, $filterBy, $filters] = _numinix_seekmodo_event_filter_context($opts);
 
         $event = [
-            'kind' => $kind,
+            'event_type' => $kind,
             'keyword' => substr($keyword, 0, 255),
-            'products_id' => $productsId,
+            'product_id' => $productsId,
             'session_id' => $sessionToken,
-            'is_bot' => false,
             'ua' => isset($_SERVER['HTTP_USER_AGENT']) ? substr((string)$_SERVER['HTTP_USER_AGENT'], 0, 255) : '',
             'ip' => $ip,
-            'ts' => time(),
             'extra' => $extra,
         ];
+        if ($qty !== null) {
+            $event['qty'] = $qty;
+        }
+        if ($hasPrice) {
+            $event['price'] = (float)$opts['price'];
+        }
+        if (preg_match('/^[A-Z]{3}$/', $currency) === 1) {
+            $event['currency'] = $currency;
+        }
+        if ($orderId !== '') {
+            $event['order_id'] = substr($orderId, 0, 128);
+        }
         if (!empty($_SERVER['HTTP_REFERER'])) {
             $event['referer'] = substr((string)$_SERVER['HTTP_REFERER'], 0, 255);
         }
