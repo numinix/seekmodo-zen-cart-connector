@@ -498,12 +498,12 @@ class Client
     /**
      * POST /v1/events.
      *
-     * @param array<string,mixed> $event {kind, keyword, products_id, position, ...}
+     * @param array<string,mixed> $event {event_type, keyword, product_id, position, ...}
      * @return array<string,mixed>|null
      */
     public function events(array $event): ?array
     {
-        return $this->call('/v1/events', $event, $this->searchTimeoutMs);
+        return $this->call('/v1/events', ['events' => [$event]], $this->searchTimeoutMs);
     }
 
     /**

@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Fixed
+- **Purchase telemetry now posts the canonical events contract.** Click, impression, add-to-cart, and purchase mirrors use `event_type` / `product_id` inside the `events[]` envelope instead of relying on the gateway legacy-shape shim. Purchase lines send quantity, effective discounted unit price (including one-time line charges), order currency, exact order id, and line-item metadata; fully discounted zero-priced lines stay present. Regression tests cover observer extraction, event shape, and the final POST body.
+
 ## v1.3.114 — 2026-12-08
 
 ### Fixed

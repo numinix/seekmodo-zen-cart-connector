@@ -963,7 +963,8 @@ class NuminixSeekmodoObserver extends \base
     {
         // Stock ZC per-line notify: ($orders_id, $insert_id, $lineArray)
         if (is_array($param3) && (isset($param3['products_id']) || isset($param3['id']))) {
-            $this->onPurchaseLine($param1, $param3);
+            $lineItemId = is_numeric($param2) ? (int) $param2 : 0;
+            $this->onPurchaseLine($param1, $param3, '', $lineItemId);
             return;
         }
         // Per-line with the product row in param2.
@@ -981,11 +982,13 @@ class NuminixSeekmodoObserver extends \base
             } elseif (is_numeric($param1)) {
                 $orderId = (int) $param1;
             }
+            $currency = $this->resolveOrderCurrency($param2);
+            $currencyValue = $this->resolveOrderCurrencyValue($param2, $currency);
             foreach ($param2->products as $line) {
                 if (!is_array($line)) {
                     continue;
                 }
-                $this->onPurchaseLine($orderId, $line);
+                $this->onPurchaseLine($orderId, $line, $currency, 0, $currencyValue);
             }
             return;
         }
@@ -1005,11 +1008,13 @@ class NuminixSeekmodoObserver extends \base
         } elseif (is_numeric($param1)) {
             $orderId = (int) $param1;
         }
+        $currency = $this->resolveOrderCurrency($order);
+        $currencyValue = $this->resolveOrderCurrencyValue($order, $currency);
         foreach ($order->products as $line) {
             if (!is_array($line)) {
                 continue;
             }
-            $this->onPurchaseLine($orderId, $line);
+            $this->onPurchaseLine($orderId, $line, $currency, 0, $currencyValue);
         }
     }
 
@@ -1020,7 +1025,7 @@ class NuminixSeekmodoObserver extends \base
      * @param array $orderProductsArray  Zen Cart line tuple (`products_id`
      *                                   or cart-style `id`).
      */
-    private function onPurchaseLine($ordersId, $orderProductsArray): void
+    private function onPurchaseLine($ordersId, $orderProductsArray, string $currency = '', int $lineItemId = 0, float $currencyValue = 0.0): void
     {
         if (!function_exists('numinix_seekmodo_mirror_purchase')) {
             return;
@@ -1044,7 +1049,17 @@ class NuminixSeekmodoObserver extends \base
         } elseif (isset($orderProductsArray['products_quantity']) && is_numeric($orderProductsArray['products_quantity']) && (float) $orderProductsArray['products_quantity'] > 0) {
             $qty = (float) $orderProductsArray['products_quantity'];
         }
-        $opts['qty'] = max(1, (int) round($qty));
+        $qtyInt = max(1, (int) round($qty));
+        $opts['qty'] = $qtyInt;
+        if ($lineItemId <= 0 && isset($orderProductsArray['orders_products_id']) && is_numeric($orderProductsArray['orders_products_id'])) {
+            $lineItemId = (int) $orderProductsArray['orders_products_id'];
+        }
+        if ($currency === '') {
+            $currency = $this->resolveOrderCurrency();
+        }
+        if ($currencyValue <= 0.0) {
+            $currencyValue = $this->resolveOrderCurrencyValue(null, $currency);
+        }
 
         $unitPrice = null;
         if (isset($orderProductsArray['final_price']) && is_numeric($orderProductsArray['final_price'])) {
@@ -1056,14 +1071,109 @@ class NuminixSeekmodoObserver extends \base
             $onetime = (isset($orderProductsArray['onetime_charges']) && is_numeric($orderProductsArray['onetime_charges']))
                 ? (float) $orderProductsArray['onetime_charges']
                 : 0.0;
-            // Gateway RevenueRollup sums price_cents directly per purchase event
-            // without multiplying by qty, so send the full line total here.
-            $opts['price'] = round(($unitPrice * $qty) + $onetime, 2);
+            // Canonical top-level price is unit-priced: the gateway
+            // multiplies it by qty before storing the line total. Fold
+            // one-time line charges into the effective unit price so the
+            // stored line total still matches what the shopper paid.
+            $lineTotal = ($unitPrice * $qty) + $onetime;
+            if ($currencyValue > 0.0) {
+                $lineTotal *= $currencyValue;
+            } else {
+                // Zen Cart stores product/final_price in the shop's base
+                // currency. If the order rate is unavailable we must not
+                // label that base amount with the shopper's display currency.
+                $baseCurrency = defined('DEFAULT_CURRENCY') ? strtoupper(trim((string) DEFAULT_CURRENCY)) : '';
+                $currency = preg_match('/^[A-Z]{3}$/', $baseCurrency) === 1 ? $baseCurrency : '';
+            }
+            $opts['price'] = round($lineTotal / $qtyInt, 6);
         }
         if ($ordersId > 0) {
-            $opts['extra'] = ['order_id' => (string) (int) $ordersId];
+            $opts['order_id'] = (string) (int) $ordersId;
+        }
+        if ($currency !== '') {
+            $opts['currency'] = $currency;
+        }
+        $opts['extra'] = ['source' => 'zencart_order_observer'];
+        if ($lineItemId > 0) {
+            $opts['extra']['line_item_id'] = (string) $lineItemId;
         }
         numinix_seekmodo_mirror_purchase($productsId, $opts);
+    }
+
+    /**
+     * Best-effort order currency exchange-rate lookup. Zen Cart keeps
+     * product prices and orders_products.final_price in the store base
+     * currency; info.currency_value is the multiplier used when displaying
+     * the shopper's selected currency.
+     *
+     * @param object|null $orderObj
+     */
+    private function resolveOrderCurrencyValue($orderObj = null, string $currency = ''): float
+    {
+        if ($orderObj === null) {
+            global $order;
+            $orderObj = $order ?? null;
+        }
+        $candidates = [];
+        if (is_object($orderObj)) {
+            if (isset($orderObj->info) && is_array($orderObj->info)) {
+                $candidates[] = $orderObj->info['currency_value'] ?? null;
+            }
+            $candidates[] = $orderObj->currency_value ?? null;
+        }
+        if ($currency !== '') {
+            global $currencies;
+            if (isset($currencies) && is_object($currencies) && isset($currencies->currencies) && is_array($currencies->currencies)) {
+                $row = $currencies->currencies[$currency] ?? null;
+                if (is_array($row)) {
+                    $candidates[] = $row['value'] ?? null;
+                }
+            }
+        }
+        foreach ($candidates as $candidate) {
+            if (is_numeric($candidate) && (float) $candidate > 0.0) {
+                return (float) $candidate;
+            }
+        }
+        return 0.0;
+    }
+
+    /**
+     * Best-effort order currency lookup across stock Zen Cart and the
+     * fork order object shapes that reach the checkout notifier.
+     *
+     * @param object|null $orderObj
+     */
+    private function resolveOrderCurrency($orderObj = null): string
+    {
+        if ($orderObj === null) {
+            global $order;
+            $orderObj = $order ?? null;
+        }
+        $candidates = [];
+        if (is_object($orderObj)) {
+            if (isset($orderObj->info) && is_array($orderObj->info)) {
+                $candidates[] = $orderObj->info['currency'] ?? null;
+                $candidates[] = $orderObj->info['order_currency'] ?? null;
+            }
+            $candidates[] = $orderObj->currency ?? null;
+        }
+        if (isset($_SESSION['currency'])) {
+            $candidates[] = $_SESSION['currency'];
+        }
+        if (defined('DEFAULT_CURRENCY')) {
+            $candidates[] = DEFAULT_CURRENCY;
+        }
+        foreach ($candidates as $candidate) {
+            if (!is_scalar($candidate)) {
+                continue;
+            }
+            $currency = strtoupper(trim((string) $candidate));
+            if (preg_match('/^[A-Z]{3}$/', $currency) === 1) {
+                return $currency;
+            }
+        }
+        return '';
     }
 
     /**
