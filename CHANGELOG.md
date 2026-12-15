@@ -7,6 +7,9 @@
 ### Added
 - **Signed-in shoppers send profile signals for segments and offers (SM-223).** `shopper_context` now carries `customer_group`, `order_count`, `last_order_band` (`30d`, `90d`, `365d`, `older`, `never`), `ltv_band` (`none`, `under_100`, `100_499`, `500_1999`, `2000_plus`) and `country`, so a Seekmodo audience segment or offer can target each one. Values are banded rather than exact, and names, emails, and addresses are never sent. A store can add its own signals, such as owned products or license expiry, by defining `numinix_seekmodo_shopper_profile_extra(int $customerId): array`. The profile is cached in the session for 10 minutes, so searches do not query the orders table on every request. Do-Not-Personalize and anonymous shoppers send none of it.
 
+### Changed
+- **Chat email replies go through Seekmodo Tickets on paired stores.** An email reply from the chatbot's Chats page, or through the MCP `inbox_reply` tool, now turns the chat into a Seekmodo ticket (or reuses the ticket it already has) and sends the reply from that ticket, with the same sender and reply address as other ticket email. The chat records the reply and a note with the ticket number, then closes as resolved, so the conversation continues in Tickets. A shopper's reply from the storefront ticket portal goes onto the ticket too, instead of a store SMTP notice to the support inbox; if Seekmodo cannot be reached, the SMTP notice still goes out. The Support Ticket Mail page says when the store is paired, so SMTP showing as not set up no longer looks like a fault. Stores that are not paired keep sending through their own mailbox.
+
 ## v1.3.114 — 2026-12-08
 
 ### Fixed

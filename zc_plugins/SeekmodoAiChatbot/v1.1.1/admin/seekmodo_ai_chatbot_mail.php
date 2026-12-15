@@ -60,6 +60,7 @@ use SeekmodoAiChatbot\ChatbotSmtpMailer;
 use SeekmodoAiChatbot\ImapInbox;
 use SeekmodoAiChatbot\InboundMailPoller;
 use SeekmodoAiChatbot\MailConfig;
+use SeekmodoAiChatbot\SeekmodoTickets;
 
 /** @var array<string, array{title:string,value:string,description:string,sort:int,set_function?:string}> $mailKeys */
 $mailKeys = [
@@ -362,6 +363,12 @@ $smtpFields = [
     <?php echo $msg['text']; ?>
   </div>
   <?php endforeach; ?>
+
+  <?php if (SeekmodoTickets::isPaired()): ?>
+  <div class="nmx-alert nmx-alert-info">
+    <?php echo htmlspecialchars(TEXT_SEEKMODO_AI_CHATBOT_MAIL_TICKETS_PAIRED, ENT_QUOTES); ?>
+  </div>
+  <?php endif; ?>
 
   <form method="post" class="nmx-form-narrow">
     <input type="hidden" name="securityToken" value="<?php echo htmlspecialchars((string) ($_SESSION['securityToken'] ?? ''), ENT_QUOTES); ?>">

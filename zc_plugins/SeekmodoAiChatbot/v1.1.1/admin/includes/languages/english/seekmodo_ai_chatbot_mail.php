@@ -10,6 +10,7 @@ if (!defined('BOX_TOOLS_SEEKMODO_AI_CHATBOT_MAIL')) {
 }
 define('TEXT_SEEKMODO_AI_CHATBOT_MAIL_HEADING', 'Support Ticket Mail');
 define('TEXT_SEEKMODO_AI_CHATBOT_MAIL_SUBTITLE', 'IMAP inbox for inbound replies and SMTP for sending ticket emails from the same mailbox.');
+define('TEXT_SEEKMODO_AI_CHATBOT_MAIL_TICKETS_PAIRED', 'This store is paired with Seekmodo Tickets. Support tickets and replies to customers are emailed from Seekmodo, and customers\' answers come back there, so they do not need SMTP here. If IMAP is set up, mail sent straight to this mailbox is still forwarded to Seekmodo Tickets.');
 define('TEXT_SEEKMODO_AI_CHATBOT_MAIL_SAVED', 'Mail settings saved.');
 define('TEXT_SEEKMODO_AI_CHATBOT_MAIL_TOKEN_ERROR', 'Security token mismatch. Please try again.');
 define('TEXT_SEEKMODO_AI_CHATBOT_MAIL_ENABLED', 'Enable mailbox');

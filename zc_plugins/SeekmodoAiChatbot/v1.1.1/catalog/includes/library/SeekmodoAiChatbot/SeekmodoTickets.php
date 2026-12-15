@@ -151,7 +151,7 @@ class SeekmodoTickets
      * @param array{email:string,name:string} $agent
      * @return array<string, mixed>
      */
-    public static function convertChat(array $chat, array $agent): array
+    public static function convertChat(array $chat, array $agent, bool $assignSelf = true): array
     {
         $transcript = [];
         foreach ((array) ($chat['messages'] ?? []) as $m) {
@@ -175,9 +175,114 @@ class SeekmodoTickets
             'transcript' => $transcript,
             'requester_email' => (string) ($chat['customer_email'] ?? ''),
             'requester_name' => (string) ($chat['customer_name'] ?? ''),
-            'assign_self' => true,
+            'assign_self' => $assignSelf,
             'acting_agent' => $agent,
         ]);
+    }
+
+    /**
+     * The admin as a ticket agent, else the store owner (MCP and other
+     * callers without a Zen Cart admin).
+     *
+     * @return array{email:string,name:string}|null
+     */
+    public static function agentFor(int $adminId): ?array
+    {
+        $agent = self::actingAgent($adminId);
+        if ($agent !== null) {
+            return $agent;
+        }
+        $email = defined('STORE_OWNER_EMAIL_ADDRESS') ? strtolower(trim((string) STORE_OWNER_EMAIL_ADDRESS)) : '';
+        if ($email === '' || strpos($email, '@') === false) {
+            return null;
+        }
+        $name = defined('STORE_OWNER') ? trim((string) STORE_OWNER) : '';
+        return ['email' => $email, 'name' => $name !== '' ? $name : $email];
+    }
+
+    /**
+     * Email the shopper from Seekmodo Tickets instead of the store's SMTP:
+     * the chat becomes a ticket (or reuses the one it has; convert is
+     * idempotent per chat) and the reply posts there, so it goes out with
+     * the same sender and reply address as every other ticket email.
+     *
+     * Once sent, the reply and a note are added to the local chat and the
+     * chat is resolved, so it does not wait for an answer that will arrive
+     * in Tickets. Same flow as admin.seekmodo.com's Chat "Email" reply.
+     *
+     * @param array<string, mixed> $chat ChatArchive::getById row, before the reply
+     * @return array{ok:bool,number?:int,error?:string}
+     */
+    public static function replyViaTicket(array $chat, int $adminId, string $body): array
+    {
+        $agent = self::agentFor($adminId);
+        if ($agent === null) {
+            return ['ok' => false, 'error' => 'agent_missing'];
+        }
+        // Convert before appending the reply locally, or the first
+        // conversion would copy it into the ticket ahead of the real reply.
+        $number = self::ticketNumberFor($chat, $agent, true);
+        if ($number < 1) {
+            return ['ok' => false, 'error' => 'ticket_convert_failed'];
+        }
+        $replied = self::dispatch([
+            'action' => 'reply',
+            'number' => $number,
+            'body' => $body,
+            'acting_agent' => $agent,
+        ]);
+        if (empty($replied['ok'])) {
+            return ['ok' => false, 'error' => (string) ($replied['error'] ?? 'reply_failed'), 'number' => $number];
+        }
+        $chatId = (int) ($chat['chat_id'] ?? 0);
+        ChatArchive::appendAdminMessage($chatId, $body, $adminId);
+        ChatArchive::appendAgentNote(
+            $chatId,
+            'Emailed the customer from Seekmodo ticket #' . $number . '. Continue the conversation in Tickets.',
+            $adminId
+        );
+        ChatArchive::setStatus($chatId, 'resolved', $adminId);
+        ChatAgent::stampSessionHandedOff((string) ($chat['session_id'] ?? ''));
+        return ['ok' => true, 'number' => $number];
+    }
+
+    /**
+     * Post a shopper's message (storefront portal) on the chat's ticket, so
+     * agents see it in Tickets instead of a store SMTP notice.
+     *
+     * @param array<string, mixed> $chat chat as it was before the message was appended
+     * @param array{email:string,name:string} $agent
+     * @return array{ok:bool,number?:int,error?:string}
+     */
+    public static function customerMessageViaTicket(array $chat, array $agent, string $body): array
+    {
+        $number = self::ticketNumberFor($chat, $agent, false);
+        if ($number < 1) {
+            return ['ok' => false, 'error' => 'ticket_convert_failed'];
+        }
+        $result = self::dispatch([
+            'action' => 'inbound_email',
+            'number' => $number,
+            'from_email' => strtolower(trim((string) ($chat['customer_email'] ?? ''))),
+            'from_name' => (string) ($chat['customer_name'] ?? ''),
+            'subject' => '',
+            'body' => $body,
+            'channel' => 'portal',
+        ]);
+        if (empty($result['ok'])) {
+            return ['ok' => false, 'error' => (string) ($result['error'] ?? 'inbound_failed'), 'number' => $number];
+        }
+        return ['ok' => true, 'number' => (int) ($result['number'] ?? $number)];
+    }
+
+    /** @param array<string, mixed> $chat */
+    private static function ticketNumberFor(array $chat, array $agent, bool $assignSelf): int
+    {
+        $converted = self::convertChat($chat, $agent, $assignSelf);
+        if (empty($converted['ok'])) {
+            return 0;
+        }
+        return (int) ($converted['number'] ?? ($converted['ticket']['number'] ?? 0));
     }
 
     /**
