@@ -430,7 +430,12 @@ def render_connector_docs(version: str) -> Path:
         str(out_dir),
     ]
     print(f"  render docs: {' '.join(cmd)}")
-    result = subprocess.run(cmd, capture_output=True, text=True)
+    # render_connector_docs.mjs shells out to `python` for YAML parsing.
+    # Operators often run this build through a portable Python that is not on
+    # PATH, so expose that same interpreter to the child Node process.
+    env = os.environ.copy()
+    env["PATH"] = str(Path(sys.executable).resolve().parent) + os.pathsep + env.get("PATH", "")
+    result = subprocess.run(cmd, capture_output=True, text=True, env=env)
     if result.returncode != 0:
         print(result.stdout, end="")
         print(result.stderr, end="", file=sys.stderr)
