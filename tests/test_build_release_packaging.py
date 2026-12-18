@@ -1,6 +1,8 @@
 """Packaging invariants for the Plugins Library remediation build."""
 from __future__ import annotations
 
+import importlib.util
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -40,6 +42,30 @@ class BuildReleasePackagingTest(unittest.TestCase):
             / "MeasurementNormalizer.php"
         )
         self.assertTrue(shipped.is_file(), "MeasurementNormalizer subset must be committed")
+
+    def test_packaged_readme_strips_external_font_links(self) -> None:
+        spec = importlib.util.spec_from_file_location(
+            "build_release", ROOT / "tools" / "build_release.py"
+        )
+        self.assertIsNotNone(spec)
+        module = importlib.util.module_from_spec(spec)
+        assert spec is not None and spec.loader is not None
+        spec.loader.exec_module(module)
+        sample = """<head>
+  <link rel=\"preconnect\" href=\"https://fonts.googleapis.com\">
+  <link rel=\"preconnect\" href=\"https://fonts.gstatic.com\" crossorigin>
+  <link href=\"https://fonts.googleapis.com/css2?family=Inter:wght@400&display=swap\" rel=\"stylesheet\">
+  <link href=\"assets/styles.css\" rel=\"stylesheet\">
+</head>
+"""
+        with tempfile.TemporaryDirectory() as tmp:
+            readme = Path(tmp) / "README.html"
+            readme.write_text(sample, encoding="utf-8")
+            module.strip_external_font_links(readme)
+            rendered = readme.read_text(encoding="utf-8")
+        self.assertNotIn("fonts.googleapis.com", rendered)
+        self.assertNotIn("fonts.gstatic.com", rendered)
+        self.assertIn("assets/styles.css", rendered)
 
     def test_monorepo_resolution_does_not_assume_checkout_depth(self) -> None:
         self.assertIn("def _find_seekmodo_monorepo_root", BUILD)

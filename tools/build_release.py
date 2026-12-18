@@ -445,7 +445,30 @@ def render_connector_docs(version: str) -> Path:
     readme = out_dir / "README.html"
     if not readme.exists():
         raise RuntimeError(f"docs render did not produce README.html in {out_dir}")
+    strip_external_font_links(readme)
     return out_dir
+
+
+def strip_external_font_links(readme_path: Path) -> None:
+    """Remove Google Fonts tags from the packaged standalone README.
+
+    The shared connector-docs template still references hosted fonts. A
+    Plugins Library package must not make even its offline documentation
+    issue third-party requests when a merchant opens README.html, so the
+    Zen Cart build strips those tags and lets the CSS fall back to the
+    system sans-serif stack.
+    """
+    html = readme_path.read_text(encoding="utf-8")
+    stripped, count = re.subn(
+        r"^[ \t]*<link\b[^>]*https://fonts\.(?:googleapis|gstatic)\.com[^>]*>[ \t]*\r?\n?",
+        "",
+        html,
+        count=0,
+        flags=re.IGNORECASE | re.MULTILINE,
+    )
+    if count:
+        readme_path.write_text(stripped, encoding="utf-8", newline="\n")
+        print(f"  stripped {count} external font link(s) from README.html")
 
 
 def inject_docs_into_zip(zip_path: Path, doc_root: Path) -> int:
