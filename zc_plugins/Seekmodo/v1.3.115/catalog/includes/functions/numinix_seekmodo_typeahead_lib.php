@@ -1100,8 +1100,8 @@ if (!function_exists('_numinix_seekmodo_typeahead_items_from_suggest')) {
             _numinix_seekmodo_typeahead_attach_image_url($item, $pid, $doc);
             $items[] = $item;
         }
-        if (function_exists('numinix_seekmodo_catalog_partition_typeahead_items_live_stock')) {
-            $items = numinix_seekmodo_catalog_partition_typeahead_items_live_stock($items);
+        if (function_exists('numinix_seekmodo_catalog_apply_stock_policy_to_typeahead_items')) {
+            $items = numinix_seekmodo_catalog_apply_stock_policy_to_typeahead_items($items);
         }
         return $items;
     }
@@ -1185,6 +1185,9 @@ if (!function_exists('_numinix_seekmodo_typeahead_items')) {
             }
             _numinix_seekmodo_typeahead_attach_image_url($item, $pid, $doc);
             $items[] = $item;
+        }
+        if (function_exists('numinix_seekmodo_catalog_apply_stock_policy_to_typeahead_items')) {
+            $items = numinix_seekmodo_catalog_apply_stock_policy_to_typeahead_items($items);
         }
         return $items;
     }

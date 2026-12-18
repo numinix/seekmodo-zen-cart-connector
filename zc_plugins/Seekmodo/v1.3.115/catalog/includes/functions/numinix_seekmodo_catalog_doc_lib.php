@@ -215,6 +215,325 @@ if (!function_exists('numinix_seekmodo_catalog_live_stock_flags_for_ids')) {
     }
 }
 
+if (!function_exists('numinix_seekmodo_stock_policy_normalize')) {
+    /**
+     * Stock-ranking policy values shared with the gateway tenant config.
+     * Invalid / legacy values fall back to the Connect screen default.
+     */
+    function numinix_seekmodo_stock_policy_normalize(string $policy): string
+    {
+        $policy = strtolower(trim($policy));
+        $allowed = [
+            'demote_unpurchasable',
+            'demote_all_oos',
+            'exclude_unpurchasable',
+            'exclude_all_oos',
+            'off',
+        ];
+        return in_array($policy, $allowed, true) ? $policy : 'demote_unpurchasable';
+    }
+}
+
+if (!function_exists('numinix_seekmodo_stock_policy_current')) {
+    /**
+     * Read the merchant-selected Connect screen stock policy locally.
+     *
+     * The Plugins Library remediation removed the connector's remote-settings
+     * channel, so this value is no longer pushed to the gateway. Storefront
+     * search/suggest paths therefore apply the policy themselves at request
+     * time. Cached per request; AdminApi::loadUiConfig() performs one small
+     * configuration SELECT on storefront requests.
+     */
+    function numinix_seekmodo_stock_policy_current(): string
+    {
+        static $resolved = null;
+        if ($resolved !== null) {
+            return $resolved;
+        }
+
+        $policy = '';
+        if (class_exists('Numinix\\Seekmodo\\AdminApi')) {
+            try {
+                $cfg = \Numinix\Seekmodo\AdminApi::loadUiConfig();
+                if (isset($cfg['serp']['stock_policy'])) {
+                    $policy = (string) $cfg['serp']['stock_policy'];
+                }
+            } catch (\Throwable $e) {
+                // Fall through to the configuration constant / default.
+            }
+        }
+        if ($policy === '' && defined('NUMINIX_SEEKMODO_UI_CONFIG')) {
+            $decoded = json_decode((string) constant('NUMINIX_SEEKMODO_UI_CONFIG'), true);
+            if (is_array($decoded) && isset($decoded['serp']['stock_policy'])) {
+                $policy = (string) $decoded['serp']['stock_policy'];
+            }
+        }
+
+        $resolved = numinix_seekmodo_stock_policy_normalize(
+            $policy !== '' ? $policy : 'demote_unpurchasable'
+        );
+        return $resolved;
+    }
+}
+
+if (!function_exists('numinix_seekmodo_catalog_live_stock_state_for_ids')) {
+    /**
+     * Bulk live stock/purchasability state matching the indexed catalog doc
+     * semantics:
+     *
+     *   purchasable = product type allows cart + not call-for-price + not NPF
+     *                 forced OOS + (in stock or STOCK_ALLOW_CHECKOUT)
+     *   in_stock    = live stock + not NPF forced OOS, forced false when the
+     *                 product is not purchasable (same as index docs)
+     *
+     * @param int[] $productIds
+     * @return array<int, array{in_stock: bool, purchasable: bool}>
+     */
+    function numinix_seekmodo_catalog_live_stock_state_for_ids(array $productIds): array
+    {
+        global $db;
+        $productIds = array_values(array_unique(array_filter(
+            array_map('intval', $productIds),
+            static fn (int $id): bool => $id > 0
+        )));
+        if ($productIds === [] || !isset($db) || !is_object($db) || !defined('TABLE_PRODUCTS')) {
+            return [];
+        }
+
+        $npfColumn = function_exists('numinix_seekmodo_catalog_doc_npf_column')
+            ? numinix_seekmodo_catalog_doc_npf_column()
+            : null;
+        $hasProductTypes = defined('TABLE_PRODUCT_TYPES');
+        $select = 'SELECT p.products_id, p.products_quantity, p.product_is_call';
+        if ($hasProductTypes) {
+            $select .= ', pt.allow_add_to_cart';
+        }
+        if (is_string($npfColumn) && $npfColumn !== '') {
+            $select .= ', p.`' . str_replace('`', '', $npfColumn) . '`';
+        }
+        $sql = $select
+            . ' FROM ' . TABLE_PRODUCTS . ' p'
+            . ($hasProductTypes ? ' LEFT JOIN ' . TABLE_PRODUCT_TYPES . ' pt ON pt.type_id = p.products_type' : '')
+            . ' WHERE p.products_id IN (' . implode(',', $productIds) . ')';
+        $rows = $db->Execute($sql);
+
+        $qtyById = [];
+        $rowMeta = [];
+        if ($rows && (int) $rows->RecordCount() > 0) {
+            foreach ($rows as $row) {
+                if (!is_array($row)) {
+                    continue;
+                }
+                $pid = (int) ($row['products_id'] ?? 0);
+                if ($pid <= 0) {
+                    continue;
+                }
+                $qtyById[$pid] = (int) ($row['products_quantity'] ?? 0);
+                $npfForceOos = false;
+                if (is_string($npfColumn) && $npfColumn !== '' && array_key_exists($npfColumn, $row)) {
+                    $raw = $row[$npfColumn];
+                    $npfForceOos = $raw === true || $raw === 1 || $raw === '1'
+                        || (is_string($raw) && strtolower($raw) === 'true');
+                }
+                $allowCart = !array_key_exists('allow_add_to_cart', $row)
+                    || $row['allow_add_to_cart'] === null
+                    || strtoupper((string) $row['allow_add_to_cart']) !== 'N';
+                $rowMeta[$pid] = [
+                    'qty' => (int) ($row['products_quantity'] ?? 0),
+                    'npf_force_oos' => $npfForceOos,
+                    'allow_cart' => $allowCart,
+                    'is_call' => (int) ($row['product_is_call'] ?? 0) === 1,
+                    'in_stock' => (int) ($row['products_quantity'] ?? 0) > 0,
+                ];
+            }
+        }
+        if (function_exists('numinix_seekmodo_release_query_result')) {
+            numinix_seekmodo_release_query_result($rows);
+        }
+
+        // Refine row quantity with zen_get_products_stock() for the small
+        // gateway-sized pools this overlay handles. Unlike the legacy demote
+        // helper, qty=0 rows are refined too: attribute/master-stock products
+        // can be sellable even when the parent row quantity is zero.
+        if (
+            count($productIds) <= 500
+            && function_exists('numinix_seekmodo_catalog_doc_live_in_stock')
+        ) {
+            foreach ($productIds as $pid) {
+                if (!isset($rowMeta[$pid]) || !empty($rowMeta[$pid]['npf_force_oos'])) {
+                    continue;
+                }
+                $rowMeta[$pid]['in_stock'] = numinix_seekmodo_catalog_doc_live_in_stock(
+                    $pid,
+                    (int) ($qtyById[$pid] ?? 0)
+                );
+            }
+        }
+
+        $allowCheckout = defined('STOCK_ALLOW_CHECKOUT')
+            && (
+                constant('STOCK_ALLOW_CHECKOUT') === true
+                || strtolower((string) constant('STOCK_ALLOW_CHECKOUT')) === 'true'
+            );
+        $state = [];
+        foreach ($productIds as $pid) {
+            $meta = $rowMeta[$pid] ?? [
+                'npf_force_oos' => false,
+                'allow_cart' => false,
+                'is_call' => false,
+                'in_stock' => false,
+            ];
+            $inStock = !empty($meta['in_stock']) && empty($meta['npf_force_oos']);
+            $purchasable = !empty($meta['allow_cart'])
+                && empty($meta['is_call'])
+                && empty($meta['npf_force_oos'])
+                && ($inStock || $allowCheckout);
+            if (!$purchasable) {
+                // Match numinix_seekmodo_catalog_doc_from_row(): unpurchasable
+                // products are also indexed as in_stock=false.
+                $inStock = false;
+            }
+            $state[$pid] = [
+                'in_stock' => $inStock,
+                'purchasable' => $purchasable,
+            ];
+        }
+
+        return $state;
+    }
+}
+
+if (!function_exists('numinix_seekmodo_catalog_apply_stock_policy_with_state')) {
+    /**
+     * Pure policy application for tests and for callers that already loaded
+     * stock state. Demote policies are stable partitions; exclude policies
+     * remove non-matching ids while preserving gateway relevance order.
+     *
+     * @param int[] $productIds
+     * @param array<int, array{in_stock?: bool, purchasable?: bool}> $stateById
+     * @return int[]
+     */
+    function numinix_seekmodo_catalog_apply_stock_policy_with_state(
+        array $productIds,
+        array $stateById,
+        string $policy
+    ): array {
+        $policy = numinix_seekmodo_stock_policy_normalize($policy);
+        $ids = [];
+        $seen = [];
+        foreach ($productIds as $pid) {
+            $pid = (int) $pid;
+            if ($pid <= 0 || isset($seen[$pid])) {
+                continue;
+            }
+            $seen[$pid] = true;
+            $ids[] = $pid;
+        }
+        if ($ids === [] || $policy === 'off') {
+            return $ids;
+        }
+
+        $usePurchasable = $policy === 'demote_unpurchasable' || $policy === 'exclude_unpurchasable';
+        $flags = [];
+        foreach ($ids as $pid) {
+            $state = isset($stateById[$pid]) && is_array($stateById[$pid]) ? $stateById[$pid] : [];
+            $flags[$pid] = $usePurchasable
+                ? !empty($state['purchasable'])
+                : !empty($state['in_stock']);
+        }
+
+        if ($policy === 'demote_unpurchasable' || $policy === 'demote_all_oos') {
+            return numinix_seekmodo_catalog_partition_ids_by_stock_flags($ids, $flags);
+        }
+
+        $kept = [];
+        foreach ($ids as $pid) {
+            if (!empty($flags[$pid])) {
+                $kept[] = $pid;
+            }
+        }
+        return $kept;
+    }
+}
+
+if (!function_exists('numinix_seekmodo_catalog_apply_stock_policy_to_ids')) {
+    /**
+     * Apply the merchant-selected stock policy to gateway-ranked ids using
+     * live catalog state. This is the local replacement for the removed
+     * remote `stock_ranking_policy` tenant-settings push.
+     *
+     * @param int[] $productIds
+     * @return int[]
+     */
+    function numinix_seekmodo_catalog_apply_stock_policy_to_ids(array $productIds, ?string $policy = null): array
+    {
+        $policy = numinix_seekmodo_stock_policy_normalize(
+            $policy !== null ? $policy : numinix_seekmodo_stock_policy_current()
+        );
+        if ($policy === 'off') {
+            return numinix_seekmodo_catalog_apply_stock_policy_with_state($productIds, [], 'off');
+        }
+        if (!function_exists('numinix_seekmodo_catalog_live_stock_state_for_ids')) {
+            return $productIds;
+        }
+        $state = numinix_seekmodo_catalog_live_stock_state_for_ids($productIds);
+        if ($state === [] && $productIds !== []) {
+            // Fail open when the catalog lookup itself is unavailable. An
+            // exclude policy must never blank the storefront because a
+            // stock metadata query failed; the gateway/default ordering is
+            // safer than a zero-result SERP or empty suggest panel.
+            return $productIds;
+        }
+        return numinix_seekmodo_catalog_apply_stock_policy_with_state($productIds, $state, $policy);
+    }
+}
+
+if (!function_exists('numinix_seekmodo_catalog_apply_stock_policy_to_typeahead_items')) {
+    /**
+     * Apply the same stock policy to connector-rendered typeahead rows.
+     *
+     * @param list<array<string, mixed>> $items
+     * @return list<array<string, mixed>>
+     */
+    function numinix_seekmodo_catalog_apply_stock_policy_to_typeahead_items(array $items, ?string $policy = null): array
+    {
+        if ($items === [] || !function_exists('numinix_seekmodo_catalog_apply_stock_policy_to_ids')) {
+            return $items;
+        }
+        $ids = [];
+        foreach ($items as $item) {
+            $pid = (int) ($item['products_id'] ?? 0);
+            if ($pid > 0) {
+                $ids[] = $pid;
+            }
+        }
+        if ($ids === []) {
+            return $items;
+        }
+        $uniqueInputIds = array_values(array_unique($ids));
+        $orderedIds = numinix_seekmodo_catalog_apply_stock_policy_to_ids($uniqueInputIds, $policy);
+        $excluded = count($orderedIds) < count($uniqueInputIds);
+        $orderedLookup = array_fill_keys(array_map('intval', $orderedIds), true);
+        $candidates = [];
+        foreach ($items as $item) {
+            $pid = (int) ($item['products_id'] ?? 0);
+            if ($pid <= 0) {
+                $candidates[] = $item;
+                continue;
+            }
+            if (!$excluded || isset($orderedLookup[$pid])) {
+                $candidates[] = $item;
+            }
+        }
+
+        return numinix_seekmodo_catalog_partition_rows_by_product_ids(
+            $candidates,
+            $orderedIds,
+            static fn (array $row): int => (int) ($row['products_id'] ?? 0)
+        );
+    }
+}
+
 if (!function_exists('numinix_seekmodo_catalog_partition_product_ids_live_stock')) {
     /**
      * Re-order gateway-ranked product ids using live DB stock flags so

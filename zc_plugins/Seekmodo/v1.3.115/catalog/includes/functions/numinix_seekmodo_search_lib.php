@@ -780,8 +780,14 @@ if (!function_exists('numinix_seekmodo_run_search')) {
                     : (isset($params['pto']) && is_numeric($params['pto'])
                         ? (float) $params['pto'] : ''),
                 'lang' => isset($_SESSION['languages_id']) ? (int)$_SESSION['languages_id'] : 1,
+                // The merchant's local Connect-screen stock policy is sent as
+                // a request-level gateway override; keep cached envelopes
+                // separated when it changes.
+                'stock' => function_exists('numinix_seekmodo_stock_policy_current')
+                    ? numinix_seekmodo_stock_policy_current()
+                    : 'demote_unpurchasable',
             ];
-            $cacheKey = 'sm_search_v4:' . $tenant . ':' . sha1(json_encode($keyParts, JSON_UNESCAPED_UNICODE));
+            $cacheKey = 'sm_search_v5:' . $tenant . ':' . sha1(json_encode($keyParts, JSON_UNESCAPED_UNICODE));
             if ($useCacheRead) {
                 $cached = _numinix_seekmodo_search_cache_get($cacheKey, $cacheTtlS, $cacheBackend);
                 if (is_array($cached) && isset($cached['result']) && is_array($cached['result'])) {
@@ -1565,6 +1571,14 @@ if (!function_exists('_numinix_seekmodo_build_search_payload')) {
             'q' => $keyword === '' ? '*' : $keyword,
             'search_in_description' => !empty($params['search_in_description']),
         ];
+        // Request-level stock-ranking policy. This avoids restoring a remote
+        // settings channel into the storefront while still letting the
+        // merchant's local Connect-screen choice govern gateway filtering /
+        // demotion for this specific search. Older gateways ignore the extra
+        // additive property; the local overlay below remains the fallback.
+        if (function_exists('numinix_seekmodo_stock_policy_current')) {
+            $payload['stock_policy'] = numinix_seekmodo_stock_policy_current();
+        }
 
         // Structured filter map (v1.0.4). Mirrors whatever ends up in
         // `filter_by` below, but in already-parsed form so the gateway

@@ -1992,6 +1992,19 @@ final class NuminixSeekmodoSuggestObserver extends base
             var cardId = cards[c].getAttribute('data-seekmodo-id');
             if (cardId) byId[cardId] = cards[c];
           }
+          // exclude_* policies omit rows from data.order. Hide those cards
+          // client-side; demote_* policies return every id and only reorder.
+          var hideMissing = data.order.length < ids.length;
+          var kept = Object.create(null);
+          for (var k = 0; k < data.order.length; k++) {
+            kept[String(data.order[k])] = true;
+          }
+          if (hideMissing) {
+            for (var cc = 0; cc < cards.length; cc++) {
+              var ccId = cards[cc].getAttribute('data-seekmodo-id');
+              cards[cc].style.display = ccId && kept[ccId] ? '' : 'none';
+            }
+          }
           for (var i = 0; i < data.order.length; i++) {
             var el = byId[String(data.order[i])];
             if (el) grid.appendChild(el);

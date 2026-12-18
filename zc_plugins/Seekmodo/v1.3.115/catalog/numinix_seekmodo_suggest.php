@@ -217,9 +217,9 @@ if (($_GET['seekmodo_action'] ?? '') === 'browser-token') {
 // There is intentionally no unauthenticated quota-stamping action.
 // Only server-side gateway responses may affect the local denial cache.
 
-// Live-stock partition order for gateway-direct `<seekmodo-suggest>` rows.
-// The browser widget calls /v1/suggest directly; this route reorders visible
-// product cards to match the SERP's live DB stock overlay.
+// Stock-policy order for gateway-direct `<seekmodo-suggest>` rows.
+// The browser widget calls /v1/suggest directly; this route reorders or
+// hides visible product cards to match the SERP's live catalog overlay.
 if (($_GET['seekmodo_action'] ?? '') === 'stock-order') {
     $rawIds = isset($_GET['ids']) ? (string) $_GET['ids'] : '';
     $ids = [];
@@ -235,14 +235,14 @@ if (($_GET['seekmodo_action'] ?? '') === 'stock-order') {
         return;
     }
     if (!function_exists('numinix_seekmodo_enabled') || !numinix_seekmodo_enabled()
-        || !function_exists('numinix_seekmodo_catalog_partition_product_ids_live_stock')
+        || !function_exists('numinix_seekmodo_catalog_apply_stock_policy_to_ids')
     ) {
         echo json_encode(['ok' => true, 'order' => $ids]);
         return;
     }
     echo json_encode([
         'ok' => true,
-        'order' => numinix_seekmodo_catalog_partition_product_ids_live_stock($ids),
+        'order' => numinix_seekmodo_catalog_apply_stock_policy_to_ids($ids),
     ], JSON_UNESCAPED_SLASHES);
     return;
 }

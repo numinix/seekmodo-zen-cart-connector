@@ -606,10 +606,20 @@ class NuminixSeekmodoObserver extends \base
         if ($productIds === []) {
             return;
         }
-        if (function_exists('numinix_seekmodo_catalog_partition_product_ids_live_stock')) {
+        $stockPolicy = function_exists('numinix_seekmodo_stock_policy_current')
+            ? numinix_seekmodo_stock_policy_current()
+            : 'demote_unpurchasable';
+        $stockPolicyExcludes = in_array($stockPolicy, ['exclude_unpurchasable', 'exclude_all_oos'], true);
+        if (function_exists('numinix_seekmodo_catalog_apply_stock_policy_to_ids')) {
+            $productIds = numinix_seekmodo_catalog_apply_stock_policy_to_ids($productIds);
+        } elseif (function_exists('numinix_seekmodo_catalog_partition_product_ids_live_stock')) {
             $productIds = numinix_seekmodo_catalog_partition_product_ids_live_stock($productIds);
         }
-        $rewritten = $this->buildListingSql($productIds);
+        // An exclude policy can legitimately filter the gateway result set to
+        // zero. Use a never-matching IN() predicate rather than returning to
+        // Zen Cart's original unfiltered search SQL in that case.
+        $sqlIds = $productIds === [] && $stockPolicyExcludes ? [0] : $productIds;
+        $rewritten = $this->buildListingSql($sqlIds);
         if ($rewritten === null) {
             return;
         }
@@ -623,8 +633,10 @@ class NuminixSeekmodoObserver extends \base
         // while display_count says "21–34 of 34", and infinite-scroll
         // themes then show "40 of 34".
         $idCount = count($productIds);
-        $total = isset($envelope['total']) ? (int) $envelope['total'] : $idCount;
-        if ($idCount > $total) {
+        $total = $stockPolicyExcludes
+            ? $idCount
+            : (isset($envelope['total']) ? (int) $envelope['total'] : $idCount);
+        if (!$stockPolicyExcludes && $idCount > $total) {
             $total = $idCount;
         }
         $this->rewriteSplitPageResults($result, $rewritten, $total, $productIds);
