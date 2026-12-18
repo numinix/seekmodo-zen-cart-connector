@@ -133,4 +133,3 @@ define('TEXT_SEEKMODO_AI_CHATBOT_CHATS_TITLE_AWAITING_ONE', '1 chat needs a huma
 define('TEXT_SEEKMODO_AI_CHATBOT_CHATS_TITLE_AWAITING_MANY', '%d chats need a human — claim live or reply now.');
 define('TEXT_SEEKMODO_AI_CHATBOT_CHATS_REPLY_REQUIRED', 'Reply text is required.');
 define('TEXT_SEEKMODO_AI_CHATBOT_CHATS_NOTE_REQUIRED', 'Note text is required.');
-
