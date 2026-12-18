@@ -49,7 +49,11 @@ echo json_encode(["ok" => true, "recorded" => 1]);
 
 $port = random_int(21000, 26000);
 $server = null;
-$cmd = escapeshellarg(PHP_BINARY) . ' -S 127.0.0.1:' . $port . ' ' . escapeshellarg($routerFile);
+// Pass an array so proc_open starts PHP directly instead of a shell
+// wrapper. A terminated shell would otherwise orphan the built-in server
+// on Windows, keep this test's stdout pipe open, and make batch test runs
+// appear to hang.
+$cmd = [PHP_BINARY, '-S', '127.0.0.1:' . $port, $routerFile];
 $descriptors = [
     0 => ['pipe', 'r'],
     1 => ['pipe', 'w'],
@@ -108,7 +112,12 @@ if ($ready) {
     $errors[] = 'capture server did not become ready';
 }
 
-proc_terminate($server);
+proc_terminate($server, 9);
+foreach ([$pipes[1], $pipes[2]] as $pipe) {
+    if (is_resource($pipe)) {
+        fclose($pipe);
+    }
+}
 proc_close($server);
 
 if ($ready && is_array($body)) {

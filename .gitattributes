@@ -1,0 +1,5 @@
+# Vendored browser build artifacts are byte-sensitive. Keep LF bytes exactly
+# as published so the shipped provenance hashes are valid on Windows and Unix.
+*.bundle.js text eol=lf
+*.js.map -text
+*.global.js.map -text

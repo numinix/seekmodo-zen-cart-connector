@@ -40,8 +40,11 @@ $pairing = file_get_contents($tree . '/catalog/includes/library/Numinix/Seekmodo
 public_endpoint_check(is_string($pairing) && strpos($pairing, '$exp <= 0 || $exp < time()') !== false, 'pair callback rejects zero or expired install-token expiry');
 
 $portal = file_get_contents($chatbotTree . '/catalog/seekmodo_ai_chatbot_portal_token.php');
-public_endpoint_check(is_string($portal) && strpos($portal, "echo json_encode(['ok' => false, 'error' => 'application_top_not_found']);\n        return;\n    }\n    \$includesDir") !== false, 'portal token bootstrap returns before resolving application_top path');
-public_endpoint_check(is_string($portal) && strpos($portal, "require \$applicationTopPath;\n}\n\nheader('Content-Type: application/json; charset=utf-8');") !== false, 'portal token bootstrap stays inside the direct-run guard');
+$portalGuard = is_string($portal) ? strpos($portal, 'SEEKMODO_AI_CHATBOT_ENCAPSULATED_ENDPOINT') : false;
+$portalBootstrap = is_string($portal) ? strpos($portal, 'application_top') : false;
+public_endpoint_check($portalGuard !== false, 'portal token has the encapsulated-endpoint guard');
+public_endpoint_check(is_string($portal) && strpos($portal, 'direct_endpoint_access_forbidden') !== false, 'portal token forbids direct web execution');
+public_endpoint_check($portalGuard !== false && $portalBootstrap !== false && $portalGuard < $portalBootstrap, 'portal token guard runs before any legacy bootstrap code');
 
 $inbox = file_get_contents($chatbotTree . '/catalog/seekmodo_ai_chatbot_inbox_api.php');
 public_endpoint_check(is_string($inbox) && strpos($inbox, 'HTTP_X_SEEKMODO_SIGNATURE_V2') !== false, 'inbox API requires timestamp-covered v2 signatures');
