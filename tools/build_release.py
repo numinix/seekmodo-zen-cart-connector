@@ -446,6 +446,7 @@ def render_connector_docs(version: str) -> Path:
     if not readme.exists():
         raise RuntimeError(f"docs render did not produce README.html in {out_dir}")
     strip_external_font_links(readme)
+    normalize_packaged_readme_license(readme)
     return out_dir
 
 
@@ -469,6 +470,18 @@ def strip_external_font_links(readme_path: Path) -> None:
     if count:
         readme_path.write_text(stripped, encoding="utf-8", newline="\n")
         print(f"  stripped {count} external font link(s) from README.html")
+
+
+def normalize_packaged_readme_license(readme_path: Path) -> None:
+    """Align the packaged documentation footer with the GPL license text."""
+    html = readme_path.read_text(encoding="utf-8")
+    normalized = html.replace(
+        "All rights reserved.",
+        'Distributed under GPL v2; see <a href="license.txt">license.txt</a>.',
+    )
+    if normalized != html:
+        readme_path.write_text(normalized, encoding="utf-8", newline="\n")
+        print("  normalized README.html footer to reference GPL v2")
 
 
 def inject_docs_into_zip(zip_path: Path, doc_root: Path) -> int:

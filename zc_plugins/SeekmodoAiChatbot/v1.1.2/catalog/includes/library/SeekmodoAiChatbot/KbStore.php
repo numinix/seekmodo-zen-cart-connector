@@ -157,7 +157,9 @@ final class KbStore
 
     private function defaultPath(): string
     {
-        $cache = defined('DIR_FS_CATALOG') ? DIR_FS_CATALOG . 'cache' : (defined('DIR_FS_LOGS') ? DIR_FS_LOGS : sys_get_temp_dir());
+        $cache = defined('DIR_FS_CATALOG')
+            ? rtrim((string) DIR_FS_CATALOG, '/\\') . '/cache'
+            : (defined('DIR_FS_LOGS') ? rtrim((string) DIR_FS_LOGS, '/\\') : sys_get_temp_dir());
         return $cache . '/seekmodo_ai_chatbot/kb';
     }
 }

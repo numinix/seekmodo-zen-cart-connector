@@ -84,6 +84,39 @@ jobs:
       - name: Run final events POST envelope test
         run: php tests/test_events_post_contract.php
 
+  php-version-lint:
+    name: PHP ${{ matrix.php-version }} shipping-tree lint
+    runs-on: [self-hosted, linux, x64, numinix-mini]
+    timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      matrix:
+        php-version: ["7.4", "8.3"]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php-version }}
+          coverage: none
+      - name: Lint shipping plugin PHP
+        shell: bash
+        run: |
+          set -euo pipefail
+          failures=0
+          count=0
+          while IFS= read -r file; do
+            count=$((count + 1))
+            if ! php -l "$file" >/dev/null 2>&1; then
+              echo "PHP ${{ matrix.php-version }} lint failed: $file"
+              php -l "$file" || true
+              failures=$((failures + 1))
+            fi
+          done < <(git ls-files 'zc_plugins/Seekmodo/v1.3.115/*.php' 'zc_plugins/SeekmodoAiChatbot/v1.1.2/*.php')
+          echo "linted=$count failures=$failures"
+          test "$count" -gt 0
+          test "$failures" -eq 0
+
   notifier-core-compatibility:
     name: Zen Cart core notifier compatibility
     runs-on: [self-hosted, linux, x64, numinix-mini]
@@ -116,6 +149,9 @@ jobs:
           php tests/test_public_endpoint_hardening.php
           php tests/test_direct_web_execution_guards.php
           php tests/test_chat_endpoint_hardening.php
+          php tests/test_chat_rate_limiter.php
+          php tests/test_uninstall_cleanup_contract.php
+          php tests/test_installer_core_compatibility.php
           php tests/test_chatbot_inbox_replay_guard.php
           php tests/test_chatbot_privacy_minimization.php
           php tests/test_click_nonce.php
@@ -126,4 +162,6 @@ jobs:
           php tests/test_chatbot_no_host_conditional_tools.php
           php tests/test_inbox_probe_encapsulated_url.php
           php tests/test_release_manifest.php
+      - name: Run release packaging invariants
+        run: python3 tests/test_build_release_packaging.py
 

@@ -58,6 +58,14 @@ header('Cache-Control: no-store, max-age=0');
 header('X-Content-Type-Options: nosniff');
 header('X-Robots-Tag: noindex, nofollow');
 
+// The encapsulated dispatcher intentionally runs just before core's
+// init_sanitize.php. Seed the same session token here when this endpoint is
+// the shopper's first hit; otherwise its own confirmation form could never
+// pass the POST check on a fresh session.
+if (session_status() === PHP_SESSION_ACTIVE && empty($_SESSION['securityToken'])) {
+    $_SESSION['securityToken'] = bin2hex(random_bytes(32));
+}
+
 $method = strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET'));
 if ($method !== 'GET' && $method !== 'POST') {
     if (function_exists('numinix_seekmodo_endpoint_json')) {

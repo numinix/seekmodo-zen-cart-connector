@@ -81,6 +81,16 @@ boundaryCheck(strpos($init, 'ajax_search.php') === false, 'connector init does n
 $pairing = (string) file_get_contents('zc_plugins/Seekmodo/v1.3.115/catalog/includes/library/Numinix/Seekmodo/Pairing.php');
 boundaryCheck(strpos($pairing, 'AJAX_SEARCH_ENABLED') === false, 'pairing does not mutate legacy Ajax Search setting');
 
+$client = (string) file_get_contents('zc_plugins/Seekmodo/v1.3.115/catalog/includes/library/Numinix/Seekmodo/Client.php');
+foreach ([
+    'EnvProbe' => 'gateway client does not read environment diagnostics',
+    'get_loaded_extensions' => 'gateway client does not collect loaded extensions',
+    'php_sapi' => 'gateway client does not transmit the PHP SAPI',
+    'SERVER_SOFTWARE' => 'gateway client does not transmit server software details',
+] as $needle => $label) {
+    boundaryCheck(strpos($client, $needle) === false, $label);
+}
+
 $assetDir = 'zc_plugins/Seekmodo/v1.3.115/catalog/includes/templates/template_default/jscript';
 $bundleFile = $assetDir . '/seekmodo_suggest.bundle.js';
 $mapFile = $assetDir . '/suggest.global.js.map';

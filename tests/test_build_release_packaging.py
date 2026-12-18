@@ -57,15 +57,20 @@ class BuildReleasePackagingTest(unittest.TestCase):
   <link href=\"https://fonts.googleapis.com/css2?family=Inter:wght@400&display=swap\" rel=\"stylesheet\">
   <link href=\"assets/styles.css\" rel=\"stylesheet\">
 </head>
+<footer>&copy; 2026 Numinix Web Development Ltd. All rights reserved.</footer>
 """
         with tempfile.TemporaryDirectory() as tmp:
             readme = Path(tmp) / "README.html"
             readme.write_text(sample, encoding="utf-8")
             module.strip_external_font_links(readme)
+            module.normalize_packaged_readme_license(readme)
             rendered = readme.read_text(encoding="utf-8")
         self.assertNotIn("fonts.googleapis.com", rendered)
         self.assertNotIn("fonts.gstatic.com", rendered)
         self.assertIn("assets/styles.css", rendered)
+        self.assertNotIn("All rights reserved", rendered)
+        self.assertIn("Distributed under GPL v2", rendered)
+        self.assertIn("license.txt", rendered)
 
     def test_monorepo_resolution_does_not_assume_checkout_depth(self) -> None:
         self.assertIn("def _find_seekmodo_monorepo_root", BUILD)

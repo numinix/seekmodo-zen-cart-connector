@@ -1575,7 +1575,7 @@ final class ChatAgent
     public static function sessionsDirectory(): string
     {
         $cacheDir = defined('DIR_FS_CATALOG')
-            ? DIR_FS_CATALOG . 'cache/seekmodo_ai_chatbot_sessions'
+            ? rtrim((string) DIR_FS_CATALOG, '/\\') . '/cache/seekmodo_ai_chatbot_sessions'
             : sys_get_temp_dir() . '/seekmodo_ai_chatbot_sessions';
         if (!is_dir($cacheDir)) {
             @mkdir($cacheDir, 0755, true);

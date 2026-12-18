@@ -691,13 +691,24 @@ class ScriptedInstaller extends ScriptedInstallBase
             'numinix_seekmodo.log.1',
             'numinix_seekmodo_indexer.log',
             'numinix_seekmodo_delta.log',
+            'numinix_seekmodo_push_catalog.lock',
+            'numinix_seekmodo_index_delta.lock',
+            '.numinix_seekmodo_promotion_observed',
+            '.numinix_seekmodo_promotion_errors',
         ] as $file) {
             $path = $logDir . '/' . $file;
             if (is_file($path) && !is_link($path)) {
                 @unlink($path);
             }
         }
-        $this->removeTreeSafely($root . '/cache/numinix_seekmodo');
+        $cacheDirs = [$root . '/cache/numinix_seekmodo'];
+        if (defined('DIR_FS_SQL_CACHE') && is_string(DIR_FS_SQL_CACHE) && DIR_FS_SQL_CACHE !== '') {
+            $cacheDirs[] = rtrim(str_replace('\\', '/', DIR_FS_SQL_CACHE), '/') . '/numinix_seekmodo';
+        }
+        $cacheDirs[] = rtrim(str_replace('\\', '/', sys_get_temp_dir()), '/') . '/numinix_seekmodo';
+        foreach (array_unique($cacheDirs) as $cacheDir) {
+            $this->removeTreeSafely($cacheDir);
+        }
     }
 
     private function removeTreeSafely(string $path): void
@@ -710,7 +721,7 @@ class ScriptedInstaller extends ScriptedInstallBase
             return;
         }
         $real = str_replace('\\', '/', $real);
-        if (!preg_match('#/cache/numinix_seekmodo$#', $real)) {
+        if (!preg_match('#/numinix_seekmodo$#', $real)) {
             return;
         }
         $iterator = new \RecursiveIteratorIterator(

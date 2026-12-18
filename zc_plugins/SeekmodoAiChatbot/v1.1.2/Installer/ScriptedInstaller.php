@@ -626,9 +626,20 @@ TXT;
         }
         $this->removeTreeSafely($catalog . '/cache/seekmodo_ai_chatbot');
         $this->removeTreeSafely($catalog . '/cache/seekmodo_ai_chatbot_sessions');
-        $rateFile = $catalog . '/cache/seekmodo_ai_chatbot_ratelimit.dat';
-        if (is_file($rateFile) && !is_link($rateFile)) {
-            @unlink($rateFile);
+        $tempDir = rtrim(str_replace('\\', '/', sys_get_temp_dir()), '/');
+        $this->removeTreeSafely($tempDir . '/seekmodo_ai_chatbot');
+        $this->removeTreeSafely($tempDir . '/seekmodo_ai_chatbot_sessions');
+        foreach (['seekmodo_ai_chatbot_rate_limiter.json', 'seekmodo_ai_chatbot_ratelimit.dat'] as $rateFileName) {
+            foreach ([$catalog . '/cache/' . $rateFileName, $tempDir . '/' . $rateFileName] as $rateFile) {
+                if (is_file($rateFile) && !is_link($rateFile)) {
+                    @unlink($rateFile);
+                }
+            }
+        }
+        foreach (glob($tempDir . '/seekmodo-chat-mcp-*.json') ?: [] as $legacyToolCache) {
+            if (is_file($legacyToolCache) && !is_link($legacyToolCache) && preg_match('/seekmodo-chat-mcp-[0-9a-f]{16}\.json$/i', $legacyToolCache)) {
+                @unlink($legacyToolCache);
+            }
         }
         foreach (glob($catalog . '/images/seekmodo_ai_chatbot/agent-icon.*') ?: [] as $icon) {
             if (is_file($icon) && !is_link($icon) && preg_match('/agent-icon\.(png|jpe?g|webp|gif)$/i', $icon)) {
@@ -727,7 +738,7 @@ TXT;
             return;
         }
         $real = str_replace('\\', '/', $real);
-        if (!preg_match('#/(cache|images)/seekmodo_ai_chatbot(?:_sessions)?$#', $real)) {
+        if (!preg_match('#/seekmodo_ai_chatbot(?:_sessions)?$#', $real)) {
             return;
         }
         $iterator = new \RecursiveIteratorIterator(

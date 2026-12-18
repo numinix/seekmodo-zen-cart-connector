@@ -41,4 +41,8 @@ $html = SecureMarkdown::renderAdminMessage('before <script>alert(1)</script> aft
 markdown_check(strpos($html, '<script>') === false, 'raw script tags are escaped');
 markdown_check(strpos($html, '&lt;script&gt;') !== false, 'script text remains visible escaped');
 
+$widget = (string) file_get_contents($chatbotTree . '/catalog/includes/classes/observers/ChatbotWidgetObserver.php');
+markdown_check(strpos($widget, 'onerror=') === false, 'storefront widget emits no inline event handler');
+markdown_check(strpos($widget, "addEventListener('error'") !== false, 'storefront image failure uses delegated capture listener');
+
 echo "OK: secure markdown rendering\n";

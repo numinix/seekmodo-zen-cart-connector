@@ -459,6 +459,18 @@ class ChatbotWidgetObserver extends base
             if (paintingTranscript) return;
             stickToBottom = nearBottom();
         }, { passive: true });
+        messages.addEventListener('error', function (event) {
+            const target = event.target;
+            if (!target || !target.classList || !target.classList.contains('chatbot-product-image')) {
+                return;
+            }
+            const link = target.closest('a');
+            if (link) {
+                link.remove();
+            } else {
+                target.remove();
+            }
+        }, true);
         const homeEl = document.getElementById('chatbot-home');
         const chatEl = document.getElementById('chatbot-chat');
         const welcomeEl = document.getElementById('chatbot-home-welcome');
@@ -904,8 +916,7 @@ class ChatbotWidgetObserver extends base
                 const href = safeUrl(url);
                 if (!href) return _;
                 return '<a class="chatbot-image-link" href="' + href + '" target="_blank" rel="noopener noreferrer">'
-                    + '<img class="chatbot-product-image" src="' + href + '" alt="' + alt + '" loading="lazy" '
-                    + 'onerror="this.onerror=null;var a=this.closest(\'a\');if(a){a.remove();}else{this.remove();}">'
+                    + '<img class="chatbot-product-image" src="' + href + '" alt="' + alt + '" loading="lazy">'
                     + '</a>';
             });
             html = html.replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, function (_, label, url) {

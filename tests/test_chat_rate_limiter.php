@@ -20,7 +20,11 @@ function chat_rate_check(bool $ok, string $what): void
     echo "PASS {$what}\n";
 }
 
-$file = __DIR__ . '/../.tmp/chat-rate-limiter-test-' . bin2hex(random_bytes(4)) . '.json';
+$tmpDir = __DIR__ . '/../.tmp';
+if (!is_dir($tmpDir)) {
+    mkdir($tmpDir, 0777, true);
+}
+$file = $tmpDir . '/chat-rate-limiter-test-' . bin2hex(random_bytes(4)) . '.json';
 $limiter = new ChatRateLimiter($file);
 $now = 1800000000;
 
@@ -37,7 +41,7 @@ $r = $limiter->check('203.0.113.10', 's3', 'message', $limits, $now + 2);
 chat_rate_check(!$r['ok'] && $r['reason'] === 'ip_rate_limit_exceeded', 'third same-IP message in minute is rejected');
 chat_rate_check($limiter->check('203.0.113.10', 's4', 'message', $limits, $now + 62)['ok'], 'IP minute window expires');
 
-$file2 = __DIR__ . '/../.tmp/chat-rate-limiter-test-' . bin2hex(random_bytes(4)) . '.json';
+$file2 = $tmpDir . '/chat-rate-limiter-test-' . bin2hex(random_bytes(4)) . '.json';
 $limiter = new ChatRateLimiter($file2);
 $limits['ip_per_minute'] = 100;
 $limits['session_per_minute'] = 2;
@@ -46,7 +50,7 @@ chat_rate_check($limiter->check('203.0.113.12', 'same-session', 'message', $limi
 $r = $limiter->check('203.0.113.13', 'same-session', 'message', $limits, $now + 2);
 chat_rate_check(!$r['ok'] && $r['reason'] === 'session_rate_limit_exceeded', 'same session cannot rotate IPs to bypass its minute bucket');
 
-$file3 = __DIR__ . '/../.tmp/chat-rate-limiter-test-' . bin2hex(random_bytes(4)) . '.json';
+$file3 = $tmpDir . '/chat-rate-limiter-test-' . bin2hex(random_bytes(4)) . '.json';
 $limiter = new ChatRateLimiter($file3);
 $limits['session_per_minute'] = 100;
 $limits['session_per_day'] = 2;
@@ -55,7 +59,7 @@ chat_rate_check($limiter->check('203.0.113.20', 'daily-session', 'message', $lim
 $r = $limiter->check('203.0.113.20', 'daily-session', 'message', $limits, $now + 140);
 chat_rate_check(!$r['ok'] && $r['reason'] === 'session_daily_limit_exceeded', 'session daily cap is enforced');
 
-$file4 = __DIR__ . '/../.tmp/chat-rate-limiter-test-' . bin2hex(random_bytes(4)) . '.json';
+$file4 = $tmpDir . '/chat-rate-limiter-test-' . bin2hex(random_bytes(4)) . '.json';
 $limiter = new ChatRateLimiter($file4);
 $limits['session_per_day'] = 1000;
 $limits['global_per_day'] = 2;
@@ -73,5 +77,8 @@ chat_rate_check(ChatRateLimiter::clientIpKey($server, false) === '10.0.0.8', 'pr
 chat_rate_check(ChatRateLimiter::clientIpKey($server, true) === '203.0.113.99', 'opt-in trusted proxy mode uses Cloudflare client IP');
 unset($server['HTTP_CF_CONNECTING_IP']);
 chat_rate_check(ChatRateLimiter::clientIpKey($server, true) === '198.51.100.20', 'opt-in trusted proxy mode uses leftmost XFF IP');
+
+$installer = (string) file_get_contents($chatbotTree . '/Installer/ScriptedInstaller.php');
+chat_rate_check(strpos($installer, 'seekmodo_ai_chatbot_rate_limiter.json') !== false, 'uninstall removes the actual rate-limiter state file');
 
 echo "OK: chat rate limiter\n";

@@ -146,11 +146,20 @@ final class SeekmodoTenantChatTools
         if (!is_string($encoded)) {
             return;
         }
-        @file_put_contents($this->cachePath(), $encoded, LOCK_EX);
+        $path = $this->cachePath();
+        $dir = dirname($path);
+        if (!is_dir($dir) && !@mkdir($dir, 0750, true) && !is_dir($dir)) {
+            return;
+        }
+        @file_put_contents($path, $encoded, LOCK_EX);
     }
 
     private function cachePath(): string
     {
+        if (defined('DIR_FS_CATALOG')) {
+            return rtrim((string) DIR_FS_CATALOG, '/\\')
+                . '/cache/seekmodo_ai_chatbot/mcp-tools.json';
+        }
         return sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'seekmodo-chat-mcp-' . substr(hash('sha256', __DIR__), 0, 16) . '.json';
     }
 

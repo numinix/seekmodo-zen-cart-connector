@@ -126,6 +126,7 @@ $endpoint = file_get_contents(__DIR__ . '/../zc_plugins/Seekmodo/v1.3.115/catalo
 assertTruthy('endpoint_delegates_identity_mapping', strpos($endpoint, 'numinix_seekmodo_forget_identity_candidates()') !== false, $errors, $passed);
 assertTruthy('endpoint_uses_self_serve_actor', strpos($endpoint, "'actor_kind' => 'self_serve'") !== false, $errors, $passed);
 assertTruthy('endpoint_posts_csrf_token', strpos($endpoint, 'hash_equals($sessionToken, $postedToken)') !== false, $errors, $passed);
+assertTruthy('endpoint_seeds_csrf_token_before_init_sanitize', strpos($endpoint, "bin2hex(random_bytes(32))") !== false, $errors, $passed);
 assertTruthy(
     'endpoint_ignores_request_shopper_id',
     strpos($endpoint, '$_POST' . "['shopper_id']") === false
