@@ -57,6 +57,8 @@ sections:
           - [Seekmodo AI Chatbot, "Zen Cart 1.5.8 and 2.0.x; PHP 7.4+ within the PHP range supported by the Zen Cart core"]
           - [Seekmodo service, "A paired Seekmodo tenant. Cloud search, analytics, recommendations, and hosted chat features require an active service plan."]
           - [PHP extensions, "curl, openssl, mysqli, and sodium. APCu and OPcache are strongly recommended but not required."]
+      - type: paragraph
+        text: "<strong>Zen Cart 1.5.7 compatibility note:</strong> stock 1.5.7 does not emit the later <code>NOTIFY_SEARCH_RESULTS</code> hook. The connector uses the stock <code>NOTIFY_SEARCH_ORDERBY_STRING</code> hook there and rewrites the listing query before Zen Cart pagination is constructed. Zen Cart 1.5.8 and 2.0.x use <code>NOTIFY_SEARCH_RESULTS</code> directly."
       - type: heading
         level: 3
         text: Privacy and data processing

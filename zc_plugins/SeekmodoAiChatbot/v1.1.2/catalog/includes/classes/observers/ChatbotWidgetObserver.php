@@ -8,9 +8,12 @@ use base;
 /**
  * Injects the storefront chatbot widget.
  *
- * Genesis / Numinix templates do not fire NOTIFY_FOOTER_SCRIPTS.
- * They do fire NOTIFY_HTML_HEAD_END (same hook Seekmodo uses), so that
- * is the primary event. NOTIFY_FOOTER_SCRIPTS remains for stock templates.
+ * Stock Zen Cart 1.5.7, 1.5.8, and 2.0.x templates fire both
+ * NOTIFY_HTML_HEAD_END and NOTIFY_FOOTER_END. The latter keeps the
+ * storefront widget usable when a custom template omits the head hook;
+ * the static render guard ensures it is emitted only once per request.
+ * The similarly named footer-scripts notifier does not exist in stock
+ * cores and is not used.
  */
 class ChatbotWidgetObserver extends base
 {
@@ -22,14 +25,14 @@ class ChatbotWidgetObserver extends base
             $this,
             [
                 'NOTIFY_HTML_HEAD_END',
-                'NOTIFY_FOOTER_SCRIPTS',
+                'NOTIFY_FOOTER_END',
             ]
         );
     }
 
     public function update(&$class, $eventID, &$param1 = null, &$param2 = null, &$param3 = null): void
     {
-        if ($eventID === 'NOTIFY_HTML_HEAD_END' || $eventID === 'NOTIFY_FOOTER_SCRIPTS') {
+        if ($eventID === 'NOTIFY_HTML_HEAD_END' || $eventID === 'NOTIFY_FOOTER_END') {
             $this->renderWidget();
         }
     }

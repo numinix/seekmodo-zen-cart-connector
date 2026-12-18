@@ -948,7 +948,7 @@ if (!function_exists('numinix_seekmodo_mirror_add_to_cart')) {
      * shopper liked what they saw enough to pay friction cost.
      *
      * Call from the host platform's add-to-cart hook (Zen Cart:
-     * `NOTIFY_CART_ADD_CART_END`). The `keyword` argument is the
+     * `NOTIFIER_CART_ADD_CART_END`). The `keyword` argument is the
      * search term the shopper used to find the product — if
      * unknown, the helper falls back to the current request's
      * gateway search event.

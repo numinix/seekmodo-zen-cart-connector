@@ -31,6 +31,8 @@ Seekmodo is a service connector: after explicit merchant pairing, product catalo
 | PHP extensions | `curl`, `openssl`, `mysqli`, `sodium`; APCu/OPcache recommended |
 | Service | A paired Seekmodo tenant; cloud features require an active service plan |
 
+Zen Cart 1.5.7 does not emit the later `NOTIFY_SEARCH_RESULTS` hook. The connector uses stock `NOTIFY_SEARCH_ORDERBY_STRING` there and rewrites the listing query before pagination; 1.5.8/2.0.x use `NOTIFY_SEARCH_RESULTS` directly. Regression coverage: `tests/test_notifier_core_compatibility.php`.
+
 ## Install
 
 1. Back up the store files and database.

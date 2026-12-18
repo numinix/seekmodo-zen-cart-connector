@@ -19,7 +19,7 @@ return [
     'pluginAuthor' => 'Numinix',
     'pluginId' => 2441, // zen-cart.com downloads.php?do=file&id=2441
     'zcVersions' => ['v157', 'v158', 'v200'],
-    'changelog' => 'v1.3.115 (2026-12-14): Zen Cart Plugins Library remediation. Encapsulated storefront endpoints inside zc_plugins, removed installer writes to catalog/admin/email/system paths, removed self-update and remote settings channels, hardened unauthenticated endpoint abuse and chat XSS/cost controls, minimised shopper identifiers in telemetry, removed remote fonts/assets, added complete uninstall cleanup, restored PHP 7.4 compatibility, and added regression coverage. Bundles Seekmodo AI Chatbot v1.1.2.',
+    'changelog' => 'v1.3.115 (2026-12-14): Zen Cart Plugins Library remediation. Encapsulated storefront endpoints inside zc_plugins, removed installer writes to catalog/admin/email/system paths, removed self-update and remote settings channels, hardened unauthenticated endpoint abuse and chat XSS/cost controls, minimised shopper identifiers in telemetry, removed remote fonts/assets, added complete uninstall cleanup, restored PHP 7.4 compatibility, corrected stock notifier usage including the Zen Cart 1.5.7 search fallback, and added regression coverage. Bundles Seekmodo AI Chatbot v1.1.2.',
     'github_repo' => 'https://github.com/numinix/seekmodo-zen-cart-connector',
     'pluginGroups' => [],
 ];

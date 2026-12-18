@@ -23,4 +23,4 @@ if (!class_exists('\\SeekmodoAiChatbot\\Observers\\ChatbotWidgetObserver', false
 
 $observer = new \SeekmodoAiChatbot\Observers\ChatbotWidgetObserver();
 $dummy = null;
-$observer->update($dummy, 'NOTIFY_FOOTER_SCRIPTS');
+$observer->update($dummy, 'NOTIFY_FOOTER_END');

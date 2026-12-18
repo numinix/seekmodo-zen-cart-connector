@@ -27,6 +27,7 @@ This release is a packaging, security, privacy, and compatibility remediation of
 - **Purchase telemetry posts the canonical events contract.** Click, impression, add-to-cart, and purchase mirrors use `event_type` / `product_id` inside the `events[]` envelope. Purchase lines send quantity, effective discounted unit price (including one-time charges), order currency, pseudonymised order id, and line-item metadata; zero-priced lines stay present. Ported from PR #197.
 
 - **Installer/runtime compatibility.** Removed PHP 8-only syntax and installer signature incompatibilities so the connector supports PHP 7.4+ where the underlying Zen Cart version does; the chatbot manifests and source are BOM-free and lint cleanly.
+- **Core notifier compatibility.** Cart telemetry listens to stock `NOTIFIER_CART_ADD_CART_END` (not the nonexistent `NOTIFY_*` spelling), the chat widget uses stock `NOTIFY_FOOTER_END`, and Zen Cart 1.5.7 search is handled through `NOTIFY_SEARCH_ORDERBY_STRING` before pagination because 1.5.7 lacks `NOTIFY_SEARCH_RESULTS`.
 - **Unauthenticated endpoint abuse.** Removed public quota-stamping, bound forget-me/erasure requests to the authenticated shopper or a signed shopper-owned token, signed click nonces, enforced pair-token expiry, covered inbox signatures against replay, and added multi-dimensional chat rate limits.
 - **Admin chat Markdown XSS.** Message rendering now escapes quote/attribute breakouts and unsafe links in both PHP and JavaScript renderers.
 - **Passive third-party asset loads.** Removed Google Fonts and made Seekmodo branding opt-in/off by default; the suggest bundle no longer requests a remote logo by default.
@@ -865,7 +866,7 @@ uminix_seekmodo_events_lib.php now stamp
 
 ## v1.3.2 +â”œÃ³-â”œâ”‚+â”œâ”‚Gâ”œÃ§â”œÂ£-â”¬â•" 2026-06-27 (add-to-cart telemetry on fork cart paths)
 
-- **Add-to-cart observer fix** +â”œÃ³-â”œâ”‚+â”œâ”‚Gâ”œÃ§â”œÂ£-â”¬â•" `NOTIFY_CART_ADD_CART_END` now reads the
+- **Add-to-cart observer fix** +â”œÃ³-â”œâ”‚+â”œâ”‚Gâ”œÃ§â”œÂ£-â”¬â•" `NOTIFIER_CART_ADD_CART_END` now reads the
   products_id and qty the cart notifier passes (same bug class as v1.2.7
   purchase telemetry). Numinix forks that add via `?pid=`, multi-add POST
   arrays, or AJAX wallet paths no longer silently drop add_to_cart events.

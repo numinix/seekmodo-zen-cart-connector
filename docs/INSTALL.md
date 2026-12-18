@@ -12,8 +12,9 @@ If you're upgrading from an existing install, skip to
 [`TROUBLESHOOTING.md`](TROUBLESHOOTING.md).
 
 > **Download size sanity check:** the signed release zip from
-> `seekmodo.com/plugins` is typically **~300–370 KB** and expands to
-> **~1 MB** of plugin files under `zc_plugins/Seekmodo/v<X.Y.Z>/`.
+> `seekmodo.com/plugins` is typically **~800–900 KB** and expands to
+> **~3 MB** of plugin files under `zc_plugins/Seekmodo/v<X.Y.Z>/` and
+> `zc_plugins/SeekmodoAiChatbot/v<chatbot-version>/`.
 > If you see **tens of megabytes** after unzip, you likely extracted
 > into your whole storefront tree or grabbed the wrong archive.
 
@@ -125,7 +126,7 @@ After install, the row should read `Seekmodo v<latest> — Installed`
 > **Update / Upgrade** (existing row). A Plugin Manager message of
 > "Successful" on upload does **not** mean pairing will work yet.
 
-## 2a. Encapsulated endpoints, Zen Cart 1.5.7, and subdirectory catalogs
+## 2a. Encapsulated endpoints, supported cores, and subdirectory catalogs
 
 ### How the endpoints work (v1.3.115+)
 
@@ -157,7 +158,9 @@ Seekmodo-scheduled trigger endpoint, which needs no cron at all).
 
 ### When this section applies
 
-- **Zen Cart 1.5.7** (manifest `v157`).
+- **Every supported Zen Cart core** (1.5.7, 1.5.8, and 2.0.x). All three
+  load active plugins from `zc_plugins`; the 1.5.7 search-hook difference
+  is handled inside the observer (see [`PLATFORM_NOTES.md`](PLATFORM_NOTES.md)).
 - You copied `zc_plugins/Seekmodo/` by **FTP, git, or rsync** instead
   of using Plugin Manager end-to-end — Plugin Manager's **Install**
   click is still required to register the plugin row and seed

@@ -12,6 +12,12 @@ identical on every platform; only the wiring location moves.
 
 - Manifest declares `v157` alongside `v158` and `v200`.
 - PHP **7.4+** (PHP 8.x recommended; tested on 8.3).
+- Stock 1.5.7 does not emit `NOTIFY_SEARCH_RESULTS`. The connector
+  therefore uses the earlier stock `NOTIFY_SEARCH_ORDERBY_STRING` hook on
+  1.5.7 and rewrites the global listing SQL before `splitPageResults` is
+  constructed; 1.5.8/2.0.x continue to use `NOTIFY_SEARCH_RESULTS` after
+  construction. `tests/test_notifier_core_compatibility.php` covers the
+  rewrite and the stock cart/footer notifier spellings.
 - Admin **Tools → Connect to Seekmodo** self-heals on 1.5.7 via
   `zen_register_admin_page()` (singular); releases before v1.3.19
   only called the 1.5.8+ plural API.

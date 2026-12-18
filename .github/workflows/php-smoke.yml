@@ -84,3 +84,17 @@ jobs:
       - name: Run final events POST envelope test
         run: php tests/test_events_post_contract.php
 
+  notifier-core-compatibility:
+    name: Zen Cart core notifier compatibility
+    runs-on: [self-hosted, linux, x64, numinix-mini]
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.2"
+          coverage: none
+      - name: Run notifier compatibility regression
+        run: php tests/test_notifier_core_compatibility.php
+
