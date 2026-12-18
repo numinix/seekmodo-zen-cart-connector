@@ -68,6 +68,20 @@ chat_rate_check($limiter->check('203.0.113.31', 'g2', 'message', $limits, $now +
 $r = $limiter->check('203.0.113.32', 'g3', 'message', $limits, $now + 2);
 chat_rate_check(!$r['ok'] && $r['reason'] === 'global_daily_limit_exceeded', 'global daily cap stops rotating IP/session LLM spend');
 
+$file5 = $tmpDir . '/chat-rate-limiter-test-' . bin2hex(random_bytes(4)) . '.json';
+$limiter = new ChatRateLimiter($file5);
+$limits = [
+    'ip_per_minute' => 1000,
+    'session_per_minute' => 1000,
+    'session_per_day' => 1,
+    'global_per_minute' => 1000,
+    'global_per_day' => 1000,
+];
+chat_rate_check($limiter->check('203.0.113.40', 'polling-session', 'read', $limits, $now)['ok'], 'read-only status poll passes');
+chat_rate_check($limiter->check('203.0.113.40', 'polling-session', 'message', $limits, $now + 1)['ok'], 'read-only polling does not consume the message allowance');
+$r = $limiter->check('203.0.113.40', 'polling-session', 'message', $limits, $now + 2);
+chat_rate_check(!$r['ok'] && $r['reason'] === 'session_daily_limit_exceeded', 'message allowance itself is still enforced');
+
 $server = [
     'REMOTE_ADDR' => '10.0.0.8',
     'HTTP_CF_CONNECTING_IP' => '203.0.113.99',

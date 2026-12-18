@@ -108,7 +108,7 @@ final class ChatRateLimiter
             'global_per_day' => max(1, $defaults['global_per_day'] * $m['globalDaily']),
         ];
 
-        $result = $this->mutateState(static function (array $state) use ($ip, $sessionId, $effective, $now): array {
+        $result = $this->mutateState(static function (array $state) use ($ip, $sessionId, $profile, $effective, $now): array {
             $minuteCutoff = $now - 60;
             foreach (['minute'] as $bucket) {
                 if (!isset($state[$bucket]) || !is_array($state[$bucket])) {
@@ -146,9 +146,9 @@ final class ChatRateLimiter
                 $state['daily'][$day] = [];
             }
 
-            $ipKey = 'ip:' . hash('sha256', $ip);
-            $sessionKey = 'sess:' . hash('sha256', $sessionId !== '' ? $sessionId : 'default');
-            $globalKey = 'global';
+            $ipKey = 'ip:' . $profile . ':' . hash('sha256', $ip);
+            $sessionKey = 'sess:' . $profile . ':' . hash('sha256', $sessionId !== '' ? $sessionId : 'default');
+            $globalKey = 'global:' . $profile;
             foreach ([$ipKey, $sessionKey, $globalKey] as $key) {
                 if (!isset($state['minute'][$key]) || !is_array($state['minute'][$key])) {
                     $state['minute'][$key] = [];
