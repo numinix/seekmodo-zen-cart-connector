@@ -2,9 +2,10 @@
 /**
  * Encapsulated public endpoint dispatcher.
  *
- * Runs at autoload breakpoint 95, after sessions/database/catalog boot and
- * after the connector's own breakpoint-80 init, but before init_sanitize.php
- * at breakpoint 96. Requests are addressed as:
+ * Runs at autoload breakpoint 179, after sessions/database/catalog boot,
+ * init_sanitize.php, language/template initialization, currencies, customer
+ * authorization, and cart handling, but before init_header.php and normal
+ * page rendering. Requests are addressed as:
  *
  *   index.php?seekmodo_endpoint=<name>
  *

@@ -25,10 +25,19 @@ if (!defined('NUMINIX_SEEKMODO_ENCAPSULATED_ENDPOINT')) {
 }
 
 
-// Capture beacon params before ZC bootstrap. init_sanitize.php redirects any
-// request that carries products_id without a valid main_page to product_info,
-// which would swallow sendBeacon POSTs and GET probes alike.
-$clickSrc = (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') ? $_POST : $_GET;
+// Prefer the breakpoint-95 capture. init_sanitize.php redirects GET requests
+// that carry products_id without a main_page to product_info, which would
+// swallow GET probes before this late-boot endpoint dispatcher runs.
+$clickSrc = [];
+if (
+    isset($GLOBALS['_numinix_seekmodo_endpoint_presanitized']['click'])
+    && is_array($GLOBALS['_numinix_seekmodo_endpoint_presanitized']['click'])
+) {
+    $clickSrc = $GLOBALS['_numinix_seekmodo_endpoint_presanitized']['click'];
+}
+if ($clickSrc === []) {
+    $clickSrc = (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') ? $_POST : $_GET;
+}
 $clickKeyword = isset($clickSrc['keyword']) ? trim((string) $clickSrc['keyword']) : '';
 $clickProductsId = isset($clickSrc['products_id']) ? (int) $clickSrc['products_id'] : 0;
 $clickPosition = isset($clickSrc['position']) ? (int) $clickSrc['position'] : 0;

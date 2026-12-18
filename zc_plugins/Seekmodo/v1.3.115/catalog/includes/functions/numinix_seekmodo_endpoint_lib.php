@@ -4,8 +4,8 @@
  *
  * Public HTTP actions are routed through Zen Cart's existing index.php
  * front controller and the plugin init system instead of copied PHP files
- * in the catalog root. The dispatcher runs before init_sanitize.php and
- * is responsible for endpoint-specific authentication.
+ * in the catalog root. The dispatcher runs after the core catalog bootstrap
+ * and is responsible for endpoint-specific authentication.
  */
 
 if (!function_exists('numinix_seekmodo_endpoint_url')) {

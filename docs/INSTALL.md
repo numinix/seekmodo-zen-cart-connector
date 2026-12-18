@@ -133,7 +133,8 @@ After install, the row should read `Seekmodo v<latest> — Installed`
 All public endpoint PHP stays inside the plugin tree. Nothing is
 copied into the catalog root, the admin folder, or anywhere outside
 `zc_plugins/`. Storefront requests are routed through Zen Cart's own
-`index.php` front controller and dispatched at init breakpoint 95:
+`index.php` front controller, with click-beacon fields captured at init
+breakpoint 95 and endpoint dispatch at init breakpoint 179:
 
 ```text
 https://<your-storefront-host><DIR_WS_CATALOG>index.php?seekmodo_endpoint=<name>
