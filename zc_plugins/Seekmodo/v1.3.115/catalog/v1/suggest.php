@@ -30,19 +30,16 @@ if (!defined('NUMINIX_SEEKMODO_ENCAPSULATED_ENDPOINT')) {
 }
 
 
-// Capture JSON before mutating REQUEST_METHOD. On LiteSpeed / EA-PHP,
-// flipping POST→GET first empties php://input, so the SDK's JSON POST
-// (no query string) returns an empty envelope while ?q= still works.
+// Read the raw JSON body up front: this endpoint never uses $_POST form
+// fields -- the SDK POSTs a JSON document, while simple probes may use
+// the ?q= query string. No core sanitization concern applies: the
+// endpoint never carries an `action` parameter, so Zen Cart's
+// init_sanitize.php CSRF gate (which only fires for POSTs that do) does
+// not fire for it, and the encapsulated dispatcher only includes this
+// file after the full catalog bootstrap has already run.
 $rawInput = file_get_contents('php://input');
 if (!is_string($rawInput)) {
     $rawInput = '';
-}
-
-// Zen Cart CSRF: init_sanitize rejects POSTs without securityToken.
-// This shim only reads the raw JSON body (never $_POST form fields).
-if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
-    $_SERVER['REQUEST_METHOD'] = 'GET';
-    $_POST = [];
 }
 
 if (!defined('IS_ADMIN_FLAG')) {

@@ -67,39 +67,20 @@ if (!defined('NUMINIX_SEEKMODO_ENCAPSULATED_ENDPOINT')) {
 }
 
 
-// v1.0.22 fix-pack #5 (regression fix for SM-606 browser-token POSTs):
-// the `<seekmodo-suggest>` web component's SDK calls our refresh URL
-// with `method: 'POST'` on every keystroke that needs a fresh JWT
-// (Bun-built bundle, `packages/web-components/src/shared/client.ts`
-// L110). Zen Cart's `init_includes/init_sanitize.php` -- pulled in by
-// `application_top.php` -- rejects any POST that doesn't carry a valid
-// `securityToken` form field and 302-redirects the shopper to
-// `/time-out` BEFORE our route handler can mint a token. The SDK
-// follows the redirect, finds /time-out doesn't return JSON, and
-// surfaces the failure as `seekmodo:refresh route returned HTTP 404`
-// -- the precise console.warn line we captured in the Numinix.com
-// repro under CDP Runtime.evaluate. The user-visible symptom is
-// "search suggestions do not work at all" because the widget's
-// `current` envelope stays null and the dropdown's shadow root only
-// renders its <style> block.
-//
-// The shim itself ignores $_POST entirely -- seekmodo_action is read from
-// $_GET['seekmodo_action'], the request body is unread. So we can safely
-// downgrade the request to GET before ZC's CSRF gate sees it. We
-// scope the patch as narrowly as possible: only the browser-token
-// action, only when the method is POST, so existing GET clients and
-// any future POST routes are untouched.
+// SM-606 note: the `<seekmodo-suggest>` web component's SDK calls the
+// browser-token refresh route with `method: 'POST'` on keystrokes that
+// need a fresh JWT. That is fine as-is: this endpoint never carries an
+// `action` parameter, so Zen Cart's init_sanitize.php CSRF gate (which
+// only fires for POSTs that do) does not fire for it, and the
+// encapsulated dispatcher only includes this file after the full
+// catalog bootstrap has already run. The endpoint reads the route from
+// $_GET['seekmodo_action'] and never uses $_POST form fields, so the
+// request body needs no special handling.
 //
 // IMPORTANT: never use bare `action=` — Zen Cart's init_cart_handler.php
 // treats ANY `$_GET['action']` as a cart command and 302s to
-// cookie_usage when the session cookie is missing.
-if (
-    (($_GET['seekmodo_action'] ?? '') === 'browser-token')
-    && (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST')
-) {
-    $_SERVER['REQUEST_METHOD'] = 'GET';
-    $_POST = [];
-}
+// cookie_usage when the session cookie is missing, and a POST carrying
+// an `action` parameter IS subject to core's securityToken check.
 
 // v1.0.22: resolve `includes/application_top.php` via __DIR__ so the
 // shim works whether it's served from the live catalog root (legacy

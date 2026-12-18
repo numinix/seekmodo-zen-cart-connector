@@ -23,15 +23,14 @@ if (!defined('NUMINIX_SEEKMODO_ENCAPSULATED_ENDPOINT')) {
 }
 
 
-// Read the signed body and method before Zen Cart boots. init_sanitize
-// redirects POSTs without a securityToken to /time-out; downgrading to
-// GET keeps it out of the way (same approach as numinix_seekmodo_suggest.php).
+// Capture the exact method and raw body Seekmodo posted: the HMAC
+// signature is verified over these bytes inside IndexTrigger::handle().
+// No core sanitization concern applies here -- this endpoint never carries
+// an `action` parameter, so Zen Cart's init_sanitize.php CSRF gate does
+// not fire for it, and the encapsulated dispatcher only includes this
+// file after the full catalog bootstrap has already run.
 $___smMethod = (string) ($_SERVER['REQUEST_METHOD'] ?? '');
 $___smRawBody = (string) (file_get_contents('php://input') ?: '');
-if ($___smMethod === 'POST') {
-    $_SERVER['REQUEST_METHOD'] = 'GET';
-    $_POST = [];
-}
 
 if (!defined('IS_ADMIN_FLAG')) {
 $applicationTopCandidates = [

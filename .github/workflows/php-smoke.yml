@@ -148,6 +148,7 @@ jobs:
           php tests/test_plugin_library_trust_boundary.php
           php tests/test_public_endpoint_hardening.php
           php tests/test_encapsulated_endpoint_bootstrap_order.php
+          php tests/test_endpoints_no_request_method_mutation.php
           php tests/test_serp_live_stock_partition_v172.php
           php tests/test_direct_web_execution_guards.php
           php tests/test_chat_endpoint_hardening.php

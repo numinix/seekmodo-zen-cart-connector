@@ -58,13 +58,13 @@ header('Cache-Control: no-store, max-age=0');
 header('X-Content-Type-Options: nosniff');
 header('X-Robots-Tag: noindex, nofollow');
 
-// The encapsulated dispatcher intentionally runs just before core's
-// init_sanitize.php. Seed the same session token here when this endpoint is
-// the shopper's first hit; otherwise its own confirmation form could never
-// pass the POST check on a fresh session.
-if (session_status() === PHP_SESSION_ACTIVE && empty($_SESSION['securityToken'])) {
-    $_SESSION['securityToken'] = bin2hex(random_bytes(32));
-}
+// Core's init_sanitize.php (init breakpoint 96) seeds
+// $_SESSION['securityToken'] on every request, well before the
+// encapsulated dispatcher includes this file (breakpoint 179). The
+// confirmation form below therefore reuses the same session token every
+// other Zen Cart form uses, and the POST handler validates it manually
+// because core's CSRF gate only fires for requests carrying an `action`
+// parameter, which this endpoint intentionally never uses.
 
 $method = strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET'));
 if ($method !== 'GET' && $method !== 'POST') {
