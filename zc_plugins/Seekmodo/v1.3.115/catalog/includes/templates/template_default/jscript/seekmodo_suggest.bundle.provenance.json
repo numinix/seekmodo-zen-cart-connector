@@ -2,7 +2,7 @@
   "package": "@seekmodo/web-components",
   "package_version": "0.4.12",
   "upstream_repository": "https://github.com/numinix/seekmodo",
-  "upstream_revision": "9d03e8db9507f73e0e7b77ce3ac25ae66f12de1a",
+  "upstream_revision": "2a480b6874116a8e6affb00986c2261f3d02ac6a",
   "upstream_paths": [
     "packages/web-components/dist/suggest.global.js",
     "packages/web-components/dist/suggest.global.js.map"
@@ -10,9 +10,9 @@
   "bundle_file": "seekmodo_suggest.bundle.js",
   "source_map_file": "suggest.global.js.map",
   "copy_mode": "byte-for-byte",
-  "bundle_sha256": "6c95eb396b60583a858f6af10237e67b9971670f1883498ff4becebf44a99e2f",
-  "bundle_bytes": 108241,
-  "source_map_sha256": "030ea5d36462c3d4381309ecc4cca1b6ff1b67e2c509425d56f272500eed9d0e",
-  "source_map_bytes": 407668,
+  "bundle_sha256": "539c274924ab5545618f46342c29e683b568df0e71d0f8fe70d49d19c9e464b8",
+  "bundle_bytes": 109016,
+  "source_map_sha256": "39c5d34c4c50acea33e5b3b73e150fa6aebb2060087d60dbd8f3b63255dca1bc",
+  "source_map_bytes": 410482,
   "notes": "The minified bundle is the canonical @seekmodo/web-components suggest.global.js artifact renamed for the Zen Cart connector. The source map is shipped beside it and includes complete TypeScript sourcesContent. The default brand mark is an inline SVG data URI, not a hosted image."
 }
