@@ -98,3 +98,32 @@ jobs:
       - name: Run notifier compatibility regression
         run: php tests/test_notifier_core_compatibility.php
 
+  plugins-library-remediation:
+    name: Plugins Library remediation invariants
+    runs-on: [self-hosted, linux, x64, numinix-mini]
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.2"
+          coverage: none
+          extensions: curl, mbstring
+      - name: Run trust-boundary and endpoint hardening regressions
+        run: |
+          php tests/test_plugin_library_trust_boundary.php
+          php tests/test_public_endpoint_hardening.php
+          php tests/test_direct_web_execution_guards.php
+          php tests/test_chat_endpoint_hardening.php
+          php tests/test_chatbot_inbox_replay_guard.php
+          php tests/test_chatbot_privacy_minimization.php
+          php tests/test_click_nonce.php
+          php tests/test_forget_me_identity_contract.php
+          php tests/test_secure_markdown.php
+          php tests/test_chatbot_admin_secret_handling.php
+          php tests/test_chatbot_dashboard_widget_notifier.php
+          php tests/test_chatbot_no_host_conditional_tools.php
+          php tests/test_inbox_probe_encapsulated_url.php
+          php tests/test_release_manifest.php
+
