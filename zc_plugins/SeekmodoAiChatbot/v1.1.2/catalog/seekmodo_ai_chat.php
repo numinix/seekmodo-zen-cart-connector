@@ -342,8 +342,9 @@ if (function_exists('session_write_close')) {
     session_write_close();
 }
 
-$apiKey = defined('SEEKMODO_AI_CHATBOT_API_KEY') ? SEEKMODO_AI_CHATBOT_API_KEY : '';
-$model = defined('SEEKMODO_AI_CHATBOT_MODEL') ? SEEKMODO_AI_CHATBOT_MODEL : 'gpt-4o-mini';
+$llmProvider = \SeekmodoAiChatbot\Llm\LlmClient::configuredProvider();
+$llmApiKey = \SeekmodoAiChatbot\Llm\LlmClient::apiKeyFor($llmProvider);
+$model = \SeekmodoAiChatbot\Llm\LlmClient::configuredModel($llmProvider);
 $mcpUrl = defined('SEEKMODO_AI_CHATBOT_MCP_URL') ? SEEKMODO_AI_CHATBOT_MCP_URL : '';
 $mcpToken = defined('SEEKMODO_AI_CHATBOT_MCP_TOKEN') ? SEEKMODO_AI_CHATBOT_MCP_TOKEN : '';
 $systemPrompt = defined('SEEKMODO_AI_CHATBOT_SYSTEM_PROMPT') ? SEEKMODO_AI_CHATBOT_SYSTEM_PROMPT : '';
@@ -358,7 +359,7 @@ $mcpClient = new \SeekmodoAiChatbot\McpClient($mcpUrl, $mcpToken, $mcpTimeout);
 $kbStore = new \SeekmodoAiChatbot\KbStore($kbPath !== '' ? $kbPath : null);
 $sitemapIndex = new \SeekmodoAiChatbot\SitemapProductIndex($kbPath !== '' ? $kbPath : null);
 $agent = new \SeekmodoAiChatbot\ChatAgent(
-    $apiKey !== '' ? $apiKey : 'unavailable',
+    $llmApiKey !== '' ? $llmApiKey : 'unavailable',
     $model,
     $systemPrompt,
     $mcpClient,
@@ -444,7 +445,7 @@ try {
     // Engraving updates re-export Customily PDFs and can exceed 15–30s.
     @set_time_limit(180);
 
-    if ($apiKey === '') {
+    if ($llmApiKey === '') {
         throw new \SeekmodoAiChatbot\ChatbotException('api_key_not_configured');
     }
 

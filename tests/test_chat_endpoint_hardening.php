@@ -34,6 +34,10 @@ endpoint_check(strpos($src, 'seekmodo_ai_chat_check_rate_limit(') === false, 'le
 endpoint_check(strpos($src, "'global_per_day'") !== false, 'global daily LLM quota cap is enforced');
 endpoint_check(strpos($src, "'session_per_day'") !== false, 'per-session daily quota cap is enforced');
 endpoint_check(strpos($src, 'Retry-After:') !== false, 'rate-limit responses include Retry-After');
+endpoint_check(strpos($src, 'LlmClient::configuredProvider()') !== false, 'chat endpoint resolves the configured LLM provider');
+endpoint_check(strpos($src, 'LlmClient::apiKeyFor($llmProvider)') !== false, 'chat endpoint validates the selected provider API key');
+endpoint_check(strpos($src, '$llmApiKey ===') !== false, 'missing-key guard uses the selected provider key');
+endpoint_check(strpos($src, '$apiKey ===') === false, 'missing-key guard no longer requires OpenAI for every provider');
 
 $ratePos = strpos($src, '$rateDecision = $rateLimiter->check(');
 $agentPos = strpos($src, 'new \\SeekmodoAiChatbot\\ChatAgent(');
