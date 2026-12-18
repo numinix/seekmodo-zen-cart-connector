@@ -489,6 +489,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $messages[] = ['type' => 'warning', 'text' => TEXT_SEEKMODO_AI_CHATBOT_CHATS_REPLY_EMAIL_VERIFIED_REQUIRED];
             } elseif ($replyText === '') {
                 $messages[] = ['type' => 'warning', 'text' => defined('TEXT_SEEKMODO_AI_CHATBOT_CHATS_REPLY_REQUIRED') ? TEXT_SEEKMODO_AI_CHATBOT_CHATS_REPLY_REQUIRED : 'Reply text is required.'];
+            } elseif (SeekmodoTickets::isPaired()) {
+                // Paired stores email from Seekmodo Tickets, like admin.seekmodo.com.
+                $sent = SeekmodoTickets::replyViaTicket($chatRow, $adminId, $replyText);
+                if (!empty($sent['ok'])) {
+                    $messages[] = ['type' => 'success', 'text' => sprintf(
+                        'Reply emailed from Seekmodo ticket #%d. Continue the conversation in Tickets.',
+                        (int) $sent['number']
+                    )];
+                } else {
+                    $messages[] = ['type' => 'danger', 'text' => TEXT_SEEKMODO_AI_CHATBOT_CHATS_REPLY_FAILED];
+                }
             } else {
                 if (ChatArchive::appendAdminMessage($chatId, $replyText, $adminId)) {
                     $chatRow = ChatArchive::getById($chatId) ?? $chatRow;

@@ -127,6 +127,19 @@ final class TicketInboxService
         if (!ChatArchive::canAdminReply($row)) {
             throw new \InvalidArgumentException('email_verified_required');
         }
+        if (SeekmodoTickets::isPaired()) {
+            $sent = SeekmodoTickets::replyViaTicket($row, $adminId, $body);
+            if (empty($sent['ok'])) {
+                throw new \RuntimeException('email_send_failed');
+            }
+            return [
+                'ok' => true,
+                'mode' => 'email',
+                'chat_id' => $chatId,
+                'status' => 'resolved',
+                'ticket_number' => (int) $sent['number'],
+            ];
+        }
         if (!ChatArchive::appendAdminMessage($chatId, $body, $adminId)) {
             throw new \RuntimeException('email_reply_failed');
         }
@@ -716,11 +729,18 @@ final class TicketInboxService
         if ($row === null || !$this->shopperOwns($row, $email)) {
             throw new \InvalidArgumentException('chat_not_found');
         }
+        $before = $row;
         if (!ChatArchive::appendInboundMessage($chatId, 'user', $body, [
             'from_email' => $email,
             'channel' => 'portal',
         ])) {
             throw new \RuntimeException('reply_failed');
+        }
+        // Paired stores: agents get the message in Seekmodo Tickets. If that
+        // fails, the store SMTP notice below still tells the support inbox.
+        $agent = SeekmodoTickets::isPaired() ? SeekmodoTickets::agentFor(0) : null;
+        if ($agent !== null && !empty(SeekmodoTickets::customerMessageViaTicket($before, $agent, $body)['ok'])) {
+            return ['ok' => true, 'chat_id' => $chatId, 'status' => 'handed_off'];
         }
         $row = ChatArchive::getById($chatId) ?? $row;
         TicketMail::notifyOtherParty($row, 'user', $body);

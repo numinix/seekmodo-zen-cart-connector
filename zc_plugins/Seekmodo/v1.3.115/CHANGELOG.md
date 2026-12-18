@@ -20,6 +20,7 @@ This release is a packaging, security, privacy, and compatibility remediation of
 - **Storefront chat disclosure.** The chat widget now tells shoppers before the first message that chat content may be processed by the configured AI/provider and merchant support systems.
 - **Safer indexing.** Indexer and maintenance scripts remain inside `zc_plugins` and refuse direct web execution. Seekmodo's signed index-trigger endpoint can still start catalog sync after pairing; merchants who prefer their own scheduler can configure cron manually.
 - **Complete uninstall behavior.** Uninstall removes plugin-owned configuration keys/groups/admin pages, chat transcript tables, plugin caches, runtime artifacts, and marker-verified files left behind by pre-remediation installers. Unknown or merchant-replaced files are left untouched.
+- **Chat email replies go through Seekmodo Tickets on paired stores.** An email reply from the chatbot's Chats page, or through the MCP `inbox_reply` tool, turns the chat into a Seekmodo ticket (or reuses its existing ticket) and sends the reply from that ticket, with the same sender and reply address as other ticket email. Portal shopper replies go onto the ticket when possible, falling back to the store SMTP notice if Seekmodo cannot be reached. Unpaired stores keep sending through their own mailbox.
 
 ### Fixed
 
