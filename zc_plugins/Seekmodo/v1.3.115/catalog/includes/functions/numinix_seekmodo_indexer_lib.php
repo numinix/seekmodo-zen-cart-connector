@@ -114,9 +114,8 @@ if (!function_exists('numinix_seekmodo_run_bulk_upsert')) {
 
         _numinix_seekmodo_indexer_log($mode, $collection, $batch, $result, $elapsedMs);
 
-        // Once per indexer run (APCu-throttled to ~5 min), push the
-        // FSM snapshot up to the gateway so the admin UI's connector
-        // status card doesn't go stale. Best-effort.
+        // Once per indexer run, invoke the FSM compatibility hook. In
+        // this build that hook is local-only and performs no network I/O.
         _numinix_seekmodo_indexer_push_snapshot();
 
         if ($mode === 'shadow') {
@@ -279,9 +278,9 @@ if (!function_exists('_numinix_seekmodo_indexer_request_first_run_if_needed')) {
 
 if (!function_exists('_numinix_seekmodo_indexer_push_snapshot')) {
     /**
-     * APCu-throttled FSM snapshot push. Called once per indexer batch;
-     * the throttle gates it down to one real network call per ~5 min
-     * regardless of how many batches a single cron run produces.
+     * Compatibility hook retained for older indexer paths. In the
+     * Plugins Library build the AutoPromoter method it calls is a local
+     * no-op and performs no network I/O.
      */
     function _numinix_seekmodo_indexer_push_snapshot(): void
     {

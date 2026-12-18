@@ -55,39 +55,32 @@
 
 declare(strict_types=1);
 
-// v1.0.22 fix-pack #5 (regression fix for SM-606 browser-token POSTs):
-// the `<seekmodo-suggest>` web component's SDK calls our refresh URL
-// with `method: 'POST'` on every keystroke that needs a fresh JWT
-// (Bun-built bundle, `packages/web-components/src/shared/client.ts`
-// L110). Zen Cart's `init_includes/init_sanitize.php` -- pulled in by
-// `application_top.php` -- rejects any POST that doesn't carry a valid
-// `securityToken` form field and 302-redirects the shopper to
-// `/time-out` BEFORE our route handler can mint a token. The SDK
-// follows the redirect, finds /time-out doesn't return JSON, and
-// surfaces the failure as `seekmodo:refresh route returned HTTP 404`
-// -- the precise console.warn line we captured in the Numinix.com
-// repro under CDP Runtime.evaluate. The user-visible symptom is
-// "search suggestions do not work at all" because the widget's
-// `current` envelope stays null and the dropdown's shadow root only
-// renders its <style> block.
-//
-// The shim itself ignores $_POST entirely -- seekmodo_action is read from
-// $_GET['seekmodo_action'], the request body is unread. So we can safely
-// downgrade the request to GET before ZC's CSRF gate sees it. We
-// scope the patch as narrowly as possible: only the browser-token
-// action, only when the method is POST, so existing GET clients and
-// any future POST routes are untouched.
+// Public endpoint implementations are include-only. Zen Cart's
+// encapsulated index.php dispatcher defines this constant before
+// requiring the file; direct execution under zc_plugins is forbidden
+// so non-Apache hosts cannot bypass dispatcher routing/hardening.
+if (!defined('NUMINIX_SEEKMODO_ENCAPSULATED_ENDPOINT')) {
+    http_response_code(403);
+    header('Content-Type: application/json; charset=utf-8');
+    echo json_encode(['ok' => false, 'error' => 'direct_endpoint_access_forbidden']);
+    return;
+}
+
+
+// SM-606 note: the `<seekmodo-suggest>` web component's SDK calls the
+// browser-token refresh route with `method: 'POST'` on keystrokes that
+// need a fresh JWT. That is fine as-is: this endpoint never carries an
+// `action` parameter, so Zen Cart's init_sanitize.php CSRF gate (which
+// only fires for POSTs that do) does not fire for it, and the
+// encapsulated dispatcher only includes this file after the full
+// catalog bootstrap has already run. The endpoint reads the route from
+// $_GET['seekmodo_action'] and never uses $_POST form fields, so the
+// request body needs no special handling.
 //
 // IMPORTANT: never use bare `action=` — Zen Cart's init_cart_handler.php
 // treats ANY `$_GET['action']` as a cart command and 302s to
-// cookie_usage when the session cookie is missing.
-if (
-    (($_GET['seekmodo_action'] ?? '') === 'browser-token')
-    && (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST')
-) {
-    $_SERVER['REQUEST_METHOD'] = 'GET';
-    $_POST = [];
-}
+// cookie_usage when the session cookie is missing, and a POST carrying
+// an `action` parameter IS subject to core's securityToken check.
 
 // v1.0.22: resolve `includes/application_top.php` via __DIR__ so the
 // shim works whether it's served from the live catalog root (legacy
@@ -104,6 +97,7 @@ if (
 // application_top.php because ZC's bootstrap does relative requires
 // throughout (init_includes/, modules/, etc.) and silently
 // short-circuits to a redirect when the CWD isn't the catalog root.
+if (!defined('IS_ADMIN_FLAG')) {
 $applicationTopCandidates = [
     __DIR__ . '/includes/application_top.php',
     __DIR__ . '/../../../../includes/application_top.php',
@@ -128,6 +122,7 @@ if ($catalogRoot !== '' && is_dir($catalogRoot)) {
     chdir($catalogRoot);
 }
 require $applicationTopPath;
+}
 
 // v1.3.24 — load zc_plugins catalog init when Plugin Manager auto_loaders
 // did not merge (common on Zen Cart 1.5.7 / shim-only installs).
@@ -200,34 +195,12 @@ if (($_GET['seekmodo_action'] ?? '') === 'browser-token') {
     return;
 }
 
-// Stamp unpaid / over-quota sticky from the browser after a gateway
-// HTTP 402 on /v1/suggest so the next page render can skip cloud
-// suggest and serve Enhanced Native only (zero storefront→gateway
-// suggest calls until a successful metered search/suggest clears it).
-//
-// Daily unpaid-recovery plan (2026-08) Bugbot finding ("Quota guard
-// misses widget stamps"): this used to hardcode `code=trial_expired`
-// for every 402, even a genuine metered over_quota denial. Accept an
-// optional `code` (see Client::normalizeDenialCode()) so the browser
-// can pass the real reason through once the bundled web component
-// starts including it on its quota-empty event; until then this
-// resolves to the same `trial_expired` default as before.
-if (($_GET['seekmodo_action'] ?? '') === 'stamp-cloud-denied') {
-    if (class_exists('\\Numinix\\Seekmodo\\Client')) {
-        $code = \Numinix\Seekmodo\Client::normalizeDenialCode(
-            isset($_GET['code']) ? (string) $_GET['code'] : null
-        );
-        \Numinix\Seekmodo\Client::markCloudSuggestDenied(
-            json_encode(['code' => $code], JSON_UNESCAPED_SLASHES) ?: '{"code":"trial_expired"}'
-        );
-    }
-    echo json_encode(['ok' => true], JSON_UNESCAPED_SLASHES);
-    return;
-}
+// There is intentionally no unauthenticated quota-stamping action.
+// Only server-side gateway responses may affect the local denial cache.
 
-// Live-stock partition order for gateway-direct `<seekmodo-suggest>` rows.
-// The browser widget calls /v1/suggest directly; this route reorders visible
-// product cards to match the SERP's live DB stock overlay.
+// Stock-policy order for gateway-direct `<seekmodo-suggest>` rows.
+// The browser widget calls /v1/suggest directly; this route reorders or
+// hides visible product cards to match the SERP's live catalog overlay.
 if (($_GET['seekmodo_action'] ?? '') === 'stock-order') {
     $rawIds = isset($_GET['ids']) ? (string) $_GET['ids'] : '';
     $ids = [];
@@ -243,14 +216,14 @@ if (($_GET['seekmodo_action'] ?? '') === 'stock-order') {
         return;
     }
     if (!function_exists('numinix_seekmodo_enabled') || !numinix_seekmodo_enabled()
-        || !function_exists('numinix_seekmodo_catalog_partition_product_ids_live_stock')
+        || !function_exists('numinix_seekmodo_catalog_apply_stock_policy_to_ids')
     ) {
         echo json_encode(['ok' => true, 'order' => $ids]);
         return;
     }
     echo json_encode([
         'ok' => true,
-        'order' => numinix_seekmodo_catalog_partition_product_ids_live_stock($ids),
+        'order' => numinix_seekmodo_catalog_apply_stock_policy_to_ids($ids),
     ], JSON_UNESCAPED_SLASHES);
     return;
 }
@@ -287,16 +260,6 @@ if (($_GET['seekmodo_action'] ?? '') === 'images') {
         return;
     }
     $images = numinix_seekmodo_suggest_product_images($ids);
-    $markDirty = isset($_GET['mark_dirty']) && (
-        $_GET['mark_dirty'] === '1'
-        || $_GET['mark_dirty'] === 'true'
-        || $_GET['mark_dirty'] === 'yes'
-    );
-    if ($markDirty && function_exists('numinix_seekmodo_queue_catalog_dirty')) {
-        foreach ($ids as $pid) {
-            numinix_seekmodo_queue_catalog_dirty((int) $pid);
-        }
-    }
     echo json_encode([
         'ok' => true,
         'images' => $images,

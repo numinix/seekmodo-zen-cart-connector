@@ -7,8 +7,9 @@
  * recommend / event call so the gateway-side ShopperContextResolver
  * can decide whether to apply the tenant's personalized LTR model:
  *
- *   - `customer_id` (Zen Cart's customers_id) when the shopper is
- *     logged in. Most durable identity; survives across sessions.
+ *   - `customer_id` as a tenant-bound HMAC pseudonym when the shopper
+ *     is logged in. The storefront's sequential customers_id never
+ *     leaves the store in ordinary telemetry.
  *   - `shopper_pid`: the value of the first-party `sm_pid` cookie
  *     (random 22-char URL-safe id, 1-year TTL). Durable anonymous
  *     identity; survives the session cookie expiring. Gated behind
@@ -64,9 +65,8 @@ if (!function_exists('numinix_seekmodo_personalization_cookie_enabled')) {
      * after their consent flow signals OK. Operators flip it on by
      * defining NUMINIX_SEEKMODO_PERSONALIZATION_COOKIE_ENABLED=true
      * in an init include (or, easier, by toggling it from the
-     * admin.seekmodo.com → Personalization panel, which the
-     * RemoteConfig snapshot mirrors into the constant on the next
-     * boot).
+     * admin.seekmodo.com → Personalization panel during onboarding,
+     * then keeps that choice as a merchant-local constant on the store).
      *
      * When this returns false the cookie is never read, set, or
      * forwarded — shopper_pid stays unset on every payload, and
@@ -211,6 +211,325 @@ if (!function_exists('numinix_seekmodo_clear_pid')) {
     }
 }
 
+if (!function_exists('numinix_seekmodo_session_token')) {
+    /**
+     * Pseudonymise a storefront session identifier before it leaves the
+     * store. The gateway only needs a stable opaque correlation key; it
+     * must never receive a raw PHP session id that could be replayed
+     * against the storefront if telemetry were exposed.
+     *
+     * The HMAC is tenant-bound when pairing credentials exist and stable
+     * for the lifetime of the session, so search/click/purchase linkage is
+     * preserved without storing the raw session token in Seekmodo
+     * telemetry. Already-pseudonymised values pass through unchanged.
+     */
+    function numinix_seekmodo_session_token(string $rawSessionId): string
+    {
+        $raw = trim(substr($rawSessionId, 0, 64));
+        if ($raw === '') {
+            return '';
+        }
+        if (strpos($raw, 'h_') === 0 || preg_match('/^zcs_[a-f0-9]{32}$/', $raw) === 1) {
+            return $raw;
+        }
+        $tenant = defined('NUMINIX_SEEKMODO_TENANT_ID') ? trim((string) NUMINIX_SEEKMODO_TENANT_ID) : '';
+        $secret = defined('NUMINIX_SEEKMODO_SHARED_SECRET') ? trim((string) NUMINIX_SEEKMODO_SHARED_SECRET) : '';
+        $input = 'zen-cart-session|' . $tenant . '|' . $raw;
+        $digest = $secret !== ''
+            ? hash_hmac('sha256', $input, $secret)
+            : hash('sha256', $input);
+        return 'zcs_' . substr($digest, 0, 32);
+    }
+}
+
+if (!function_exists('numinix_seekmodo_customer_token')) {
+    /**
+     * Pseudonymise a Zen Cart customer id before it leaves the store.
+     * The gateway needs a stable shopper correlation key, not the
+     * storefront's sequential customers_id. The HMAC is tenant-bound,
+     * cannot be reversed into the raw id without the store secret, and
+     * does not correlate across Seekmodo tenants.
+     */
+    function numinix_seekmodo_customer_token(int $customerId): string
+    {
+        if ($customerId <= 0) {
+            return '';
+        }
+        $tenant = defined('NUMINIX_SEEKMODO_TENANT_ID') ? trim((string) NUMINIX_SEEKMODO_TENANT_ID) : '';
+        $secret = defined('NUMINIX_SEEKMODO_SHARED_SECRET') ? trim((string) NUMINIX_SEEKMODO_SHARED_SECRET) : '';
+        $input = 'zen-cart-customer|' . $tenant . '|' . $customerId;
+        $digest = $secret !== ''
+            ? hash_hmac('sha256', $input, $secret)
+            : hash('sha256', $input);
+        return 'zcc_' . substr($digest, 0, 32);
+    }
+}
+
+if (!function_exists('numinix_seekmodo_order_token')) {
+    /**
+     * Pseudonymise a Zen Cart order id in conversion telemetry. Order
+     * ids are sequential store internals; the gateway only needs a
+     * stable opaque key for dedupe and revenue attribution.
+     */
+    function numinix_seekmodo_order_token(int $orderId): string
+    {
+        if ($orderId <= 0) {
+            return '';
+        }
+        $tenant = defined('NUMINIX_SEEKMODO_TENANT_ID') ? trim((string) NUMINIX_SEEKMODO_TENANT_ID) : '';
+        $secret = defined('NUMINIX_SEEKMODO_SHARED_SECRET') ? trim((string) NUMINIX_SEEKMODO_SHARED_SECRET) : '';
+        $input = 'zen-cart-order|' . $tenant . '|' . $orderId;
+        $digest = $secret !== ''
+            ? hash_hmac('sha256', $input, $secret)
+            : hash('sha256', $input);
+        return 'zco_' . substr($digest, 0, 32);
+    }
+}
+
+
+if (!function_exists('_numinix_seekmodo_client_ip_raw')) {
+    /**
+     * Resolve the originating shopper IP for local privacy processing.
+     * The raw value must never be placed in a gateway payload; use
+     * numinix_seekmodo_privacy_ip_token() for anything that leaves the
+     * store.
+     */
+    function _numinix_seekmodo_client_ip_raw(): string
+    {
+        foreach (['HTTP_CF_CONNECTING_IP', 'HTTP_X_FORWARDED_FOR', 'REMOTE_ADDR'] as $k) {
+            if (empty($_SERVER[$k])) {
+                continue;
+            }
+            $v = (string) $_SERVER[$k];
+            if (strpos($v, ',') !== false) {
+                $v = trim(explode(',', $v, 2)[0]);
+            }
+            if ($v !== '') {
+                return substr($v, 0, 64);
+            }
+        }
+        return '';
+    }
+}
+
+if (!function_exists('numinix_seekmodo_privacy_ip_token')) {
+    /**
+     * Pseudonymise the shopper IP before it leaves the store. The token
+     * is tenant-bound and rotates at UTC midnight, so the gateway can
+     * correlate short-window abuse/rate-limit signals without receiving
+     * the shopper's network address or a long-lived cross-day identifier.
+     */
+    function numinix_seekmodo_privacy_ip_token(?string $rawIp = null): string
+    {
+        $raw = $rawIp !== null ? trim(substr($rawIp, 0, 64)) : _numinix_seekmodo_client_ip_raw();
+        if ($raw === '') {
+            return '';
+        }
+        if (strpos($raw, 'iph_') === 0) {
+            return $raw;
+        }
+        $tenant = defined('NUMINIX_SEEKMODO_TENANT_ID') ? trim((string) NUMINIX_SEEKMODO_TENANT_ID) : '';
+        $secret = defined('NUMINIX_SEEKMODO_SHARED_SECRET') ? trim((string) NUMINIX_SEEKMODO_SHARED_SECRET) : '';
+        $input = 'zen-cart-ip|' . $tenant . '|' . gmdate('Ymd') . '|' . $raw;
+        $digest = $secret !== ''
+            ? hash_hmac('sha256', $input, $secret)
+            : hash('sha256', $input);
+        return 'iph_' . substr($digest, 0, 24);
+    }
+}
+
+if (!function_exists('numinix_seekmodo_privacy_user_agent')) {
+    /**
+     * Reduce a browser User-Agent to a small controlled vocabulary before
+     * it leaves the store. Known crawler/automation tokens are preserved
+     * only as their generic class so gateway bot filtering still works;
+     * ordinary shopper browsers all collapse to "browser" rather than a
+     * versioned fingerprint.
+     */
+    function numinix_seekmodo_privacy_user_agent(?string $ua): string
+    {
+        $ua = trim((string) $ua);
+        if ($ua === '') {
+            return '';
+        }
+        $map = [
+            'meta-externalagent' => 'meta-externalagent',
+            'adsbot-google' => 'adsbot-google',
+            'googlebot' => 'googlebot',
+            'googleother' => 'googleother',
+            'bingbot' => 'bingbot',
+            'yandeximages' => 'yandeximages',
+            'yandexbot' => 'yandexbot',
+            'duckduckbot' => 'duckduckbot',
+            'baiduspider' => 'baiduspider',
+            'petalbot' => 'petalbot',
+            'applebot' => 'applebot',
+            'ahrefsbot' => 'ahrefsbot',
+            'semrushbot' => 'semrushbot',
+            'mj12bot' => 'mj12bot',
+            'dotbot' => 'dotbot',
+            'facebookexternalhit' => 'facebookexternalhit',
+            'facebookcatalog' => 'facebookcatalog',
+            'gptbot' => 'gptbot',
+            'oai-searchbot' => 'oai-searchbot',
+            'chatgpt-user' => 'chatgpt-user',
+            'claudebot' => 'claudebot',
+            'perplexitybot' => 'perplexitybot',
+            'bytespider' => 'bytespider',
+            'ccbot' => 'ccbot',
+            'headlesschrome' => 'headlesschrome',
+            'phantomjs' => 'phantomjs',
+            'selenium' => 'selenium',
+            'puppeteer' => 'puppeteer',
+            'playwright' => 'playwright',
+            'cypress' => 'cypress',
+            'python-requests' => 'python-requests',
+            'python-urllib' => 'python-urllib',
+            'curl/' => 'curl/',
+            'wget/' => 'wget/',
+            'go-http-client' => 'go-http-client',
+            'okhttp' => 'okhttp',
+            'postmanruntime' => 'postmanruntime',
+            'wp-cli' => 'wp-cli',
+            'powershell' => 'powershell',
+            'screaming frog' => 'screaming frog',
+            'chrome-lighthouse' => 'chrome-lighthouse',
+            'uptimerobot' => 'uptimerobot',
+            'crawler' => 'crawler',
+            'spider' => 'spider',
+            'bot' => 'bot',
+        ];
+        $lower = strtolower($ua);
+        foreach ($map as $needle => $token) {
+            if (strpos($lower, $needle) !== false) {
+                return substr($token, 0, 64);
+            }
+        }
+
+        // Truncated browser shells are automation more often than real
+        // shoppers. Classify them into a token the gateway's crawler
+        // fallback recognises without copying the shell string itself.
+        if (strlen($ua) <= 120
+            && stripos($ua, 'Mozilla/5.0') === 0
+            && stripos($ua, 'AppleWebKit/') !== false
+            && preg_match('/\b(Chrome|CriOS|Firefox|FxiOS|Safari\/|Edg(?:e|A|iOS)?|OPR|Opera|SamsungBrowser|Brave)\b/i', $ua) !== 1
+        ) {
+            return 'headlesschrome';
+        }
+
+        return 'browser';
+    }
+}
+
+if (!function_exists('numinix_seekmodo_privacy_referer')) {
+    /**
+     * Strip query strings, fragments, credentials, and malformed input
+     * from a referer before it leaves the store. Scheme/host/path are
+     * enough for aggregate context; query parameters can carry search
+     * terms, account tokens, or other shopper-specific state.
+     */
+    function numinix_seekmodo_privacy_referer(?string $referer): string
+    {
+        $referer = trim((string) $referer);
+        if ($referer === '' || strlen($referer) > 2048) {
+            return '';
+        }
+        $parts = @parse_url($referer);
+        if (!is_array($parts) || empty($parts['scheme']) || empty($parts['host'])) {
+            return '';
+        }
+        $scheme = strtolower((string) $parts['scheme']);
+        if (!in_array($scheme, ['http', 'https'], true)) {
+            return '';
+        }
+        $host = strtolower((string) $parts['host']);
+        if ($host === '' || strpos($host, ' ') !== false) {
+            return '';
+        }
+        $out = $scheme . '://' . $host;
+        if (isset($parts['port']) && is_numeric($parts['port'])) {
+            $port = (int) $parts['port'];
+            if (($scheme === 'https' && $port !== 443) || ($scheme === 'http' && $port !== 80)) {
+                $out .= ':' . $port;
+            }
+        }
+        if (isset($parts['path']) && is_string($parts['path']) && $parts['path'] !== '') {
+            $out .= $parts['path'];
+        }
+        return substr($out, 0, 255);
+    }
+}
+
+if (!function_exists('numinix_seekmodo_forget_identity_candidates')) {
+    /**
+     * Build the exact fully-prefixed shopper ids the gateway's
+     * ShopperContextResolver stores for the current browser. This is the
+     * forget-me contract: sending a raw customer id, cookie, or PHP
+     * session id would match nothing and silently skip erasure.
+     *
+     * All identities linked to the browser are returned, not only the
+     * highest-priority one. A logged-in shopper can have anonymous
+     * cookie/session rows from before login, and a self-service erasure
+     * must cover those too.
+     *
+     * @return array<int,array{shopper_id:string,source:string}>
+     */
+    function numinix_seekmodo_forget_identity_candidates(): array
+    {
+        $identities = [];
+
+        $cid = function_exists('numinix_seekmodo_current_customer_id')
+            ? numinix_seekmodo_current_customer_id()
+            : null;
+        if ($cid !== null && $cid > 0) {
+            $customerToken = function_exists('numinix_seekmodo_customer_token')
+                ? numinix_seekmodo_customer_token($cid)
+                : '';
+            if ($customerToken !== '') {
+                $identities[] = ['shopper_id' => 'cust-' . $customerToken, 'source' => 'identified'];
+            }
+            // Pre-v1.3.115 connectors sent raw customer ids in telemetry.
+            // Include that legacy resolver id only in this explicit
+            // shopper-initiated erasure request so old rows are not left
+            // behind. It is never used in ordinary search/click telemetry.
+            $identities[] = ['shopper_id' => 'cust-' . $cid, 'source' => 'identified_legacy'];
+        }
+
+        $cookieName = defined('NUMINIX_SEEKMODO_PID_COOKIE_NAME')
+            ? (string) constant('NUMINIX_SEEKMODO_PID_COOKIE_NAME')
+            : 'sm_pid';
+        $pid = isset($_COOKIE[$cookieName]) ? (string) $_COOKIE[$cookieName] : '';
+        if ($pid !== '' && preg_match('/^[A-Za-z0-9_-]{16,64}$/', $pid) === 1) {
+            $identities[] = [
+                'shopper_id' => 'smpid-' . substr(hash('sha256', $pid), 0, 16),
+                'source' => 'cookie',
+            ];
+        }
+
+        if (function_exists('_numinix_seekmodo_session_id')) {
+            $sid = (string) _numinix_seekmodo_session_id();
+            if ($sid !== '') {
+                $identities[] = [
+                    'shopper_id' => 'sess-' . substr(hash('sha256', $sid), 0, 16),
+                    'source' => 'session',
+                ];
+            }
+        }
+
+        $out = [];
+        $seen = [];
+        foreach ($identities as $identity) {
+            $id = (string) $identity['shopper_id'];
+            if ($id === '' || isset($seen[$id])) {
+                continue;
+            }
+            $seen[$id] = true;
+            $out[] = $identity;
+        }
+        return $out;
+    }
+}
+
 if (!function_exists('numinix_seekmodo_shopper_context')) {
     /**
      * Build the gateway-bound `shopper_context` payload subkey.
@@ -219,8 +538,8 @@ if (!function_exists('numinix_seekmodo_shopper_context')) {
      * input):
      *
      *   [
-     *     'customer_id'        => int|null,   // logged-in id
-     *     'shopper_pid'        => string|null, // sm_pid cookie
+     *     'customer_id'        => string|null, // tenant-HMAC pseudonym, never customers_id
+     *     'shopper_pid'        => string|null, // random sm_pid cookie when enabled
      *     'do_not_personalize' => bool,
      *   ]
      *
@@ -234,16 +553,23 @@ if (!function_exists('numinix_seekmodo_shopper_context')) {
      */
     function numinix_seekmodo_shopper_context(): array
     {
+        $dnp = numinix_seekmodo_do_not_personalize();
         $ctx = [
-            'do_not_personalize' => numinix_seekmodo_do_not_personalize(),
+            'do_not_personalize' => $dnp,
         ];
-        $customerId = numinix_seekmodo_current_customer_id();
-        if ($customerId !== null) {
-            $ctx['customer_id'] = $customerId;
-        }
-        $pid = numinix_seekmodo_resolve_pid();
-        if ($pid !== null && $pid !== '') {
-            $ctx['shopper_pid'] = $pid;
+        $customerId = null;
+        if (!$dnp) {
+            $customerId = numinix_seekmodo_current_customer_id();
+            if ($customerId !== null) {
+                $customerToken = numinix_seekmodo_customer_token($customerId);
+                if ($customerToken !== '') {
+                    $ctx['customer_id'] = $customerToken;
+                }
+            }
+            $pid = numinix_seekmodo_resolve_pid();
+            if ($pid !== null && $pid !== '') {
+                $ctx['shopper_pid'] = $pid;
+            }
         }
         if (function_exists('numinix_seekmodo_current_language_code')) {
             $lang = numinix_seekmodo_current_language_code();

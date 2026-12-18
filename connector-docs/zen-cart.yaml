@@ -2,14 +2,14 @@ platform:
   id: zen-cart
   name: Zen Cart
   title: Seekmodo for Zen Cart
-  subtitle: AI search, typeahead, AI chatbot, live chat, and ticketing for Zen Cart 1.5.8+
-  page_description: Installation and usage guide for the Seekmodo Zen Cart connector (search + AI chatbot / inbox).
+  subtitle: AI search, typeahead, AI chatbot, live chat, and ticketing for Zen Cart 1.5.7-2.0.x
+  page_description: Installation, upgrade, uninstall, and usage guide for the Seekmodo Zen Cart connector and bundled Seekmodo AI Chatbot.
 
 support_links:
   - label: Product site
     url: https://seekmodo.com
     display: seekmodo.com
-  - label: Admin / settings
+  - label: Admin / service settings
     url: https://admin.seekmodo.com
     display: admin.seekmodo.com
   - label: Documentation hub
@@ -34,72 +34,48 @@ sections:
     nav_label: Overview
     blocks:
       - type: paragraph
-        text: "The Seekmodo connector routes your Zen Cart storefront's product search, indexer cron, click beacon, and type-ahead autocomplete through the Seekmodo platform at <code>mcp.seekmodo.com</code>, while keeping native Zen Cart search permanently armed as a graceful fallback. The same download includes <strong>Seekmodo AI Chatbot</strong> — storefront AI chat, live-agent takeover, email ticketing, and cloud Inbox on admin.seekmodo.com (plan-gated after pairing)."
+        text: "Seekmodo routes your Zen Cart storefront's product search, suggestions, catalog indexing, recommendations, and privacy-minimised analytics through the Seekmodo service after you pair the store. Native Zen Cart search remains available as the fallback whenever the connector is off, unpaired, or the service cannot be reached. The same package includes <strong>Seekmodo AI Chatbot</strong> for optional storefront AI chat, live-agent takeover, and ticket mail."
+      - type: callout
+        variant: info
+        title: Plugins Library trust boundary
+        text: "This build keeps its runtime code inside <code>zc_plugins</code>. It makes no core-file edits, copies no endpoint files into the catalog/admin/email roots, writes no system cron or <code>.well-known</code> files, contains no self-updater, and does not pull remote settings into the store. Connector behavior is controlled by merchant-local Zen Cart configuration."
       - type: heading
         level: 3
-        text: What the plugin swaps
+        text: What the package contains
       - type: list
         items:
-          - "<strong>Storefront search</strong> — routes product search through the Seekmodo gateway with native <code>LIKE</code> fallback."
-          - "<strong>Catalog indexing</strong> — bulk catalog upserts to Seekmodo, auto-chunked at 500 documents per request and scheduled by Seekmodo, with no store cron."
-          - "<strong>Click beacon</strong> — mirrors search and product-click events for analytics and LTR attribution."
-          - "<strong>Type-ahead</strong> — prefix-tuned autocomplete with commerce-aware scoring."
-          - "<strong>AI chatbot &amp; tickets</strong> — optional Seekmodo AI Chatbot plugin in the same zip (widget, inbox, mail); enable after pairing on an active plan."
+          - "<strong>Seekmodo search connector</strong> — cloud-assisted product search, typeahead, recommendations, catalog indexing, click attribution, and analytics with native-search fallback."
+          - "<strong>Seekmodo AI Chatbot</strong> — optional shopper chat, live-agent inbox, ticket mail, and merchant-controlled LLM provider configuration."
+          - "<strong>GPL v2 license text</strong> and this installation/uninstall guide."
       - type: heading
         level: 3
         text: Requirements
       - type: table
-        headers: ["Requirement", "Version"]
+        headers: ["Component", "Supported versions"]
         rows:
-          - [Zen Cart, "1.5.8+ (v158 or v200)"]
-          - [PHP, "7.4+ (8.1+ recommended)"]
-          - [Seekmodo subscription, "<a href=\"https://seekmodo.com/pricing\">seekmodo.com/pricing</a>"]
+          - [Seekmodo search connector, "Zen Cart 1.5.7, 1.5.8, and 2.0.x; PHP 7.4+ within the PHP range supported by the Zen Cart core (PHP 8.1+ recommended)"]
+          - [Seekmodo AI Chatbot, "Zen Cart 1.5.8 and 2.0.x; PHP 7.4+ within the PHP range supported by the Zen Cart core"]
+          - [Seekmodo service, "A paired Seekmodo tenant. Cloud search, analytics, recommendations, and hosted chat features require an active service plan."]
+          - [PHP extensions, "curl, openssl, mysqli, and sodium. APCu and OPcache are strongly recommended but not required."]
+      - type: paragraph
+        text: "<strong>Zen Cart 1.5.7 compatibility note:</strong> stock 1.5.7 does not emit the later <code>NOTIFY_SEARCH_RESULTS</code> hook. The connector uses the stock <code>NOTIFY_SEARCH_ORDERBY_STRING</code> hook there and rewrites the listing query before Zen Cart pagination is constructed. Zen Cart 1.5.8 and 2.0.x use <code>NOTIFY_SEARCH_RESULTS</code> directly."
       - type: heading
         level: 3
-        text: Operating modes
-      - type: table
-        headers: ["Mode", "Storefront behaviour"]
-        rows:
-          - ["<code>off</code>", "Bypass Seekmodo entirely. Native search only."]
-          - ["<code>shadow</code> / Learning", "Gateway called for observation; native result still served to shoppers."]
-          - ["<code>active</code> (recommended)", "Auto-promotes shadow → enforce based on gateway health; auto-demotes on failures."]
-          - ["<code>enforce</code>", "Gateway primary; native fallback only when the circuit breaker is open."]
-      - type: callout
-        variant: info
-        title: Zero-touch install
-        text: "v1.0.9+ ships observers so stock Zen Cart installs work without core file edits. Settings live on <a href=\"https://admin.seekmodo.com\">admin.seekmodo.com</a> once paired."
+        text: Privacy and data processing
+      - type: paragraph
+        text: "The plugin's purpose is to connect the store to Seekmodo. Product catalog data and shopper search queries are sent to the configured Seekmodo tenant so the service can answer and improve search. Telemetry uses tenant-scoped pseudonymous session/IP tokens and coarse browser classes rather than raw IP addresses, raw browser strings, or PHP session ids. Purchase analytics can include order and line-total values required for conversion measurement. The storefront chat widget displays a notice before a shopper sends chat content to the merchant-configured AI/provider and support systems. Merchants should disclose these processors in their store privacy policy."
+      - type: paragraph
+        text: "A shopper-initiated forget-me request sends the current pseudonymous identities plus the legacy numeric customer identity needed to erase data written by pre-v1.3.115 releases. Ordinary search and click telemetry does not send the raw numeric customer id."
 
   installation:
     title: Installation
     nav_label: Installation
     blocks:
       - type: paragraph
-        text: "This guide assumes you have a Seekmodo subscription, Zen Cart 1.5.8+, and admin access to your store."
+        text: "Install or upgrade the complete package through Zen Cart Plugin Manager. You may use the Zen Cart Plugins Library package or the signed release from seekmodo.com; both are complete packages."
       - type: heading
         level: 3
-        text: Recommended PHP extensions
-      - type: paragraph
-        text: "The connector self-checks your PHP environment on <strong>Tools → Connect to Seekmodo</strong> (Diagnostics panel). None are install-time gates, but each matters for steady-state behaviour."
-      - type: table
-        headers: ["Extension", "Required?", "Why it matters"]
-        rows:
-          - ["<code>sodium</code>", "<strong>Required</strong>", "Pairing uses ed25519 to verify the Seekmodo callback."]
-          - ["<code>apcu</code>", "Strongly recommended", "Caches the gateway snapshot for 5 minutes. Without it, admin pages lag."]
-          - ["<code>opcache</code>", "Strongly recommended", "Standard PHP performance for ~2k lines of connector code."]
-          - ["<code>curl</code>", "Required", "Outbound calls to mcp.seekmodo.com."]
-          - ["<code>openssl</code>", "Required", "TLS for outbound calls."]
-          - ["<code>mysqli</code>", "Required", "Zen Cart's standard database driver."]
-          - ["<code>intl</code>", "Optional", "Internationalized hostname canonicalization."]
-      - type: code
-        language: bash
-        code: |
-          php -v                                # need >= 7.4
-          php -m | grep -E 'sodium|apcu|opcache|curl|openssl|mysqli|intl'
-      - type: heading
-        level: 3
-        text: Download and verify
-      - type: paragraph
-        text: "Always download the <strong>signed</strong> zip from seekmodo.com. Replace the version in the commands below with your target release."
+        text: Optional signature verification for seekmodo.com downloads
       - type: code
         language: bash
         code: |
@@ -107,189 +83,207 @@ sections:
           curl -fLO https://seekmodo.com/plugins/seekmodo-zen-cart-{{VERSION}}.zip.sha256
           sha256sum -c seekmodo-zen-cart-{{VERSION}}.zip.sha256
           # expected: seekmodo-zen-cart-{{VERSION}}.zip: OK
-      - type: callout
-        variant: warning
-        title: Download from seekmodo.com only
-        text: "Do not use third-party mirrors. The latest version pointer is at <a href=\"https://seekmodo.com/plugins/manifest.json\">seekmodo.com/plugins/manifest.json</a>."
       - type: heading
         level: 3
         text: Install through Plugin Manager
       - type: steps
         steps:
-          - title: Open Zen Cart admin
-            body: "Log in to your admin panel (<code>/admin</code> or your renamed path)."
-          - title: Upload the plugin
-            body: "Go to <strong>Tools → Plugin Manager → Upload New Plugin</strong> and select the downloaded zip. One zip contains both <strong>Seekmodo</strong> (search) and <strong>Seekmodo AI Chatbot</strong> (chat / tickets)."
+          - title: Back up the store
+            body: "Take a file and database backup before installing or upgrading, as with any plugin change."
+          - title: Upload the package
+            body: "In Zen Cart admin, open <strong>Tools → Plugin Manager</strong>, choose <strong>Upload New Plugin</strong>, and upload the zip. One zip contains both Seekmodo and Seekmodo AI Chatbot."
           - title: Install Seekmodo
-            body: "Find the row labelled <strong>Seekmodo</strong> and click <strong>Install</strong>. The Scripted Installer creates the configuration group and seeds 13 <code>NUMINIX_SEEKMODO_*</code> rows with safe defaults (<code>MODE=off</code>)."
-          - title: Install Seekmodo AI Chatbot
-            body: "Find <strong>Seekmodo AI Chatbot</strong> in Plugin Manager and click <strong>Install</strong>. Enable the widget after pairing (plan-gated). Configure LLM keys and Knowledge Base under Tools → Seekmodo AI Chatbot."
+            body: "Find <strong>Seekmodo</strong> and click <strong>Install</strong>. The installer creates local configuration rows with <code>NUMINIX_SEEKMODO_MODE=off</code>. It does not copy files outside <code>zc_plugins</code>."
+          - title: Install Seekmodo AI Chatbot (optional)
+            body: "Find <strong>Seekmodo AI Chatbot</strong> and click <strong>Install</strong> if you plan to use shopper chat or ticket mail. It creates plugin-local tables and configuration only."
           - title: Confirm installation
-            body: "Plugin Manager should show <strong>Seekmodo {{VERSION}} — Installed</strong> and <strong>Seekmodo AI Chatbot</strong> installed."
+            body: "Plugin Manager should show Seekmodo {{VERSION}} and Seekmodo AI Chatbot v1.1.2 as installed. Open <strong>Tools → Connect to Seekmodo</strong> and confirm the installation checks are green."
       - type: heading
         level: 3
-        text: Pair with your Seekmodo tenant
+        text: Pair with Seekmodo
       - type: steps
         steps:
-          - title: Open Connect to Seekmodo
-            body: "In Zen Cart admin, go to <strong>Tools → Connect to Seekmodo</strong>."
+          - title: Open the local Connect page
+            body: "In Zen Cart admin, open <strong>Tools → Connect to Seekmodo</strong>."
           - title: Start pairing
-            body: "Click <strong>Connect</strong>. You are redirected to <code>seekmodo.com/connect</code> with a one-time token."
+            body: "Click <strong>Connect</strong>. The browser is redirected to seekmodo.com with a short-lived install token."
           - title: Approve the tenant
-            body: "Sign in to seekmodo.com, pick the tenant to bind, and approve."
+            body: "Sign in, choose the tenant for this storefront, and approve the pairing. The explicit approval writes the tenant id and HMAC secret to Zen Cart and starts an initial catalog push. Pairing currently activates enforce mode so the service can be tested immediately; you can change the mode locally at any time."
           - title: Verify pairing
-            body: "On success, the plugin populates your tenant ID and HMAC secret. The page shows a green <strong>Paired</strong> banner."
+            body: "Return to <strong>Tools → Connect to Seekmodo</strong>. The page should show paired credentials, authenticated gateway access, and the first index progress."
       - type: callout
-        variant: info
-        title: Clock skew
-        text: "Pairing fails if your server clock is more than 5 minutes off from the gateway. Ensure NTP/chrony is active."
+        variant: warning
+        title: Clock and connectivity requirements
+        text: "Pairing and signed service callbacks fail when the server clock differs by more than about five minutes or outbound HTTPS is blocked. Confirm NTP and that the host can reach <code>mcp.seekmodo.com</code>."
       - type: heading
         level: 3
-        text: Activate Seekmodo
-      - type: paragraph
-        text: "Open <a href=\"https://admin.seekmodo.com\">admin.seekmodo.com</a>, find your tenant, and switch <strong>Mode</strong> from <strong>Disabled</strong> to <strong>Learning</strong> or <strong>Active</strong>. The connector polls the gateway every 5 minutes; within that window your storefront starts using Seekmodo."
-      - type: heading
-        level: 3
-        text: Verify installation
+        text: Verify storefront operation
       - type: list
         ordered: true
         items:
-          - "<strong>Plugin Manager</strong> — row reads Seekmodo {{VERSION}} — Installed."
-          - "<strong>Storefront search</strong> — search for a known product; tail <code>&lt;docroot&gt;/logs/numinix_seekmodo.log</code> and look for <code>backend=gateway</code>."
-          - "<strong>Admin analytics</strong> — sign in to admin.seekmodo.com → Analytics → Top queries and confirm your test search appears."
+          - "Search for a known product on the storefront. In enforce mode, results should render normally with no empty page."
+          - "Open <strong>Tools → Connect to Seekmodo → Installation Setup</strong> and confirm the encapsulated endpoint checks are green."
+          - "Open <strong>Indexing &amp; Sync</strong> and confirm a catalog push has started or completed. If needed, use the local <strong>Push catalog now</strong> action."
+          - "If chat is enabled, open the storefront widget, confirm the privacy notice is visible before the first message, and send a test message."
 
   configuration:
     title: Configuration
     nav_label: Configuration
     blocks:
       - type: paragraph
-        text: "All connector settings are customizable directly inside Zen Cart Admin under <strong>Tools → Connect to Seekmodo</strong> (11-screen Concept 4 workspace covering Overview, Analytics, Settings, Search &amp; Ranking, Typeahead / Suggest, Recommendations, Ask AI &amp; Chat, Vehicle Fitment, Merchandising, Installation Setup, and Indexing &amp; Sync) and automatically sync to <a href=\"https://admin.seekmodo.com\">admin.seekmodo.com</a> when paired. Live Chat Inbox and Tickets are centralized in the Seekmodo Portal."
+        text: "Connector behavior is configured in Zen Cart under <strong>Tools → Connect to Seekmodo</strong>. Service-side search data such as synonyms, pins, deboosts, redirects, banners, analytics, and tenant billing remains in the Seekmodo tenant account. Neither side silently rewrites the store's local connector configuration."
       - type: heading
         level: 3
-        text: Connection (local)
+        text: Core local settings
       - type: table
-        headers: ["Constant", "Description"]
+        headers: ["Setting", "Default", "Meaning"]
         rows:
-          - ["<code>NUMINIX_SEEKMODO_URL</code>", "Gateway base URL (default: https://mcp.seekmodo.com)"]
-          - ["<code>NUMINIX_SEEKMODO_TENANT_ID</code>", "Auto-populated by the Connect flow"]
-          - ["<code>NUMINIX_SEEKMODO_SHARED_SECRET</code>", "HMAC key — auto-populated by pairing; treat as secret"]
+          - ["<code>NUMINIX_SEEKMODO_URL</code>", "https://mcp.seekmodo.com", "Seekmodo gateway base URL. Normally unchanged."]
+          - ["<code>NUMINIX_SEEKMODO_TENANT_ID</code>", "empty", "Tenant id written by the explicit pairing flow."]
+          - ["<code>NUMINIX_SEEKMODO_SHARED_SECRET</code>", "empty", "Per-store HMAC secret written by pairing. Treat as a secret."]
+          - ["<code>NUMINIX_SEEKMODO_MODE</code>", "off", "off, active, shadow, or enforce. Local storefront routing mode."]
+          - ["<code>NUMINIX_SEEKMODO_INDEXER_SCHEDULE</code>", "daily", "Local schedule label used for health display and optional merchant-managed cron."]
+          - ["<code>NUMINIX_SEEKMODO_SEARCH_TIMEOUT_MS</code>", "1500", "Hot-path service timeout before native fallback."]
+          - ["<code>NUMINIX_SEEKMODO_INDEX_TIMEOUT_MS</code>", "30000", "Bulk catalog index timeout."]
       - type: heading
         level: 3
-        text: Mode and performance (gateway-authoritative)
+        text: Search modes
       - type: table
-        headers: ["Constant", "Default", "Description"]
+        headers: ["Mode", "Storefront behavior"]
         rows:
-          - ["<code>NUMINIX_SEEKMODO_MODE</code>", "off", "off | shadow | active | enforce — flip from admin.seekmodo.com"]
-          - ["<code>NUMINIX_SEEKMODO_AUTO_PROMOTE</code>", "true", "Auto-promote active mode after 50 healthy gateway responses"]
-          - ["<code>NUMINIX_SEEKMODO_TIMEOUT_MS</code>", "250", "Per-request hot-path budget in milliseconds"]
-          - ["<code>NUMINIX_SEEKMODO_INDEX_BATCH</code>", "500", "Documents per indexer chunk"]
-          - ["<code>NUMINIX_SEEKMODO_DEBUG</code>", "false", "Verbose logging to numinix_seekmodo.log"]
-      - type: link
-        text: Full configuration reference on seekmodo.com
-        url: https://seekmodo.com/docs/connectors#zen-cart
+          - ["<code>off</code>", "Bypass Seekmodo and use native Zen Cart search."]
+          - ["<code>active</code>", "Connector-managed mode: begin in shadow, promote to enforce when healthy, and demote on sustained failures."]
+          - ["<code>shadow</code>", "Call the service for observation but always show native results."]
+          - ["<code>enforce</code>", "Use Seekmodo as primary with native fallback when the service is unavailable or returns no usable response."]
+      - type: heading
+        level: 3
+        text: Chatbot configuration
+      - type: paragraph
+        text: "Open <strong>Tools → Seekmodo AI Chatbot</strong> to configure the widget, the merchant's OpenAI/Claude/Deepseek credentials, knowledge-base path, support address, ticket mail, and local launcher appearance. API keys are stored in Zen Cart configuration and are not displayed back as plain values in admin pages."
 
   usage:
     title: Usage
     nav_label: Usage
     blocks:
-      - type: paragraph
-        text: "After pairing and activating, the connector runs with minimal day-to-day maintenance. Policy updates from admin.seekmodo.com propagate automatically."
-      - type: heading
-        level: 3
-        text: Search and modes
-      - type: paragraph
-        text: "Start with <strong>Active</strong> mode on admin.seekmodo.com. The connector observes gateway health in shadow mode and auto-promotes to enforce after ~50 successful searches. On sustained failures it auto-demotes back to shadow."
       - type: heading
         level: 3
         text: Catalog indexing
       - type: paragraph
-        text: "No cron is needed. Seekmodo calls <code>numinix_seekmodo_index_trigger.php</code> in your catalog root to run the full catalog push on the schedule set on admin.seekmodo.com (hourly, every_4h, every_12h, daily, or manual), and the delta indexer every 15 minutes. Admin &rarr; Tools &rarr; Connect to Seekmodo &rarr; <strong>Catalog Sync Schedule</strong> shows the last push, and lists fallback cron lines if Seekmodo cannot reach your store. Those lines name the catalog-root scripts, so plugin updates never break them."
+        text: "After pairing, the connector starts an initial full catalog push. Seekmodo can subsequently invoke the signed encapsulated endpoint <code>index.php?seekmodo_endpoint=index-trigger</code> for scheduled full or delta indexing. The endpoint requires the tenant HMAC signature and a fresh timestamp. The plugin never writes system cron entries."
+      - type: paragraph
+        text: "If you prefer your own scheduler, create cron entries yourself after installation. Run commands from the catalog root and adjust the versioned path after each plugin upgrade:"
+      - type: code
+        language: cron
+        code: |
+          # Full push once daily (example)
+          11 3 * * * cd /path/to/store && /usr/bin/php zc_plugins/Seekmodo/{{VERSION}}/catalog/numinix_seekmodo_push_catalog.php >> logs/numinix_seekmodo_indexer.log 2>&1
+
+          # Delta push every 15 minutes (example)
+          */15 * * * * cd /path/to/store && /usr/bin/php zc_plugins/Seekmodo/{{VERSION}}/catalog/numinix_seekmodo_index_delta.php >> logs/numinix_seekmodo_delta.log 2>&1
       - type: heading
         level: 3
-        text: Type-ahead and click attribution
+        text: Search, suggestions, and analytics
       - type: list
         items:
-          - "Type-ahead autocomplete is enabled via storefront observers — no template edits required on v1.0.9+."
-          - "Click and impression events flow to Seekmodo for analytics and learning-to-rank."
-          - "Shadow-mode attribution captures competitor SERP clicks (v1.1.4+)."
-      - type: link
-        text: Integration guide and swap-point details
-        url: https://seekmodo.com/docs/connectors#zen-cart
+          - "Storefront search and typeahead use encapsulated same-origin endpoints. Direct web access to PHP files under <code>zc_plugins</code> returns 403."
+          - "Click events use signed short-lived nonces so casual visitors cannot forge another shopper's click history."
+          - "Telemetry uses pseudonymous session and network tokens. Do-not-personalize signals are propagated where supported."
+          - "Native search remains the fallback when the service times out, returns an authentication/quota response, or the circuit breaker opens."
+      - type: heading
+        level: 3
+        text: Shopper chat and tickets
+      - type: list
+        items:
+          - "Enable the widget only after pairing and configuring an LLM provider or hosted-chat entitlement."
+          - "The widget displays a privacy notice before the shopper's first message."
+          - "Chat transcripts are stored in the store database for merchant administration. Hosted mirror/analysis features are optional service behavior and are disabled or fail closed when the store is unpaired/unentitled."
+          - "Optional maintenance commands are plugin-local CLI scripts under <code>zc_plugins/SeekmodoAiChatbot/v1.1.2/tools/</code>; they refuse direct web execution."
 
   upgrade:
-    title: Upgrade
-    nav_label: Upgrade
+    title: Upgrade and uninstall
+    nav_label: Upgrade / uninstall
     blocks:
-      - type: paragraph
-        text: "The supported routine update path is the in-plugin Updates page (v1.0.7+)."
+      - type: heading
+        level: 3
+        text: Upgrade
       - type: steps
         steps:
-          - title: Open Seekmodo Updates
-            body: "Go to <strong>Tools → Seekmodo Updates</strong> in Zen Cart admin."
-          - title: Review available release
-            body: "The page pulls <code>seekmodo.com/plugins/manifest.json</code>, compares versions, and shows release notes."
-          - title: Apply update
-            body: "Click <strong>Apply update</strong>. The connector downloads the signed zip, verifies SHA-256 and ed25519 signature, backs up the current version, and installs the new tree."
-          - title: Roll back if needed
-            body: "The Updates page lists recent backups with a <strong>Roll back</strong> button (last 3 kept)."
+          - title: Download the complete new package
+            body: "Use the new Zen Cart Plugins Library release or the signed seekmodo.com release. The plugin does not update itself in the background."
+          - title: Upload through Plugin Manager
+            body: "Open <strong>Tools → Plugin Manager</strong>, upload the zip, and use the normal upgrade action for Seekmodo and then Seekmodo AI Chatbot when both are installed."
+          - title: Let legacy cleanup run
+            body: "Upgrades from pre-v1.3.115 remove marker-verified legacy endpoint copies, email-template copies, dashboard core edits, cron files, and .well-known artifacts created by old installers. Merchant-replaced or unknown files are left untouched."
+          - title: Review local settings and cron
+            body: "Because endpoints are now encapsulated, review any custom cron or rewrite rules you created manually. Replace old catalog-root script paths with the plugin-local paths shown in the Usage section or use the signed Seekmodo index trigger."
+      - type: heading
+        level: 3
+        text: Uninstall
+      - type: steps
+        steps:
+          - title: Disable shopper-facing use first
+            body: "If the store is live, set the connector mode to off or perform the uninstall during maintenance. This prevents shoppers from hitting search or chat while the plugins are being removed."
+          - title: Uninstall Seekmodo AI Chatbot
+            body: "In Plugin Manager, uninstall <strong>Seekmodo AI Chatbot</strong> first. Its uninstaller removes plugin-owned configuration, admin pages, transcript and inbound-dedupe tables, chat session caches, knowledge-base caches, rate-limit state, uploaded widget icons, and marker-verified legacy external copies."
+          - title: Uninstall Seekmodo
+            body: "Uninstall the main <strong>Seekmodo</strong> plugin. Its uninstaller removes connector configuration keys and groups, admin pages, runtime cache/log artifacts, and marker-verified legacy root endpoints, .well-known files, and old per-tenant cron files."
+          - title: Remove package files
+            body: "After both uninstall actions complete, remove <code>zc_plugins/Seekmodo/</code> and <code>zc_plugins/SeekmodoAiChatbot/</code> from the server if you do not intend to reinstall. Zen Cart's Plugin Manager does not delete the uploaded package tree itself."
+          - title: Remove operator-created integrations
+            body: "Manually remove any cron entries, web-server rewrite rules for <code>/.well-known/mcp.json</code>, firewall rules, or external Seekmodo/MCP settings that you created yourself. The plugin cannot distinguish those operator-created changes from unrelated server configuration."
       - type: callout
-        variant: info
-        title: Manual upgrade path
-        text: "If the Updates page cannot reach seekmodo.com, download the new zip from seekmodo.com/plugins, verify SHA-256, and re-upload via Plugin Manager."
-      - type: link
-        text: Connectors documentation — upgrade section
-        url: https://seekmodo.com/docs/connectors#zen-cart
+        variant: warning
+        title: Chat transcript retention choice
+        text: "The chatbot uninstall drops its transcript tables because they contain shopper messages and e-mail addresses. Export or archive them first if your store has a legal or support-retention requirement."
+      - type: heading
+        level: 3
+        text: Rollback
+      - type: paragraph
+        text: "To roll back, reinstall the previous complete package through Plugin Manager and restore a database backup if you need data removed by the new uninstaller. Do not mix endpoint files from different versions."
 
   troubleshooting:
     title: Troubleshooting
     nav_label: Troubleshooting
     blocks:
-      - type: paragraph
-        text: "Common issues and quick fixes. For deeper help, see the full troubleshooting guide or contact support@seekmodo.com."
       - type: heading
         level: 3
-        text: Search behaves the same after install
-      - type: paragraph
-        text: "Normal — the plugin defaults to <code>MODE=off</code>. Pair the store and flip mode to Active on admin.seekmodo.com."
-      - type: heading
-        level: 3
-        text: Connect to Seekmodo fails
+        text: Search still uses native results
       - type: list
         items:
-          - "<strong>Clock skew</strong> — run <code>date -u</code> and compare to mcp.seekmodo.com; fix NTP."
-          - "<strong>Missing sodium</strong> — install the PHP sodium extension; pairing cannot proceed without it."
-          - "<strong>Outbound blocked</strong> — test <code>curl -fsS https://mcp.seekmodo.com/v1/health</code> from the host."
-          - "<strong>Browser cookies</strong> — try pairing in a clean browser profile if VPN/proxy strips cookies."
+          - "Confirm the store is paired and <code>NUMINIX_SEEKMODO_MODE</code> is active or enforce in the local Connect page."
+          - "Confirm the initial catalog push completed and the service has indexed documents."
+          - "Check outbound HTTPS access to <code>mcp.seekmodo.com</code> and the local timeout/circuit-breaker state."
+          - "Review <code>logs/numinix_seekmodo.log</code> and <code>logs/numinix_seekmodo_indexer.log</code>."
       - type: heading
         level: 3
-        text: Log shows backend=native
-      - type: paragraph
-        text: "The gateway was bypassed — check mode is not off, verify APCu is loaded, and confirm outbound connectivity. Enable <code>NUMINIX_SEEKMODO_DEBUG=true</code> on admin.seekmodo.com for verbose logs."
+        text: Pairing or signed callbacks fail
+      - type: list
+        items:
+          - "Check server clock skew; signed requests have a short freshness window."
+          - "Confirm the PHP sodium, curl, and openssl extensions are loaded."
+          - "Re-pair if the tenant secret was rotated or the stored credentials are unauthorized."
       - type: heading
         level: 3
-        text: Domain lock / multi-environment
+        text: Direct plugin URLs return 403
       - type: paragraph
-        text: "Each tenant locks to one canonical storefront host. Dev/staging clones need their own tenant or a preview subdomain configured on admin.seekmodo.com."
+        text: "This is expected. Public functionality is reached through Zen Cart's encapsulated <code>index.php</code> routes, not by executing files inside <code>zc_plugins</code> directly. CLI maintenance scripts likewise return 403 under a web SAPI."
+      - type: heading
+        level: 3
+        text: Chat does not answer
+      - type: list
+        items:
+          - "Confirm the chatbot plugin is installed and enabled, pairing is valid, and the selected provider key or hosted entitlement is configured."
+          - "Check the browser console for blocked same-origin endpoint requests."
+          - "Check rate limiting after repeated tests; responses include Retry-After."
       - type: link
-        text: Full troubleshooting guide
+        text: Seekmodo troubleshooting documentation
         url: https://seekmodo.com/docs/zen-cart/troubleshooting
 
-  chat:
-    title: Shopper chat
-    nav_label: Chat
-    blocks:
-      - type: paragraph
-        text: "The same Seekmodo zip installs <strong>Seekmodo AI Chatbot</strong> beside the search connector. After Plugin Manager install + pairing, enable the chatbot, add your LLM key, and rebuild the Knowledge Base. The connector copies <code>chat_launcher</code> from the tenant snapshot into <code>SEEKMODO_AI_CHATBOT_LAUNCHER_JSON</code> (color, flair, one-time auto-open)."
-      - type: list
-        items:
-          - "Rebuild Knowledge Base in chatbot settings compiles define pages and visible EZ-pages into the markdown cache that kb_search reads."
-          - "Inbound mail, daily auto-archive, and nightly improvement drafts run from the chatbot plugin crons. Mail passwords stay in plugin configuration."
-          - "admin.seekmodo.com/chat (Inbox) uses the store HMAC endpoint published via tenant.snapshot when the chatbot is installed."
   support:
     title: Support
     nav_label: Support
     blocks:
       - type: paragraph
-        text: "Need help? Our team and documentation are available on seekmodo.com."
+        text: "For installation help, compatibility questions, security reports, or service support, use one of the following channels. Please include your Zen Cart version, PHP version, plugin version, and relevant log lines with secrets removed."
       - type: paragraph
         text: "<!-- SUPPORT_GRID -->"

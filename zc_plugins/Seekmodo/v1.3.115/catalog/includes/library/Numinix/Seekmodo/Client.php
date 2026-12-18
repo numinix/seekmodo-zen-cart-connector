@@ -1,6 +1,9 @@
 <?php
 
+
 namespace Numinix\Seekmodo;
+
+require_once dirname(__DIR__, 3) . '/functions/numinix_seekmodo_php74_polyfills.php';
 
 // Rotated append helper (procedural) — soft-require from functions/.
 if (!\function_exists('numinix_seekmodo_log_append')) {
@@ -100,20 +103,9 @@ class Client
     private const OVER_QUOTA_KEY = 'numinix.seekmodo.over_quota';
     private const OVER_QUOTA_TTL_S = 3600;
 
-    // v1.3.65 — unpaid-recovery plan. shouldPreferLocalSuggest()
-    // short-circuits BEFORE fromConfiguration()/RemoteConfig::pull()
-    // ever runs (see numinix_seekmodo_typeahead_lib.php), so once the
-    // sticky above is stamped, the periodic tenant.snapshot pull that
-    // would otherwise notice a resubscribe/trial-extend never fires
-    // again — the sticky is self-perpetuating until an operator (or
-    // the merchant, via the admin "Refresh snapshot" button) forces a
-    // pull. Cancelled / trial_expired rechecks stay daily; over_quota
-    // rechecks every 5 minutes (WordPress ConfigPullCron parity) so a
-    // billing-period reset resumes cloud Suggest without waiting out
-    // the sticky TTL or a merchant finding Refresh snapshot.
-    private const UNPAID_RECHECK_KEY = 'numinix.seekmodo.unpaid_recheck_at';
-    private const UNPAID_RECHECK_INTERVAL_S = 86400;
-    private const OVER_QUOTA_RECHECK_INTERVAL_S = 300;
+    // Background settings/billing pulls are intentionally disabled in the
+    // Plugins Library build; ordinary metered service responses clear or
+    // refresh this local state when the merchant uses the connector again.
 
     // v1.0.17 — gateway 4xx error codes that mean "this tenant is
     // unavailable, but the request itself is well-formed". When the
@@ -226,11 +218,10 @@ class Client
      * null when any required value is missing — callers MUST treat null
      * as "stay on the legacy path" rather than erroring out.
      *
-     * Remote-first: pulls the latest snapshot from the Seekmodo gateway
-     * (5-min APCu-cached) before reading the constants, so an operator
-     * flip on admin.seekmodo.com is reflected on the storefront within
-     * one cache window. Falls back silently to whatever the constants
-     * already hold when the gateway is unreachable.
+     * Plugins Library trust boundary: runtime behaviour is read only
+     * from merchant-local Zen Cart configuration. The client performs
+     * metered service calls only after local credentials exist; it never
+     * pulls or applies a remote settings snapshot on the storefront.
      */
     public static function fromConfiguration(): ?self
     {
@@ -243,15 +234,7 @@ class Client
         if ($url === '' || $tenant === '' || $secret === '') {
             return null;
         }
-        // Try a remote pull first. The pulled values are written through
-        // to TABLE_CONFIGURATION but the *constants* in the current
-        // request were defined at autoloader boot, so we use the pulled
-        // row directly when present and fall back to the constants only
-        // when the gateway is unavailable.
-        $remote = self::tryRemotePull($url, $tenant, $secret);
-        $rawMode = $remote['mode']
-            ?? strtolower(trim($cfg('NUMINIX_SEEKMODO_MODE', 'off')));
-        $rawMode = strtolower(trim((string) $rawMode));
+        $rawMode = strtolower(trim($cfg('NUMINIX_SEEKMODO_MODE', 'off')));
         // Resolve `active` through the procedural FSM helper if it's
         // loaded so $this->mode reflects the effective shadow|enforce.
         // Falls back to literal-mode normalization (which keeps
@@ -264,32 +247,17 @@ class Client
             $mode = self::normalizeMode($rawMode);
         }
         // v1.0.13 — split the historical single `timeout_ms` into
-        // search and index. Order of preference for each:
-        //
-        //   1. Gateway snapshot value for the specific bucket
-        //      (`search_timeout_ms` / `index_timeout_ms`).
-        //   2. Gateway snapshot's legacy `timeout_ms` (so a
-        //      stale-schema gateway that hasn't run the v7
-        //      migration still applies operator changes).
-        //   3. Local constant for the specific bucket
-        //      (NUMINIX_SEEKMODO_SEARCH_TIMEOUT_MS /
-        //      NUMINIX_SEEKMODO_INDEX_TIMEOUT_MS).
-        //   4. Local legacy constant NUMINIX_SEEKMODO_TIMEOUT_MS.
-        //   5. Hard-coded default.
-        $legacyTimeout = $remote['timeout_ms']
-            ?? $cfg('NUMINIX_SEEKMODO_TIMEOUT_MS', '');
-        $searchTimeout = (int) (
-            $remote['search_timeout_ms']
-            ?? $cfg('NUMINIX_SEEKMODO_SEARCH_TIMEOUT_MS', '')
-            ?: ($legacyTimeout !== '' ? $legacyTimeout : self::DEFAULT_SEARCH_TIMEOUT_MS)
-        );
-        $indexTimeout = (int) (
-            $remote['index_timeout_ms']
-            ?? $cfg('NUMINIX_SEEKMODO_INDEX_TIMEOUT_MS', '')
-            ?: self::DEFAULT_INDEX_TIMEOUT_MS
-        );
-        $debugRaw = $remote['debug']
-            ?? $cfg('NUMINIX_SEEKMODO_DEBUG', 'false');
+        // search and index. Both are merchant-local settings; the legacy
+        // shared timeout remains only as a compatibility fallback.
+        $legacyTimeout = trim($cfg('NUMINIX_SEEKMODO_TIMEOUT_MS', ''));
+        $searchTimeoutRaw = trim($cfg('NUMINIX_SEEKMODO_SEARCH_TIMEOUT_MS', ''));
+        if ($searchTimeoutRaw === '') {
+            $searchTimeoutRaw = $legacyTimeout;
+        }
+        $indexTimeoutRaw = trim($cfg('NUMINIX_SEEKMODO_INDEX_TIMEOUT_MS', ''));
+        $searchTimeout = (int) ($searchTimeoutRaw !== '' ? $searchTimeoutRaw : self::DEFAULT_SEARCH_TIMEOUT_MS);
+        $indexTimeout = (int) ($indexTimeoutRaw !== '' ? $indexTimeoutRaw : self::DEFAULT_INDEX_TIMEOUT_MS);
+        $debugRaw = $cfg('NUMINIX_SEEKMODO_DEBUG', 'false');
         $debug = is_bool($debugRaw)
             ? $debugRaw
             : strtolower((string) $debugRaw) === 'true';
@@ -304,30 +272,6 @@ class Client
             null,
             $indexTimeout
         );
-    }
-
-    /**
-     * Pull the gateway snapshot once. Returns the array on success or
-     * null when the helper class isn't loaded / gateway is unreachable.
-     *
-     * Wrapped in a try/catch because RemoteConfig is loaded by the
-     * library autoloader; in the rare boot order where it isn't
-     * present yet (uninstall path, unit tests) we want fromConfiguration
-     * to keep working off the local constants.
-     *
-     * @return array<string, mixed>|null
-     */
-    private static function tryRemotePull(string $url, string $tenant, string $secret): ?array
-    {
-        if (!class_exists(RemoteConfig::class)) {
-            return null;
-        }
-        try {
-            $rc = new RemoteConfig($url, $tenant, $secret);
-            return $rc->pull();
-        } catch (\Throwable $e) {
-            return null;
-        }
     }
 
     public function mode(): string
@@ -498,12 +442,12 @@ class Client
     /**
      * POST /v1/events.
      *
-     * @param array<string,mixed> $event {kind, keyword, products_id, position, ...}
+     * @param array<string,mixed> $event {event_type, keyword, product_id, position, ...}
      * @return array<string,mixed>|null
      */
     public function events(array $event): ?array
     {
-        return $this->call('/v1/events', $event, $this->searchTimeoutMs);
+        return $this->call('/v1/events', ['events' => [$event]], $this->searchTimeoutMs);
     }
 
     /**
@@ -1008,82 +952,8 @@ class Client
 
         $state = self::readSubscriptionState();
 
-        if ($state === self::SUB_STATE_OVER_QUOTA || $state === self::SUB_STATE_CANCELLED) {
-            self::maybeRecheckUnpaidState();
-            // A successful recheck clears the sticky above — re-read
-            // so a tenant that just came back doesn't lose one extra
-            // request to Enhanced Native before the flag catches up.
-            $state = self::readSubscriptionState();
-        }
-
         return $state === self::SUB_STATE_OVER_QUOTA
             || $state === self::SUB_STATE_CANCELLED;
-    }
-
-    /**
-     * Daily unpaid-recovery plan (2026-08). `shouldPreferLocalSuggest()`
-     * is the single choke point every suggest/typeahead surface calls
-     * BEFORE `Client::fromConfiguration()` / `RemoteConfig::pull()` ever
-     * run (see `numinix_seekmodo_typeahead_lib.php`), so once the
-     * over-quota / cancelled sticky above is stamped, nothing on the
-     * suggest path talks to the gateway again to notice a resubscribe
-     * or an operator trial extension — the sticky is otherwise
-     * self-perpetuating for its full TTL. Full search doesn't have
-     * this gap: it always calls `Client::search()` regardless of
-     * sticky, so the normal 2xx success path (above, `call()`) clears
-     * it on the very next attempt.
-     *
-     * Rate-limited to once per `UNPAID_RECHECK_INTERVAL_S` so a stuck
-     * tenant self-heals within about a day without spending a metered
-     * search/suggest call and without the merchant needing to find the
-     * admin "Refresh snapshot" button. Mirrors the same
-     * mark-active-and-clear-denial pair the 2xx success path performs,
-     * just triggered from a background snapshot pull instead of a
-     * metered response.
-     */
-    private static function maybeRecheckUnpaidState(): void
-    {
-        $interval = self::unpaidRecheckIntervalSeconds();
-        $last = self::cacheGet(self::UNPAID_RECHECK_KEY);
-        if (is_int($last) && (time() - $last) < $interval) {
-            return;
-        }
-        // Stamp the gate before doing any network work — even when
-        // RemoteConfig can't be built or the pull fails outright, we
-        // don't want to retry on every single storefront request
-        // until the interval elapses again.
-        self::cacheSet(self::UNPAID_RECHECK_KEY, time(), $interval);
-
-        if (!class_exists(RemoteConfig::class)) {
-            return;
-        }
-        $rc = RemoteConfig::fromConfiguration();
-        if ($rc === null) {
-            return;
-        }
-        // Bypass the 5-min APCu snapshot cache — we need billing state
-        // as of right now, not whatever was cached before the sticky
-        // was stamped (possibly hours or days ago).
-        $rc->invalidate();
-        self::applyBillingSnapshot($rc->pull());
-    }
-
-    /**
-     * Cancelled / trial_expired: once per day. over_quota: every 5
-     * minutes so a period reset heals without a full sticky TTL wait.
-     */
-    private static function unpaidRecheckIntervalSeconds(): int
-    {
-        $envelope = self::readOverQuotaEnvelope();
-        $code = is_array($envelope) ? (string) ($envelope['code'] ?? '') : '';
-        if ($code === self::SUB_STATE_OVER_QUOTA
-            || $code === 'over_quota_no_credits'
-            || $code === 'quota'
-        ) {
-            return self::OVER_QUOTA_RECHECK_INTERVAL_S;
-        }
-
-        return self::UNPAID_RECHECK_INTERVAL_S;
     }
 
     /**
@@ -1106,83 +976,6 @@ class Client
         $resetTs = strtotime($resetsAt);
         if ($resetTs !== false && $resetTs <= time()) {
             self::clearCloudSuggestDenial();
-        }
-    }
-
-    /**
-     * Shared write-through for both recovery paths: the background
-     * unpaid recheck above AND the admin "Refresh snapshot" button
-     * (`numinix_seekmodo_connect.php`'s `refresh` action). Both pull a
-     * fresh `tenant.snapshot`; this is the one place that turns
-     * `billing.status === 'active'` into an actual sticky clear so a
-     * merchant who clicks Refresh snapshot right after resubscribing
-     * gets the immediate recovery the billing UI promises, not just an
-     * updated `mode`/FSM row.
-     *
-     * `billing.status` tracks subscription *lifecycle*
-     * (active/trial_expired/paused/closed), not this period's metered
-     * request quota — an actively-paying tenant can still be
-     * `over_quota` right now, and `active` was already true the moment
-     * that 402 landed. So this clears cancelled/tenant-unavailable
-     * stickies immediately, and for a genuine `over_quota` sticky it
-     * soft-probes `/v1/suggest` (WordPress RemoteConfig parity): a 2xx
-     * clears via {@see pathClearsCloudSuggestDenial()}; a 402 refreshes
-     * the sticky TTL. Cost is at most one search token per recheck
-     * interval while denied.
-     *
-     * @param array<string, mixed>|null $row
-     * @return bool True when an active billing status cleared the sticky.
-     */
-    public static function applyBillingSnapshot(?array $row): bool
-    {
-        if (!is_array($row) || !isset($row['billing']) || !is_array($row['billing'])) {
-            return false;
-        }
-        $billingStatus = (string) ($row['billing']['status'] ?? '');
-        if ($billingStatus !== self::SUB_STATE_ACTIVE) {
-            return false;
-        }
-        self::cacheSet(self::SUBSCRIPTION_KEY, self::SUB_STATE_ACTIVE, self::SUBSCRIPTION_TTL_S);
-
-        $envelope = self::readOverQuotaEnvelope();
-        $code = is_array($envelope) ? (string) ($envelope['code'] ?? '') : '';
-        if ($code === self::SUB_STATE_OVER_QUOTA
-            || $code === 'over_quota_no_credits'
-            || $code === 'quota'
-        ) {
-            self::maybeClearExpiredOverQuotaSticky();
-            if (self::readOverQuotaEnvelope() === null) {
-                return true;
-            }
-            self::probeMeteredSuggestClear();
-
-            return self::readOverQuotaEnvelope() === null;
-        }
-        self::clearCloudSuggestDenial();
-
-        return true;
-    }
-
-    /**
-     * One cheap suggest round-trip while sticky-denied. Client 2xx on
-     * /v1/suggest clears the gate; 402 re-marks. Failures are
-     * swallowed — the next recheck interval retries.
-     */
-    private static function probeMeteredSuggestClear(): void
-    {
-        try {
-            $client = self::fromConfiguration();
-            if ($client === null) {
-                return;
-            }
-            $client->suggest([
-                'q' => '__seekmodo_probe__',
-                'limit' => 1,
-                'include_products' => false,
-                'include_keywords' => false,
-            ]);
-        } catch (\Throwable $e) {
-            // ignore — next recheck retries
         }
     }
 
@@ -1246,15 +1039,9 @@ class Client
     private const DENIAL_CODES = ['trial_expired', 'over_quota', 'paused', 'closed'];
 
     /**
-     * Daily unpaid-recovery plan (2026-08) Bugbot finding ("Quota
-     * guard misses widget stamps"): the browser-side stamp-cloud-denied
-     * endpoint used to hardcode `code=trial_expired` for every 402,
-     * including a genuine metered over_quota denial. applyBillingSnapshot()
-     * relies on that code to decide whether an active billing status may
-     * clear the sticky, so a mislabeled code silently defeats that guard.
-     * Centralized here (rather than duplicated in the router) so both the
-     * PHP-proxy path and the browser-stamp path validate against the same
-     * allowlist and share test coverage.
+     * Normalize denial codes from the browser-side stamp-cloud-denied
+     * endpoint and the PHP proxy path against the same allowlist. Unknown
+     * or missing codes collapse to the historical `trial_expired` bucket.
      */
     public static function normalizeDenialCode(?string $raw): string
     {

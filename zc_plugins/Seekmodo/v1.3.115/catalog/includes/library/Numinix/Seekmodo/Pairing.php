@@ -96,7 +96,7 @@ final class Pairing
             throw new \RuntimeException('install token does not match this store');
         }
         $exp = (int)$expRaw;
-        if ($exp > 0 && $exp < time()) {
+        if ($exp <= 0 || $exp < time()) {
             throw new \RuntimeException('install token expired');
         }
 
@@ -164,10 +164,8 @@ final class Pairing
      *
      *   1. Flip NUMINIX_SEEKMODO_MODE to 'enforce' locally so the
      *      observer routes search to the gateway on the very next
-     *      storefront request. This is overridden by the gateway's
-     *      tenant.snapshot pull within 5 min anyway, but having the
-     *      right local default avoids a "pair → 5 min of native
-     *      search → suddenly enforce" surprise.
+     *      storefront request. This remains merchant-local; the gateway
+     *      does not overwrite the setting later.
      *
      *   2. Fork a non-blocking initial catalog push. The pair
      *      callback runs from a server-to-server POST that the
@@ -178,14 +176,8 @@ final class Pairing
      *      <docroot>/logs/numinix_seekmodo_indexer.log so an
      *      operator can `tail -f` it for progress.
      *
-     *   3. Make a single best-effort GET to /v1/tenant.snapshot
-     *      (via RemoteConfig::pull) so the gateway records this
-     *      storefront's host in observed_domains_json. The
-     *      auto-default heuristic in TenantConfig\Store::ensure
-     *      will then pick that host as the locked_domain on the
-     *      NEXT pull, completing the round-trip. Failures here
-     *      are intentionally silent — a quiet gateway must NOT
-     *      4xx a successful pair.
+     * No post-pair settings snapshot pull is made. Pairing credentials and
+     * activation are enough; runtime settings remain merchant-local.
      *
      * Idempotent: running activate_after_pair() twice is safe.
      * The push-catalog fork is throttled by an APCu marker so a
@@ -195,39 +187,22 @@ final class Pairing
     {
         $report = [
             'mode_set' => false,
-            'ajax_search_disabled' => false,
             'first_push_forked' => false,
             'snapshot_pulled' => false,
             'errors' => [],
         ];
 
-        // 1. Flip local mode to enforce. The next remote-config pull
-        // (within 5 min, or sooner if an admin opens the Connect
-        // page and clicks "Refresh now") will overwrite this with
-        // whatever the gateway actually has. We intentionally also
-        // write NUMINIX_SEEKMODO_DEFAULT_MODE so the FSM's "what
-        // mode do I fall through to with no auto_state" answer is
-        // also `enforce` — otherwise the AutoPromoter would observe
-        // a few storefront calls in shadow and keep us there even
-        // though the gateway snapshot says enforce.
+        // 1. Flip local mode to enforce. We intentionally also write
+        // NUMINIX_SEEKMODO_DEFAULT_MODE so the FSM's "what mode do I fall
+        // through to with no auto_state" answer is also `enforce` —
+        // otherwise the AutoPromoter would observe a few storefront calls
+        // in shadow and keep us there. Both rows remain merchant-local.
         try {
             self::set_or_insert_config('NUMINIX_SEEKMODO_MODE', 'enforce');
             self::set_or_insert_config('NUMINIX_SEEKMODO_DEFAULT_MODE', 'enforce');
             $report['mode_set'] = true;
         } catch (\Throwable $e) {
             $report['errors'][] = 'mode_set: ' . $e->getMessage();
-        }
-
-        // 1b. If Numinix Ajax Auto Search Suggest is installed, turn it
-        // off. Seekmodo suggest replaces that jQuery UI autocomplete;
-        // leaving AJAX_SEARCH_ENABLED=true double-fires and the legacy
-        // ajax/ajax_search.php path fatals under ZC 2.x / PHP 8 when
-        // language packs are missing in the ajax bootstrap (NX-6103).
-        try {
-            $report['ajax_search_disabled'] = self::disable_legacy_ajax_search_suggest();
-        } catch (\Throwable $e) {
-            $report['ajax_search_disabled'] = false;
-            $report['errors'][] = 'ajax_search_disable: ' . $e->getMessage();
         }
 
         // 2. Fork an initial catalog push. The pusher inherits the
@@ -252,29 +227,8 @@ final class Pairing
             $report['errors'][] = 'first_push: ' . $e->getMessage();
         }
 
-        // 3. Best-effort tenant.snapshot pull so the gateway
-        // observes this storefront's host RIGHT NOW. This is
-        // what feeds the auto-default locked_domain heuristic.
-        // Wrapped in try/catch because RemoteConfig requires the
-        // same constants we just wrote — an autoloader oddity in
-        // a freshly-paired install where constants are still
-        // boot-defined values, not the new persisted values.
-        try {
-            $url = (string) ($claims['mcp_url'] ?? (defined('NUMINIX_SEEKMODO_URL') ? NUMINIX_SEEKMODO_URL : ''));
-            $tenant = (string) ($claims['sub'] ?? (defined('NUMINIX_SEEKMODO_TENANT_ID') ? NUMINIX_SEEKMODO_TENANT_ID : ''));
-            $secret = (string) ($claims['shared_secret'] ?? (defined('NUMINIX_SEEKMODO_SHARED_SECRET') ? NUMINIX_SEEKMODO_SHARED_SECRET : ''));
-            if ($url !== '' && $tenant !== '' && $secret !== '' && class_exists(RemoteConfig::class)) {
-                $rc = new RemoteConfig(rtrim($url, '/'), $tenant, $secret);
-                // Force a fresh pull (bypass APCu) so the call
-                // actually hits the gateway and triggers
-                // recordObservedDomain on the auth path.
-                $rc->invalidate();
-                $row = $rc->pull();
-                $report['snapshot_pulled'] = is_array($row);
-            }
-        } catch (\Throwable $e) {
-            $report['errors'][] = 'snapshot_pull: ' . $e->getMessage();
-        }
+        // No post-pair settings snapshot pull: pairing credentials and
+        // activation are enough; runtime settings remain merchant-local.
 
         return $report;
     }
@@ -857,36 +811,6 @@ final class Pairing
             return '';
         }
         return (string)$rs->fields['configuration_value'];
-    }
-
-    /**
-     * Turn off Numinix Ajax Auto Search Suggest when that plugin's
-     * AJAX_SEARCH_ENABLED row exists. UPDATE-only — never insert the
-     * key on stores that do not have the plugin.
-     */
-    private static function disable_legacy_ajax_search_suggest(): bool
-    {
-        global $db;
-        if (!isset($db) || !defined('TABLE_CONFIGURATION')) {
-            return false;
-        }
-        $key = 'AJAX_SEARCH_ENABLED';
-        $existsRs = $db->Execute(
-            "SELECT configuration_id, configuration_value FROM " . TABLE_CONFIGURATION
-            . " WHERE configuration_key = '" . zen_db_input($key) . "' LIMIT 1"
-        );
-        if ($existsRs->EOF) {
-            return false;
-        }
-        if ((string) $existsRs->fields['configuration_value'] === 'false') {
-            return true;
-        }
-        $db->Execute(
-            "UPDATE " . TABLE_CONFIGURATION
-            . " SET configuration_value = 'false', last_modified = NOW()"
-            . " WHERE configuration_key = '" . zen_db_input($key) . "'"
-        );
-        return true;
     }
 
     /**

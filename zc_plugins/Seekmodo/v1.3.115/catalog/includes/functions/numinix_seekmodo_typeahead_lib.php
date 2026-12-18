@@ -59,6 +59,7 @@
  * suggestions back to the original search log row).
  */
 
+require_once __DIR__ . '/numinix_seekmodo_shopper_lib.php';
 
 if (!function_exists('numinix_seekmodo_href_link_raw')) {
     /**
@@ -301,16 +302,17 @@ if (!function_exists('_numinix_seekmodo_typeahead_via_suggest')) {
         $payload['session_id'] = function_exists('_numinix_seekmodo_session_id')
             ? _numinix_seekmodo_session_id()
             : '';
-        if (isset($_SERVER['HTTP_USER_AGENT']) && $_SERVER['HTTP_USER_AGENT'] !== '') {
-            $payload['ua'] = substr((string)$_SERVER['HTTP_USER_AGENT'], 0, 512);
-        } else {
-            $payload['ua'] = '';
-        }
+        $payload['ua'] = function_exists('numinix_seekmodo_privacy_user_agent')
+            ? numinix_seekmodo_privacy_user_agent(isset($_SERVER['HTTP_USER_AGENT']) ? (string)$_SERVER['HTTP_USER_AGENT'] : '')
+            : '';
         $payload['ip'] = function_exists('_numinix_seekmodo_client_ip')
             ? _numinix_seekmodo_client_ip()
-            : (isset($_SERVER['REMOTE_ADDR']) ? (string)$_SERVER['REMOTE_ADDR'] : '');
-        if (!empty($_SERVER['HTTP_REFERER'])) {
-            $payload['referer'] = substr((string)$_SERVER['HTTP_REFERER'], 0, 255);
+            : (function_exists('numinix_seekmodo_privacy_ip_token') ? numinix_seekmodo_privacy_ip_token() : '');
+        $privacyReferer = function_exists('numinix_seekmodo_privacy_referer')
+            ? numinix_seekmodo_privacy_referer(isset($_SERVER['HTTP_REFERER']) ? (string)$_SERVER['HTTP_REFERER'] : '')
+            : '';
+        if ($privacyReferer !== '') {
+            $payload['referer'] = $privacyReferer;
         }
 
         // v1.0.16 (search-features-plan Sprint 5 PR 6) — per-shopper
@@ -458,16 +460,17 @@ if (!function_exists('_numinix_seekmodo_typeahead_via_search')) {
         $payload['session_id'] = function_exists('_numinix_seekmodo_session_id')
             ? _numinix_seekmodo_session_id()
             : '';
-        if (isset($_SERVER['HTTP_USER_AGENT']) && $_SERVER['HTTP_USER_AGENT'] !== '') {
-            $payload['ua'] = substr((string)$_SERVER['HTTP_USER_AGENT'], 0, 512);
-        } else {
-            $payload['ua'] = '';
-        }
+        $payload['ua'] = function_exists('numinix_seekmodo_privacy_user_agent')
+            ? numinix_seekmodo_privacy_user_agent(isset($_SERVER['HTTP_USER_AGENT']) ? (string)$_SERVER['HTTP_USER_AGENT'] : '')
+            : '';
         $payload['ip'] = function_exists('_numinix_seekmodo_client_ip')
             ? _numinix_seekmodo_client_ip()
-            : (isset($_SERVER['REMOTE_ADDR']) ? (string)$_SERVER['REMOTE_ADDR'] : '');
-        if (!empty($_SERVER['HTTP_REFERER'])) {
-            $payload['referer'] = substr((string)$_SERVER['HTTP_REFERER'], 0, 255);
+            : (function_exists('numinix_seekmodo_privacy_ip_token') ? numinix_seekmodo_privacy_ip_token() : '');
+        $privacyReferer = function_exists('numinix_seekmodo_privacy_referer')
+            ? numinix_seekmodo_privacy_referer(isset($_SERVER['HTTP_REFERER']) ? (string)$_SERVER['HTTP_REFERER'] : '')
+            : '';
+        if ($privacyReferer !== '') {
+            $payload['referer'] = $privacyReferer;
         }
 
         // v1.3.44 — exact model/sku filter for complete part tokens
@@ -1097,8 +1100,8 @@ if (!function_exists('_numinix_seekmodo_typeahead_items_from_suggest')) {
             _numinix_seekmodo_typeahead_attach_image_url($item, $pid, $doc);
             $items[] = $item;
         }
-        if (function_exists('numinix_seekmodo_catalog_partition_typeahead_items_live_stock')) {
-            $items = numinix_seekmodo_catalog_partition_typeahead_items_live_stock($items);
+        if (function_exists('numinix_seekmodo_catalog_apply_stock_policy_to_typeahead_items')) {
+            $items = numinix_seekmodo_catalog_apply_stock_policy_to_typeahead_items($items);
         }
         return $items;
     }
@@ -1182,6 +1185,9 @@ if (!function_exists('_numinix_seekmodo_typeahead_items')) {
             }
             _numinix_seekmodo_typeahead_attach_image_url($item, $pid, $doc);
             $items[] = $item;
+        }
+        if (function_exists('numinix_seekmodo_catalog_apply_stock_policy_to_typeahead_items')) {
+            $items = numinix_seekmodo_catalog_apply_stock_policy_to_typeahead_items($items);
         }
         return $items;
     }

@@ -185,16 +185,22 @@ $checks['H: fromConfiguration() uses direct.mcp.seekmodo.com']
 
 // Server-side call sites use the helper; public-host surfaces do not.
 $read = static fn (string $rel): string => (string) @file_get_contents($best . '/' . $rel);
-$remote = $read('catalog/includes/library/Numinix/Seekmodo/RemoteConfig.php');
-$checks['H: RemoteConfig HTTP call uses serverGatewayUrl()']
-    = str_contains($remote, 'Client::serverGatewayUrl($this->url) . self::ENDPOINT');
-$checks['H: RemoteConfig keeps the public url for the discovery file']
-    = str_contains($remote, '$this->url = $url;')
-    && str_contains($remote, "parse_url((string) \$this->url, PHP_URL_HOST)");
+// v1.3.115 removed the remote-settings channel, the dormant bot-check
+// client and the .well-known writer; they must stay absent.
+$removedSites = [
+    'catalog/includes/library/Numinix/Seekmodo/RemoteConfig.php',
+    'catalog/includes/functions/numinix_bot_check_client.php',
+    'catalog/includes/library/Numinix/Seekmodo/WellKnownWriter.php',
+    'catalog/includes/library/Numinix/Seekmodo/UpdateClient.php',
+    'catalog/includes/library/Numinix/Seekmodo/UpdateApplier.php',
+];
+foreach ($removedSites as $rel) {
+    $checks['H: ' . basename($rel) . ' removed from the plugin tree']
+        = !is_file($best . '/' . $rel);
+}
 $serverSites = [
     'catalog/includes/library/Numinix/Seekmodo/AdminApi.php',
     'catalog/numinix_seekmodo_push_restock.php',
-    'catalog/includes/functions/numinix_bot_check_client.php',
 ];
 foreach ($serverSites as $rel) {
     $checks['H: ' . basename($rel) . ' uses serverGatewayUrl()'] = str_contains($read($rel), 'serverGatewayUrl(');
@@ -203,7 +209,6 @@ $publicSites = [
     'catalog/includes/classes/observers/NuminixSeekmodoSuggestObserver.php',
     'catalog/includes/classes/observers/NuminixSeekmodoMcpDiscoveryObserver.php',
     'catalog/includes/init_includes/init_numinix_seekmodo_well_known.php',
-    'catalog/includes/library/Numinix/Seekmodo/WellKnownWriter.php',
     'catalog/includes/library/Numinix/Seekmodo/Pairing.php',
     'INSTALL/csp_seekmodo.php',
     'admin/numinix_seekmodo_connect.php',

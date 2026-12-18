@@ -13,7 +13,7 @@
         return;
     }
 
-    var ENDPOINT = 'numinix_seekmodo_recommend.php';
+    var ENDPOINT = (window.SeekmodoRecommendationsEndpoint || 'index.php?seekmodo_endpoint=recommend');
     var ROOT_CLASS = 'numinix-seekmodo-recommendations';
     var ROW_CLASS = 'numinix-seekmodo-recommendations__row';
     var ITEM_CLASS = 'numinix-seekmodo-recommendations__item';
@@ -168,7 +168,7 @@
             params.set('bundle_size', String(bundleSize));
         }
 
-        return ENDPOINT + '?' + params.toString();
+        return ENDPOINT + (ENDPOINT.indexOf('?') === -1 ? '?' : '&') + params.toString();
     }
 
     function renderItems(items) {

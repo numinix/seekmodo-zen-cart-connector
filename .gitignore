@@ -9,13 +9,10 @@ dist/
 vendor/
 composer.lock
 
-# Vendored SDK files inside the per-version plugin tree are produced
-# by `tools/build_release.py vendor_sdk()` and live alongside the
-# .gitkeep that pins the directory. They get bundled into the release
-# zip but should not be checked in (they'd lock us to one SDK version
-# and bloat git history with every SDK release).
-zc_plugins/Seekmodo/v*/catalog/includes/library/Numinix/SeekmodoSdk/*
-!zc_plugins/Seekmodo/v*/catalog/includes/library/Numinix/SeekmodoSdk/.gitkeep
+# The small PHP 7.4-compatible SDK subset inside the per-version plugin
+# tree is committed deliberately: Zen Cart Plugins Library packages must be
+# complete reviewable payloads and cannot depend on a Composer/network fetch
+# at build time. Do not add broad ignores for Numinix/SeekmodoSdk here.
 
 # OS
 .DS_Store

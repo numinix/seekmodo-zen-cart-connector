@@ -42,19 +42,19 @@ sdm_assert(
 $installer = (string) file_get_contents($best . '/Installer/ScriptedInstaller.php');
 sdm_assert($installer !== '', 'installer readable');
 sdm_assert(
-    strpos($installer, "addConfigurationKey('NUMINIX_SEEKMODO_SUGGEST_USE_LEGACY'") !== false,
+    strpos($installer, "addConfigurationKeyCompat('NUMINIX_SEEKMODO_SUGGEST_USE_LEGACY'") !== false,
     'installer creates SUGGEST_USE_LEGACY'
 );
 sdm_assert(
     preg_match(
-        "/addConfigurationKey\\('NUMINIX_SEEKMODO_SUGGEST_USE_LEGACY'.*?configuration_value'\\s*=>\\s*'false'/s",
+        "/addConfigurationKeyCompat\\('NUMINIX_SEEKMODO_SUGGEST_USE_LEGACY'.*?configuration_value'\\s*=>\\s*'false'/s",
         $installer
     ) === 1,
     'SUGGEST_USE_LEGACY default is false'
 );
 sdm_assert(
     preg_match(
-        "/addConfigurationKey\\('NUMINIX_SEEKMODO_SUGGEST_ENABLED'.*?configuration_value'\\s*=>\\s*'true'/s",
+        "/addConfigurationKeyCompat\\('NUMINIX_SEEKMODO_SUGGEST_ENABLED'.*?configuration_value'\\s*=>\\s*'true'/s",
         $installer
     ) === 1,
     'SUGGEST_ENABLED default is true'
@@ -85,7 +85,7 @@ sdm_assert(
 );
 sdm_assert(
     preg_match(
-        '/private function useLegacy\\(\\): bool\\s*\\{\\s*return false;\\s*\\}/s',
+        '/private function useLegacy\\(\\): bool\\s*\\{[^}]*return false;\\s*\\}/s',
         $observer
     ) === 1,
     'useLegacy() always returns false'

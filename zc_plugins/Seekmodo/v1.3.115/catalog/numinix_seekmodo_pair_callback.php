@@ -17,10 +17,23 @@
 
 declare(strict_types=1);
 
+// Public endpoint implementations are include-only. Zen Cart's
+// encapsulated index.php dispatcher defines this constant before
+// requiring the file; direct execution under zc_plugins is forbidden
+// so non-Apache hosts cannot bypass dispatcher routing/hardening.
+if (!defined('NUMINIX_SEEKMODO_ENCAPSULATED_ENDPOINT')) {
+    http_response_code(403);
+    header('Content-Type: application/json; charset=utf-8');
+    echo json_encode(['ok' => false, 'error' => 'direct_endpoint_access_forbidden']);
+    return;
+}
+
+
 // v1.0.22: see numinix_seekmodo_suggest.php for the why — resolve
 // `includes/application_top.php` via __DIR__ so the shim works whether
 // it's served from the live catalog root or the plugin's versioned
 // dir under `/catalog/zc_plugins/Seekmodo/v<version>/catalog/`.
+if (!defined('IS_ADMIN_FLAG')) {
 $applicationTopCandidates = [
     __DIR__ . '/includes/application_top.php',
     __DIR__ . '/../../../../includes/application_top.php',
@@ -44,9 +57,9 @@ if ($catalogRoot !== '' && is_dir($catalogRoot)) {
     chdir($catalogRoot);
 }
 require $applicationTopPath;
+}
 
 use Numinix\Seekmodo\Pairing;
-use Numinix\Seekmodo\WellKnownWriter;
 
 // v1.3.24 — Zen Cart 1.5.7 / file-only installs often boot application_top
 // without merging zc_plugins auto_loaders. Load catalog init explicitly so
@@ -111,11 +124,10 @@ try {
 
 // v1.0.13 — activate the connector immediately after pairing so
 // the storefront is searchable without a separate operator step.
-// Forks an initial catalog push, flips local mode to enforce, and
-// makes one tenant.snapshot pull so the gateway records this
-// host. Best-effort: a failure here is logged but does NOT 4xx
-// the pair (credentials are already persisted; the connector
-// will heal itself within the 5-min remote-config TTL).
+// Forks an initial catalog push and flips local mode to enforce.
+// Best-effort: a failure here is logged but does NOT 4xx the pair
+// (credentials are already persisted). No remote settings snapshot is
+// pulled; runtime settings remain merchant-local.
 $activation = ['mode_set' => false, 'first_push_forked' => false, 'snapshot_pulled' => false, 'errors' => ['skipped (activate_after_pair threw)']];
 try {
     $activation = Pairing::activate_after_pair($claims);
@@ -124,34 +136,11 @@ try {
     $activation['errors'][] = $e->getMessage();
 }
 
-// Sprint 14 PR 4 (v1.0.12) — drop the static `.well-known/mcp.json`
-// discovery file on disk immediately, so AI agents can find the
-// gateway endpoint the moment Connect finishes. Best-effort; pair
-// success is the load-bearing outcome of this callback so a writer
-// failure must not 400 the pair.
-$wellKnownResults = [];
-try {
-    $gatewayHost = '';
-    if (!empty($claims['mcp_url'])) {
-        $h = (string) parse_url((string) $claims['mcp_url'], PHP_URL_HOST);
-        if ($h !== '') {
-            $gatewayHost = $h;
-        }
-    }
-    $wellKnownResults = WellKnownWriter::writeFor(
-        (string) ($claims['sub'] ?? ''),
-        $gatewayHost
-    );
-} catch (\Throwable $e) {
-    error_log('[seekmodo-pair-callback] well-known writer threw: ' . $e->getMessage());
-}
-
 http_response_code(200);
 echo json_encode([
     'ok' => true,
     'platform' => 'zen-cart',
     'tenant_id' => $claims['sub'] ?? null,
-    'well_known_mcp_json' => $wellKnownResults,
     // v1.0.13 — surface the activation report so the
     // marketing-site /connect page can show "Search live in 1-2
     // minutes" with a confidence indicator. Not load-bearing.

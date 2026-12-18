@@ -1,4 +1,6 @@
 <?php
+
+require_once __DIR__ . '/../functions/numinix_seekmodo_php74_polyfills.php';
 /**
  * Boot the Numinix Seekmodo connector on the catalog (storefront) side.
  *
@@ -84,17 +86,17 @@ spl_autoload_register(static function (string $class): void {
     // Two prefixes live under library/Numinix/:
     //
     //   - `Numinix\Seekmodo\*`    -> library/Numinix/Seekmodo/*
-    //     The ZC-platform-coupled classes that have shipped since
-    //     v1.0.0 (Client, Pairing, RemoteConfig, AutoPromoter,
-    //     ApcuCircuitBreakerStore, EnvProbe, PromotionStore,
-    //     UpdateApplier, UpdateClient, WellKnownWriter).
+    //     The ZC-platform-coupled runtime classes (Client, Pairing,
+    //     AutoPromoter, circuit-breaker storage, diagnostics, and the
+    //     promotion store). The removed self-update and remote-config
+    //     machinery is intentionally not present.
     //
     //   - `Numinix\SeekmodoSdk\*` -> library/Numinix/SeekmodoSdk/*
-    //     The shared numinix/seekmodo-connector SDK (PSR-4 root
-    //     Numinix\SeekmodoSdk\). Vendored at *build* time by
-    //     tools/build_release.py via composer install --no-dev — at
-    //     runtime the plugin is composer-free and the directory is
-    //     just plain PHP files this autoloader picks up.
+    //     A deliberately small PHP 7.4-compatible subset of the shared
+    //     numinix/seekmodo-connector SDK (PSR-4 root Numinix\SeekmodoSdk\).
+    //     The subset is committed into this tree for reproducible Plugins
+    //     Library builds; runtime is composer-free and the full PHP 8-only
+    //     SDK is not shipped.
     //
     // Resolving paths relative to this init script keeps the plugin
     // self-contained — no copies under DIR_FS_CATALOG/includes/library/
@@ -126,7 +128,7 @@ spl_autoload_register(static function (string $class): void {
     }
 });
 
-// Procedural helpers — same naming convention as numinix_bot_check_client.php.
+// Procedural helpers loaded from the plugin-local functions directory.
 // All files live INSIDE the plugin tree so the connector is fully
 // self-contained (no copies needed under DIR_FS_CATALOG/includes/functions).
 // Load order:
@@ -149,6 +151,7 @@ foreach ([
     // no side effects, so loading it on every storefront boot adds
     // negligible cost.
     'numinix_seekmodo_locked_domain.php',
+    'numinix_seekmodo_endpoint_lib.php',
     'numinix_seekmodo_client.php',
     // v1.0.16 (search-features-plan Sprint 5 PR 6) — shopper context
     // helpers (sm_pid cookie, Do-Not-Personalize header, customer_id
@@ -173,18 +176,6 @@ foreach ([
     'numinix_seekmodo_catalog_doc_lib.php',
     'numinix_seekmodo_indexer_lib.php',
     'numinix_seekmodo_events_lib.php',
-    // v1.0.6 (P1-14 Phase B) — vendored bot-check client. Reads
-    // NUMINIX_BOT_CHECK_BACKEND (default 'legacy') and routes
-    // classify / nonce.issue / nonce.verify either at the standalone
-    // bot-check.numinix.com service or at the gateway's
-    // BotCheck\* tools when set to 'gateway'. Every helper inside
-    // is wrapped in `if (!function_exists(...))` so legacy tenants
-    // that still ship a sibling copy under DIR_FS_CATALOG/includes/
-    // functions/ keep working unchanged — the first copy loaded
-    // wins. RemoteConfig::writeThrough mirrors the gateway snapshot's
-    // `bot_check_backend` field into NUMINIX_BOT_CHECK_BACKEND so
-    // operators can flip the backend from admin.seekmodo.com.
-    'numinix_bot_check_client.php',
 ] as $helper) {
     $path = $pluginFns . $helper;
     if (is_file($path)) {
@@ -204,30 +195,3 @@ if (!defined('NUMINIX_SEEKMODO_SUGGEST_ENABLED')) {
 if (!defined('NUMINIX_SEEKMODO_SUGGEST_USE_LEGACY')) {
     define('NUMINIX_SEEKMODO_SUGGEST_USE_LEGACY', 'false');
 }
-
-// NX-6103 / legacy Ajax Auto Search Suggest: when Seekmodo owns search,
-// short-circuit Numinix `ajax/ajax_search.php` so residual clients and
-// bots do not fatal on missing ZC 2.x language constants in that ajax
-// bootstrap (ERROR_AT_LEAST_ONE_INPUT / NAVBAR_TITLE_1). Match only
-// ajax_search.php — not ajax_search_log.php (click beacon).
-(static function (): void {
-    if (!function_exists('numinix_seekmodo_enabled') || !numinix_seekmodo_enabled()) {
-        return;
-    }
-    $script = isset($_SERVER['SCRIPT_NAME']) ? (string) $_SERVER['SCRIPT_NAME'] : '';
-    $scriptBase = basename(str_replace('\\', '/', $script));
-    if ($scriptBase !== 'ajax_search.php') {
-        $uri = isset($_SERVER['REQUEST_URI']) ? (string) $_SERVER['REQUEST_URI'] : '';
-        $uriPath = parse_url($uri, PHP_URL_PATH);
-        $uriBase = is_string($uriPath) ? basename($uriPath) : '';
-        if ($uriBase !== 'ajax_search.php') {
-            return;
-        }
-    }
-    if (!headers_sent()) {
-        header('HTTP/1.1 200 OK');
-        header('Content-Type: application/json; charset=utf-8');
-    }
-    echo '[]';
-    exit;
-})();

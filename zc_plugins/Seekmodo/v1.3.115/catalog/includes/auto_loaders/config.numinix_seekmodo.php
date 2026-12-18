@@ -39,6 +39,22 @@ $autoLoadConfig[80][] = [
     'loadFile' => 'init_numinix_seekmodo.php',
 ];
 
+// Click beacon fields are captured immediately before init_sanitize.php (96)
+// so core product-url canonicalization cannot swallow them. This script only
+// normalizes/captures; it never dispatches or exits.
+$autoLoadConfig[95][] = [
+    'autoType' => 'init_script',
+    'loadFile' => 'init_numinix_seekmodo_endpoint_presanitize.php',
+];
+
+// Encapsulated public endpoints run after the core catalog bootstrap
+// (sanitize, language, template, currencies, customer/cart state) and before
+// headers/page rendering. They replace the legacy catalog-root shims.
+$autoLoadConfig[179][] = [
+    'autoType' => 'init_script',
+    'loadFile' => 'init_numinix_seekmodo_endpoints.php',
+];
+
 // Cart telemetry must attach before init_cart_handler (140).
 $autoLoadConfig[135][] = [
     'autoType' => 'class',

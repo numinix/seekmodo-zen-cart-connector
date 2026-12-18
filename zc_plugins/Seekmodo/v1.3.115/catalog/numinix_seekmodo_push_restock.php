@@ -363,14 +363,22 @@ while (true) {
         $orderedAt = (string) ($header['date_purchased'] ?? '');
         try {
             $orderedAt = (new DateTimeImmutable($orderedAt))->format('c');
-        } catch (Throwable) {
+        } catch (Throwable $e) {
             $ordersSkipped++;
             continue;
         }
+        $orderToken = function_exists('numinix_seekmodo_order_token')
+            ? numinix_seekmodo_order_token((int) $oid)
+            : 'zco_' . substr(hash('sha256', 'zen-cart-order||' . (int) $oid), 0, 32);
+        $customerToken = $customerId > 0
+            ? (function_exists('numinix_seekmodo_customer_token')
+                ? numinix_seekmodo_customer_token($customerId)
+                : 'zcc_' . substr(hash('sha256', 'zen-cart-customer||' . $customerId), 0, 32))
+            : '';
         $batch[] = [
-            'order_id' => (string) $oid,
+            'order_id' => $orderToken,
             'ordered_at' => $orderedAt,
-            'customer_key' => $customerId > 0 ? hash('sha256', (string) $customerId) : null,
+            'customer_key' => $customerToken !== '' ? $customerToken : null,
             'include_in_demand' => true,
             'lines' => $orderLines,
         ];

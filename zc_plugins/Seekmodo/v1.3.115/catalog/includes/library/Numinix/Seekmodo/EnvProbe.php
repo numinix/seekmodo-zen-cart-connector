@@ -10,14 +10,10 @@ namespace Numinix\Seekmodo;
  * Cheap enough to call on every admin page render (the sodium check
  * in `numinix_seekmodo_connect.php` has the same posture).
  *
- * Two consumers:
- *   - `admin/numinix_seekmodo_connect.php` — drives the "APCu missing"
- *     warning banner and the Diagnostics panel so a self-hosted
- *     merchant who's never seen our docs can self-serve a fix.
- *   - `RemoteConfig::push()` (v1.0.19+) — ships the env map up to
- *     the gateway on every FSM snapshot push, so support can see
- *     degraded tenants from `admin.seekmodo.com` without waiting
- *     for the merchant to look at their Connect page.
+ * Sole consumer: `admin/numinix_seekmodo_connect.php`, where it drives
+ * the "APCu missing" warning banner and the Diagnostics panel so a
+ * self-hosted merchant can self-serve a fix. The map is rendered locally
+ * in admin and is never transmitted to Seekmodo.
  *
  * PHP 7.4-compatible: only baseline `function_exists` /
  * `extension_loaded` / `phpversion`. No enums, readonly, constructor
@@ -57,7 +53,6 @@ final class EnvProbe
      *   - mysqli_loaded     bool
      *   - intl_loaded       bool   (used for IDN -> ASCII canonicalisation)
      *   - json_loaded       bool   (PHP 8 always; defensive for stripped 7.4 builds)
-     *   - server_time_unix  int    (lets the gateway compute clock skew when this map is pushed)
      *
      * @return array<string, mixed>
      */
@@ -113,7 +108,6 @@ final class EnvProbe
             'mysqli_loaded'    => extension_loaded('mysqli'),
             'intl_loaded'      => function_exists('idn_to_ascii'),
             'json_loaded'      => function_exists('json_encode'),
-            'server_time_unix' => time(),
         ];
     }
 

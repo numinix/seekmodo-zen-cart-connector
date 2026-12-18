@@ -24,12 +24,6 @@ if (!function_exists('numinix_seekmodo_ensure_admin_pages')) {
         if (!defined('BOX_TOOLS_NUMINIX_SEEKMODO_CONNECT')) {
             define('BOX_TOOLS_NUMINIX_SEEKMODO_CONNECT', 'Connect to Seekmodo');
         }
-        if (!defined('FILENAME_NUMINIX_SEEKMODO_UPDATES')) {
-            define('FILENAME_NUMINIX_SEEKMODO_UPDATES', 'numinix_seekmodo_updates');
-        }
-        if (!defined('BOX_TOOLS_NUMINIX_SEEKMODO_UPDATES')) {
-            define('BOX_TOOLS_NUMINIX_SEEKMODO_UPDATES', 'Seekmodo Updates');
-        }
 
         $pages = [
             [
@@ -40,15 +34,6 @@ if (!function_exists('numinix_seekmodo_ensure_admin_pages')) {
                 'menu_key' => 'tools',
                 'display_on_menu' => 'Y',
                 'sort_order' => 500,
-            ],
-            [
-                'page_key' => 'numinixSeekmodoUpdates',
-                'language_key' => 'BOX_TOOLS_NUMINIX_SEEKMODO_UPDATES',
-                'main_page' => 'FILENAME_NUMINIX_SEEKMODO_UPDATES',
-                'page_params' => '',
-                'menu_key' => 'tools',
-                'display_on_menu' => 'Y',
-                'sort_order' => 510,
             ],
         ];
 

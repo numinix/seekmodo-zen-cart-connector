@@ -25,7 +25,7 @@ function check(bool $ok, string $what): void
 // --- Signed trigger -----------------------------------------------------
 
 $tenant = 'jlew-00e070bd';
-$secret = str_repeat('ab', 32);
+$secret = bin2hex(random_bytes(32));
 $now = 1796760000;
 $calls = [];
 $fork = static function (string $script, array $args) use (&$calls): array {
@@ -45,6 +45,11 @@ $send = static function (array $body, array $overrides = []) use ($tenant, $secr
 
 $r = $send(['action' => 'full', 'ts' => $now]);
 check($r['status'] === 202 && $calls === [['numinix_seekmodo_push_catalog.php', []]], 'scheduled full push forks push_catalog without --ack-quota');
+
+$callsBeforeReplay = $calls;
+$r = $send(['action' => 'full', 'ts' => $now]);
+check($r['status'] === 202 && !empty($r['body']['deduplicated']) && $calls === $callsBeforeReplay, 'an exact signed replay inside the freshness window is deduplicated');
+$calls = [];
 
 $calls = [];
 $r = $send(['action' => 'full', 'ts' => $now, 'ack_quota' => true]);
@@ -78,35 +83,28 @@ check($r['status'] === 405, 'GET is refused');
 $r = IndexTrigger::handle('POST', '{}', [], '', '', $fork, $now);
 check($r['status'] === 503 && $r['body']['error'] === 'not_paired', 'an unpaired store refuses');
 
-$r = $send(['action' => 'full', 'ts' => $now], ['fork' => static fn (): array => ['forked' => false, 'err' => 'shell_exec disabled in php.ini']]);
+$calls = [];
+$r = $send(['action' => 'full', 'ts' => $now + 10], ['fork' => static fn (): array => ['forked' => false, 'err' => 'shell_exec disabled in php.ini']]);
 check($r['status'] === 503 && $r['body']['detail'] === 'shell_exec disabled in php.ini', 'a fork failure reports why');
+$r = $send(['action' => 'full', 'ts' => $now + 10]);
+check($r['status'] === 202 && empty($r['body']['deduplicated']) && $calls === [['numinix_seekmodo_push_catalog.php', []]], 'a failed fork releases the replay claim so the gateway retry can run');
 
-// --- Catalog-root scripts hand off to the newest plugin copy ---------------
+// --- Encapsulated CLI contract ----------------------------------------------
 
-$php = PHP_BINARY;
-$root = sys_get_temp_dir() . '/sm_root_' . bin2hex(random_bytes(4));
-foreach (['v1.3.9', 'v1.3.10'] as $v) {
-    @mkdir("$root/zc_plugins/Seekmodo/$v/catalog", 0775, true);
-    foreach (['numinix_seekmodo_push_catalog.php', 'numinix_seekmodo_index_delta.php', 'numinix_seekmodo_reconcile_cron.php'] as $s) {
-        // Declare the real script's functions, so a hand-off that loads both
-        // copies into one process fails here the way it would on a store.
-        preg_match_all('/^function (\w+)\(/m', (string) file_get_contents("$tree/catalog/$s"), $fns);
-        $decls = implode('', array_map(static fn (string $f): string => "function $f() {}\n", $fns[1]));
-        file_put_contents("$root/zc_plugins/Seekmodo/$v/catalog/$s", "<?php\n{$decls}echo '$v ' . implode(' ', array_slice(\$argv, 1)); exit(7);");
-    }
+// Pre-v1.3.115 installers copied CLI scripts into the web root, where a
+// missing include could accidentally expose them. The Plugins Library
+// build keeps the scripts inside zc_plugins and protects every one with
+// an unconditional CLI guard. The installer must not recreate root shims.
+foreach (['numinix_seekmodo_push_catalog.php', 'numinix_seekmodo_index_delta.php'] as $s) {
+    $src = (string) file_get_contents("$tree/catalog/$s");
+    check(strpos($src, 'numinix_seekmodo_require_cli') !== false || strpos($src, "PHP_SAPI !== 'cli'") !== false, "$s has a CLI-only guard");
+    check(strpos($src, 'NUMINIX_SEEKMODO_ENCAPSULATED_ENDPOINT') === false, "$s is a CLI script, not an encapsulated web endpoint");
 }
-foreach (['numinix_seekmodo_push_catalog.php', 'numinix_seekmodo_index_delta.php', 'numinix_seekmodo_reconcile_cron.php'] as $s) {
-    copy("$tree/catalog/$s", "$root/$s");
-    $out = [];
-    exec(escapeshellarg($php) . ' ' . escapeshellarg("$root/$s") . ' --dry-run 2>&1', $out, $code);
-    // v1.3.10 sorts after v1.3.9 only with natural ordering.
-    check(implode("\n", $out) === 'v1.3.10 --dry-run' && $code === 7, "$s hands off to v1.3.10 with argv and exit code (got: " . implode(' ', $out) . " / $code)");
-}
-array_map('unlink', glob("$root/zc_plugins/Seekmodo/*/catalog/*.php"));
-$out = [];
-exec(escapeshellarg($php) . ' ' . escapeshellarg("$root/numinix_seekmodo_index_delta.php") . ' 2>&1', $out, $code);
-check($code === 2, 'a root script with no plugin copy exits 2');
-exec('rm -rf ' . escapeshellarg($root));
+$cronRenderer = (string) file_get_contents("$tree/catalog/tools/render_indexer_cron.php");
+check(strpos($cronRenderer, "PHP_SAPI !== 'cli'") !== false, 'render_indexer_cron.php has an unconditional CLI-only fallback');
+$installer = (string) file_get_contents("$tree/Installer/ScriptedInstaller.php");
+check(strpos($installer, 'copy(') === false, 'installer does not copy endpoint or CLI files outside zc_plugins');
+check(strpos($installer, 'numinix_seekmodo_reconcile_cron.php') !== false, 'installer cleans legacy cron shim copies when marker-owned');
 
 // --- Catalog Sync health row ------------------------------------------------
 

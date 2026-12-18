@@ -20,10 +20,8 @@ if (!function_exists('numinix_seekmodo_log_append')) {
  *
  * Tenant kill-switch lives at
  * <code>NUMINIX_SEEKMODO_CATEGORY_REDIRECT_ENABLED</code>; default
- * 'true'. Mirrored from the gateway tenant snapshot's
- * `category_redirect_enabled` field by RemoteConfig::writeThrough, so
- * an operator can flip the feature off from admin.seekmodo.com without
- * a redeploy.
+ * 'true'. This is a merchant-local Zen Cart configuration value and is
+ * not remote-controlled.
  *
  * Wiring: NuminixSeekmodoObserver hooks
  * <code>NOTIFY_HEADER_START_ADVANCED_SEARCH_RESULTS</code> (fires as

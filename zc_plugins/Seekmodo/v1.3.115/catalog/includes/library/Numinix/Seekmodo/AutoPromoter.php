@@ -231,13 +231,10 @@ final class AutoPromoter
     }
 
     /**
-     * Best-effort push of the current FSM snapshot up to the gateway
-     * via tenant.snapshot. Called on every state change; the indexer
-     * cron also calls this once per run via pushSnapshot() so the
-     * admin UI's ConnectorStatusCard stays fresh between transitions.
-     *
-     * Failures are swallowed — gateway-down should never break the
-     * storefront's hot path.
+     * Compatibility hook for older indexer call sites. The Plugins
+     * Library build keeps FSM state merchant-local and does not push
+     * tenant snapshots to the gateway. The method intentionally returns
+     * false without network I/O; storefront hot paths are unaffected.
      */
     public function pushSnapshot(string $reason = 'periodic', array $extra = []): bool
     {
@@ -246,58 +243,10 @@ final class AutoPromoter
 
     private function pushSnapshotToGateway(string $reason, array $extra = []): bool
     {
-        if (!class_exists(RemoteConfig::class)) {
-            return false;
-        }
-        $rc = RemoteConfig::fromConfiguration();
-        if ($rc === null) {
-            return false;
-        }
-        $snap = $this->snapshot();
-        $stateSinceIso = $snap['state_since_epoch'] > 0
-            ? gmdate('c', (int) $snap['state_since_epoch'])
-            : null;
-        try {
-            $payload = [
-                'auto_state'       => (string) $snap['state'],
-                'auto_state_since' => $stateSinceIso,
-                'auto_history'     => $snap['history'],
-                'observed_count'   => (int) ($snap['counters']['observed'] ?? 0),
-                'errors_count'     => (int) ($snap['counters']['errors'] ?? 0),
-            ];
-            if (defined('NUMINIX_SEEKMODO_LAST_FULL_PUSH_AT')) {
-                $payload['last_full_push_at'] = (int) NUMINIX_SEEKMODO_LAST_FULL_PUSH_AT;
-            }
-            if (defined('NUMINIX_SEEKMODO_LAST_FULL_PUSH_DURATION_S')) {
-                $payload['last_full_push_duration_s'] = (int) NUMINIX_SEEKMODO_LAST_FULL_PUSH_DURATION_S;
-            }
-            if (defined('NUMINIX_SEEKMODO_LAST_FULL_PUSH_DOC_COUNT')) {
-                $payload['last_full_push_doc_count'] = (int) NUMINIX_SEEKMODO_LAST_FULL_PUSH_DOC_COUNT;
-            }
-            if ($extra !== []) {
-                foreach ($extra as $key => $value) {
-                    $payload[$key] = $value;
-                }
-            }
-            // v1.3.113 — publish the catalog index trigger so Seekmodo
-            // can schedule full and delta pushes without a store cron.
-            if (!array_key_exists('index_trigger', $payload) && class_exists(IndexTrigger::class)) {
-                $trigger = IndexTrigger::snapshotPayload();
-                if ($trigger !== null) {
-                    $payload['index_trigger'] = $trigger;
-                }
-            }
-            // Cloud Inbox — publish chatbot HMAC endpoint when installed.
-            if (!array_key_exists('inbox', $payload) && class_exists(InboxProbe::class)) {
-                $inbox = InboxProbe::current();
-                if (is_array($inbox) && $inbox !== []) {
-                    $payload['inbox'] = $inbox;
-                }
-            }
-            return $rc->push($payload);
-        } catch (\Throwable $e) {
-            return false;
-        }
+        // Remote status/setting pushes are disabled in the Plugins Library
+        // build. The state machine remains fully local.
+        unset($reason, $extra);
+        return false;
     }
 
     public function snapshot(): array

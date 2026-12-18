@@ -49,10 +49,23 @@
 
 declare(strict_types=1);
 
+// Public endpoint implementations are include-only. Zen Cart's
+// encapsulated index.php dispatcher defines this constant before
+// requiring the file; direct execution under zc_plugins is forbidden
+// so non-Apache hosts cannot bypass dispatcher routing/hardening.
+if (!defined('NUMINIX_SEEKMODO_ENCAPSULATED_ENDPOINT')) {
+    http_response_code(403);
+    header('Content-Type: application/json; charset=utf-8');
+    echo json_encode(['ok' => false, 'error' => 'direct_endpoint_access_forbidden']);
+    return;
+}
+
+
 // v1.0.22: see numinix_seekmodo_suggest.php for the why — resolve
 // `includes/application_top.php` via __DIR__ so the shim works whether
 // it's served from the live catalog root or the plugin's versioned
 // dir under `/catalog/zc_plugins/Seekmodo/v<version>/catalog/`.
+if (!defined('IS_ADMIN_FLAG')) {
 $applicationTopCandidates = [
     __DIR__ . '/includes/application_top.php',
     __DIR__ . '/../../../../includes/application_top.php',
@@ -76,6 +89,7 @@ if ($catalogRoot !== '' && is_dir($catalogRoot)) {
     chdir($catalogRoot);
 }
 require $applicationTopPath;
+}
 
 // v1.3.24 — ensure zc_plugins catalog init when auto_loaders did not merge.
 $ensureHelpers = [
@@ -208,16 +222,17 @@ if ($algorithm === 'bundle.suggest') {
 $payload['session_id'] = function_exists('_numinix_seekmodo_session_id')
     ? _numinix_seekmodo_session_id()
     : '';
-if (isset($_SERVER['HTTP_USER_AGENT']) && $_SERVER['HTTP_USER_AGENT'] !== '') {
-    $payload['ua'] = substr((string)$_SERVER['HTTP_USER_AGENT'], 0, 512);
-} else {
-    $payload['ua'] = '';
-}
+$payload['ua'] = function_exists('numinix_seekmodo_privacy_user_agent')
+    ? numinix_seekmodo_privacy_user_agent(isset($_SERVER['HTTP_USER_AGENT']) ? (string)$_SERVER['HTTP_USER_AGENT'] : '')
+    : '';
 $payload['ip'] = function_exists('_numinix_seekmodo_client_ip')
     ? _numinix_seekmodo_client_ip()
-    : (isset($_SERVER['REMOTE_ADDR']) ? (string)$_SERVER['REMOTE_ADDR'] : '');
-if (!empty($_SERVER['HTTP_REFERER'])) {
-    $payload['referer'] = substr((string)$_SERVER['HTTP_REFERER'], 0, 255);
+    : (function_exists('numinix_seekmodo_privacy_ip_token') ? numinix_seekmodo_privacy_ip_token() : '');
+$privacyReferer = function_exists('numinix_seekmodo_privacy_referer')
+    ? numinix_seekmodo_privacy_referer(isset($_SERVER['HTTP_REFERER']) ? (string)$_SERVER['HTTP_REFERER'] : '')
+    : '';
+if ($privacyReferer !== '') {
+    $payload['referer'] = $privacyReferer;
 }
 
 if (function_exists('numinix_seekmodo_shopper_context')) {

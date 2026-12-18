@@ -2,12 +2,14 @@
 /**
  * Same-origin rich suggest proxy for `<seekmodo-suggest>` (proxy-first).
  *
- * The stock SDK POSTs to `{seekmodo:gateway}/v1/suggest` (no trailing
- * slash). A directory named `suggest/` makes Apache DirectorySlash /
- * ErrorDocument eat that POST (browsers drop the JSON body → empty
- * dropdown). This file is the catalog-root shim; ScriptedInstaller also
- * copies it to an extensionless `v1/suggest` sibling so the no-slash
- * URL hits PHP directly.
+ * The stock SDK builds `{seekmodo:gateway}/v1/suggest` internally; the
+ * `seekmodo:suggest` meta emitted by the suggest observer hands the
+ * bundle this dispatcher route (`index.php?seekmodo_endpoint=
+ * rich-suggest`) so the POST stays same-origin without any PHP file at
+ * the storefront root. Keeping the endpoint inside `zc_plugins` also
+ * avoids the Apache DirectorySlash / ErrorDocument problem a literal
+ * `v1/suggest/` directory caused (browsers dropped the JSON body →
+ * empty dropdown).
  *
  * Body: JSON `{ q, limit?, session_id?, … }` — returns the gateway
  * rich envelope (or an empty envelope on failure). Authorization is
@@ -16,21 +18,31 @@
 
 declare(strict_types=1);
 
-// Capture JSON before mutating REQUEST_METHOD. On LiteSpeed / EA-PHP,
-// flipping POST→GET first empties php://input, so the SDK's JSON POST
-// (no query string) returns an empty envelope while ?q= still works.
+// Public endpoint implementations are include-only. Zen Cart's
+// encapsulated index.php dispatcher defines this constant before
+// requiring the file; direct execution under zc_plugins is forbidden
+// so non-Apache hosts cannot bypass dispatcher routing/hardening.
+if (!defined('NUMINIX_SEEKMODO_ENCAPSULATED_ENDPOINT')) {
+    http_response_code(403);
+    header('Content-Type: application/json; charset=utf-8');
+    echo json_encode(['ok' => false, 'error' => 'direct_endpoint_access_forbidden']);
+    return;
+}
+
+
+// Read the raw JSON body up front: this endpoint never uses $_POST form
+// fields -- the SDK POSTs a JSON document, while simple probes may use
+// the ?q= query string. No core sanitization concern applies: the
+// endpoint never carries an `action` parameter, so Zen Cart's
+// init_sanitize.php CSRF gate (which only fires for POSTs that do) does
+// not fire for it, and the encapsulated dispatcher only includes this
+// file after the full catalog bootstrap has already run.
 $rawInput = file_get_contents('php://input');
 if (!is_string($rawInput)) {
     $rawInput = '';
 }
 
-// Zen Cart CSRF: init_sanitize rejects POSTs without securityToken.
-// This shim only reads the raw JSON body (never $_POST form fields).
-if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
-    $_SERVER['REQUEST_METHOD'] = 'GET';
-    $_POST = [];
-}
-
+if (!defined('IS_ADMIN_FLAG')) {
 $applicationTopCandidates = [
     // catalog/v1/suggest.php or catalog/v1/suggest (file shim)
     __DIR__ . '/../includes/application_top.php',
@@ -58,6 +70,7 @@ if (is_dir($catalogRoot)) {
     chdir($catalogRoot);
 }
 require $applicationTopPath;
+}
 
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
@@ -117,16 +130,33 @@ $body = [
     'q'     => $q,
     'limit' => $limit,
 ];
-foreach (['session_id', 'ua', 'ip', 'referer', 'filter_by', 'lang', 'language', 'vertical'] as $key) {
+foreach (['filter_by', 'lang', 'language', 'vertical'] as $key) {
     if (isset($params[$key]) && $params[$key] !== '' && $params[$key] !== null) {
         $body[$key] = $params[$key];
     }
 }
-if (!isset($body['ua']) || $body['ua'] === '') {
-    $ua = isset($_SERVER['HTTP_USER_AGENT']) ? trim((string) $_SERVER['HTTP_USER_AGENT']) : '';
-    if ($ua !== '') {
-        $body['ua'] = $ua;
-    }
+
+// Identity and request-attestation fields are server-side only. Accepting
+// them from the public JSON body would let any visitor mint arbitrary
+// shopper/session identities or spoof bot-check signals on a request the
+// gateway trusts as connector-attested.
+$body['session_id'] = function_exists('_numinix_seekmodo_session_id')
+    ? _numinix_seekmodo_session_id()
+    : '';
+$body['ua'] = function_exists('numinix_seekmodo_privacy_user_agent')
+    ? numinix_seekmodo_privacy_user_agent(isset($_SERVER['HTTP_USER_AGENT']) ? (string) $_SERVER['HTTP_USER_AGENT'] : '')
+    : '';
+$body['ip'] = function_exists('_numinix_seekmodo_client_ip')
+    ? _numinix_seekmodo_client_ip()
+    : (function_exists('numinix_seekmodo_privacy_ip_token') ? numinix_seekmodo_privacy_ip_token() : '');
+$privacyReferer = function_exists('numinix_seekmodo_privacy_referer')
+    ? numinix_seekmodo_privacy_referer(isset($_SERVER['HTTP_REFERER']) ? (string) $_SERVER['HTTP_REFERER'] : '')
+    : '';
+if ($privacyReferer !== '') {
+    $body['referer'] = $privacyReferer;
+}
+if (function_exists('numinix_seekmodo_shopper_context')) {
+    $body['shopper_context'] = numinix_seekmodo_shopper_context();
 }
 
 // Every request reaches the gateway. The answer carries a per-request

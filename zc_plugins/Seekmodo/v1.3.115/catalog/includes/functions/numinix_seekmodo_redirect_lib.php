@@ -3,8 +3,12 @@
  * Keyword merchandising redirect resolver for Zen Cart server 302 hooks.
  *
  * Resolution order (v1.3.9+):
- *   1. Cached `redirect_rules` slice from tenant.snapshot (5-min TTL)
+ *   1. Merchant-local NUMINIX_SEEKMODO_REDIRECT_RULES_JSON, when defined
  *   2. Gateway `resolve_redirect` tool (fallback)
+ *
+ * Remote redirect-rule pushes are intentionally disabled; service-side
+ * merchandising affects gateway search results but does not rewrite local
+ * storefront configuration.
  *
  * Merchandising redirect wins over auto category redirect in
  * NuminixSeekmodoObserver::onAdvancedSearchStart.
@@ -73,14 +77,14 @@ if (!function_exists('numinix_seekmodo_redirect_rules_cached')) {
         }
 
         $rules = [];
-        if (class_exists('\Numinix\Seekmodo\RemoteConfig')) {
-            try {
-                $cfg = (new \Numinix\Seekmodo\RemoteConfig())->pull();
-                if (is_array($cfg['redirect_rules'] ?? null)) {
-                    $rules = $cfg['redirect_rules'];
-                }
-            } catch (\Throwable $e) {
-                // fail open
+        // Remote redirect-rule pulls are disabled. Merchants can define
+        // NUMINIX_SEEKMODO_REDIRECT_RULES_JSON locally as a JSON array when
+        // they want storefront-level redirects; service-side merchandising
+        // continues to affect gateway search results only.
+        if (defined('NUMINIX_SEEKMODO_REDIRECT_RULES_JSON')) {
+            $decoded = json_decode((string) constant('NUMINIX_SEEKMODO_REDIRECT_RULES_JSON'), true);
+            if (is_array($decoded)) {
+                $rules = $decoded;
             }
         }
 

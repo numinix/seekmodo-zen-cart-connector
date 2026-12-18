@@ -1,4 +1,6 @@
 <?php
+
+require_once __DIR__ . '/../../functions/numinix_seekmodo_php74_polyfills.php';
 if (!function_exists('numinix_seekmodo_log_append')) {
     $___smLogLib = dirname(__DIR__, 2) . '/functions/numinix_seekmodo_log_lib.php';
     if (is_file($___smLogLib)) {
@@ -21,20 +23,26 @@ if (!function_exists('numinix_seekmodo_log_append')) {
  * connector has been installed and paired since 2026-06-01 — silently
  * served stock LIKE search and never emitted a single gateway request.
  *
- * The observer hooks five core notifiers so the integration becomes
- * automatic for any v158 / v200 storefront:
+ * The observer hooks core notifiers so the integration becomes
+ * automatic for supported v157 / v158 / v200 storefronts:
  *
  *   NOTIFY_SEARCH_RESULTS
  *     Fires from `includes/modules/pages/search_result/header_php.php`
- *     after Zen Cart has built `$listing_sql` + the `splitPageResults`
- *     object. We call `numinix_seekmodo_run_search()`, take the
- *     ordered products_id list back from the gateway, and rewrite
- *     `$result->sql_query` + `$GLOBALS['listing_sql']` to a
+ *     on Zen Cart 1.5.8/2.0.x after Zen Cart has built `$listing_sql`
+ *     + the `splitPageResults` object. On Zen Cart 1.5.7, where this
+ *     notifier does not exist, the observer uses the stock
+ *     `NOTIFY_SEARCH_ORDERBY_STRING` hook immediately before the
+ *     `splitPageResults` constructor and rewrites the global listing SQL
+ *     there instead. In both cases we call `numinix_seekmodo_run_search()`,
+ *     take the ordered products_id list back from the gateway, and produce a
  *     `SELECT ... WHERE products_id IN (...) ORDER BY FIELD(products_id, ...)`
- *     clause so the rest of the page render (header count from `$result`,
- *     pagination + product grid from `$listing_sql`) pulls from the
- *     gateway-ranked subset. Same notifier covers `ajax/ajax_search.php`
- *     because that file `require`s the same header_php.php.
+ *     clause. On 1.5.8/2.0.x that clause is written to `$result->sql_query`
+ *     and `$GLOBALS['listing_sql']`; on 1.5.7 it is written to the global
+ *     before the real result object exists. The rest of the page render
+ *     (header count, pagination, and product grid) then pulls from the
+ *     gateway-ranked subset. On 1.5.8+ the same notifier covers
+ *     `ajax/ajax_search.php` because that file `require`s the same
+ *     header_php.php.
  *
  *   NOTIFY_HEADER_END_ADVANCED_SEARCH_RESULTS
  *     Fires at the bottom of the same header_php.php. We harvest the
@@ -51,9 +59,10 @@ if (!function_exists('numinix_seekmodo_log_append')) {
  *     short-lived session map populated by the search-results swap.
  *     Without a referer match (deep link, bookmarked product) we no-op.
  *
- *   NOTIFY_CART_ADD_CART_END
+ *   NOTIFIER_CART_ADD_CART_END
  *     Fires when the cart object's add() method finishes. Routed to
  *     `numinix_seekmodo_mirror_add_to_cart()` (LTR-P6 graded label).
+ *     Zen Cart spells this notifier with NOTIFIER_, not NOTIFY_.
  *
  *   NOTIFY_CHECKOUT_PROCESS_AFTER_ORDER_CREATE_ADD_PRODUCTS
  *     Fires once per line during checkout finalization. Routed to
@@ -133,15 +142,23 @@ class NuminixSeekmodoObserver extends \base
             'NOTIFY_HEADER_START_PRODUCT_INFO',
             // Numinix product-type templates (services, downloads, docs, music)
             // fire typed notifiers instead of NOTIFY_HEADER_START_PRODUCT_INFO.
-            // Without these, SERP→PDP click mirroring never runs on
-            // www.numinix.ca SEO product URLs (body=serviceproductinfoBody).
+            // Service/download are storefront extension hooks: stock cores do
+            // not emit them, but listening for them is harmless and preserves
+            // SERP→PDP click mirroring on Numinix SEO product URLs
+            // (body=serviceproductinfoBody). The stock document/music/free-shipping
+            // hooks remain unconditional.
             'NOTIFY_HEADER_START_SERVICE_PRODUCT_INFO',
             'NOTIFY_HEADER_START_DOWNLOAD_PRODUCT_INFO',
             'NOTIFY_HEADER_START_DOCUMENT_PRODUCT_INFO',
             'NOTIFY_HEADER_START_PRODUCT_MUSIC_INFO',
             'NOTIFY_HEADER_START_PRODUCT_FREE_SHIPPING_INFO',
-            'NOTIFY_CART_ADD_CART_END',
-            // Numinix / KIP Zen Cart forks emit NOTIFIER_* (not NOTIFY_*).
+            // Zen Cart 1.5.7 lacks NOTIFY_SEARCH_RESULTS, but its search
+            // header fires NOTIFY_SEARCH_ORDERBY_STRING before constructing
+            // splitPageResults. The handler below uses it only on 1.5.7.
+            'NOTIFY_SEARCH_ORDERBY_STRING',
+            // Stock Zen Cart spells the end-of-add-cart notifier NOTIFIER_*.
+            // The similarly named NOTIFY_* variant does not exist in any
+            // claimed core and is intentionally not attached.
             'NOTIFIER_CART_ADD_CART_END',
             'NOTIFY_CHECKOUT_PROCESS_AFTER_ORDER_CREATE_ADD_PRODUCTS',
             // Sprint 4 PR 6 — recommendations + bundle placement
@@ -183,6 +200,12 @@ class NuminixSeekmodoObserver extends \base
                     // before the rest of the page builds.
                     $this->onAdvancedSearchStart();
                     break;
+                case 'NOTIFY_SEARCH_ORDERBY_STRING':
+                    // zc157: notify($eventID, $listing_sql), before splitPageResults.
+                    // zc158+/zc200 also fire this hook, but their later
+                    // NOTIFY_SEARCH_RESULTS hook is the supported mutation point.
+                    $this->onSearchOrderByString($param1);
+                    break;
                 case 'NOTIFY_SEARCH_RESULTS':
                     // header_php.php: notify($eventID, $listing_sql, $keywords, $result)
                     $this->onSearchResults($param1, $param2, $param3);
@@ -199,11 +222,11 @@ class NuminixSeekmodoObserver extends \base
                 case 'NOTIFY_HEADER_START_PRODUCT_FREE_SHIPPING_INFO':
                     $this->onProductInfo();
                     break;
-                case 'NOTIFY_CART_ADD_CART_END':
                 case 'NOTIFIER_CART_ADD_CART_END':
-                    // Stock ZC NOTIFY_* passes ($products_id, $qty). Numinix/KIP
-                    // NOTIFIER_* passes (array(), $products_id, $qty, …) — see
-                    // shopping_cart.php notify() call sites.
+                    // Stock Zen Cart passes (null, products_id, qty, attributes, notify).
+                    // Some Numinix/KIP forks use the same notifier name with
+                    // legacy (products_id, qty) positioning; resolve both shapes
+                    // from the notifier arguments rather than SEO URL state.
                     $this->onCartAdd($param1, $param2, $param3);
                     break;
                 case 'NOTIFY_CHECKOUT_PROCESS_AFTER_ORDER_CREATE_ADD_PRODUCTS':
@@ -583,10 +606,20 @@ class NuminixSeekmodoObserver extends \base
         if ($productIds === []) {
             return;
         }
-        if (function_exists('numinix_seekmodo_catalog_partition_product_ids_live_stock')) {
+        $stockPolicy = function_exists('numinix_seekmodo_stock_policy_current')
+            ? numinix_seekmodo_stock_policy_current()
+            : 'demote_unpurchasable';
+        $stockPolicyExcludes = in_array($stockPolicy, ['exclude_unpurchasable', 'exclude_all_oos'], true);
+        if (function_exists('numinix_seekmodo_catalog_apply_stock_policy_to_ids')) {
+            $productIds = numinix_seekmodo_catalog_apply_stock_policy_to_ids($productIds);
+        } elseif (function_exists('numinix_seekmodo_catalog_partition_product_ids_live_stock')) {
             $productIds = numinix_seekmodo_catalog_partition_product_ids_live_stock($productIds);
         }
-        $rewritten = $this->buildListingSql($productIds);
+        // An exclude policy can legitimately filter the gateway result set to
+        // zero. Use a never-matching IN() predicate rather than returning to
+        // Zen Cart's original unfiltered search SQL in that case.
+        $sqlIds = $productIds === [] && $stockPolicyExcludes ? [0] : $productIds;
+        $rewritten = $this->buildListingSql($sqlIds);
         if ($rewritten === null) {
             return;
         }
@@ -600,8 +633,10 @@ class NuminixSeekmodoObserver extends \base
         // while display_count says "21–34 of 34", and infinite-scroll
         // themes then show "40 of 34".
         $idCount = count($productIds);
-        $total = isset($envelope['total']) ? (int) $envelope['total'] : $idCount;
-        if ($idCount > $total) {
+        $total = $stockPolicyExcludes
+            ? $idCount
+            : (isset($envelope['total']) ? (int) $envelope['total'] : $idCount);
+        if (!$stockPolicyExcludes && $idCount > $total) {
             $total = $idCount;
         }
         $this->rewriteSplitPageResults($result, $rewritten, $total, $productIds);
@@ -819,9 +854,47 @@ class NuminixSeekmodoObserver extends \base
     }
 
     /**
-     * NOTIFY_CART_ADD_CART_END handler. Zen Cart passes the cart uprid as
-     * $param1 and quantity as $param2; Numinix forks may also add via ?pid=
-     * or multi-add POST arrays where superglobals lack products_id.
+     * Zen Cart 1.5.7 search fallback. Core 1.5.7 does not fire
+     * NOTIFY_SEARCH_RESULTS; it fires NOTIFY_SEARCH_ORDERBY_STRING just
+     * before constructing splitPageResults. header_php.php is required in
+     * index.php's global scope, so rewriting $GLOBALS['listing_sql'] here
+     * changes the query the constructor is about to receive. Reuse the
+     * normal search handler with a lightweight result placeholder; the real
+     * splitPageResults object then paginates the rewritten query itself.
+     */
+    private function onSearchOrderByString($listingSql): void
+    {
+        if (!$this->requiresZenCart157SearchFallback() || !is_string($listingSql) || $listingSql === '') {
+            return;
+        }
+        $placeholder = new \stdClass();
+        $placeholder->sql_query = $listingSql;
+        $placeholder->number_of_rows = 0;
+        $placeholder->number_of_pages = 1;
+        $placeholder->current_page_number = 1;
+        $keywords = isset($_GET['keyword']) ? trim((string) $_GET['keyword']) : '';
+        $this->onSearchResults($listingSql, $keywords, $placeholder);
+    }
+
+    /**
+     * True only for the Zen Cart 1.5.7 series, whose stock search header
+     * lacks NOTIFY_SEARCH_RESULTS. Later cores use that later hook instead.
+     */
+    private function requiresZenCart157SearchFallback(): bool
+    {
+        if (!defined('PROJECT_VERSION_MAJOR') || !defined('PROJECT_VERSION_MINOR')) {
+            return false;
+        }
+        if ((string) constant('PROJECT_VERSION_MAJOR') !== '1') {
+            return false;
+        }
+        return preg_match('/^5\.7(?:\D|$)/', (string) constant('PROJECT_VERSION_MINOR')) === 1;
+    }
+
+    /**
+     * NOTIFIER_CART_ADD_CART_END handler. Stock Zen Cart passes
+     * (null, products_id, qty); Numinix/KIP forks may preserve the older
+     * (products_id, qty) positioning or add via multi-add request shapes.
      */
     private function onCartAdd($param1, $param2 = null, $param3 = null): void
     {
@@ -849,19 +922,15 @@ class NuminixSeekmodoObserver extends \base
     }
 
     /**
-     * Map cart notifier args to (products_id/uprid, qty). NOTIFIER_* forks
-     * reserve $param1 for an empty params array; products_id is $param2.
+     * Map cart notifier args to (products_id/uprid, qty). Stock Zen Cart
+     * reserves $param1 for a null params value; products_id is $param2.
+     * Resolve only notifier arguments here because SEO product URLs always
+     * carry a request products_id that is unrelated to the notifier arity.
      *
      * @return array{0:mixed,1:mixed}
      */
     private function resolveCartNotifierPayload($param1, $param2, $param3): array
     {
-        // Use only the notifier arguments. resolveCartProductsId() also
-        // reads $_GET/$_POST products_id, which Numinix SEO product URLs
-        // always set. A null $param1 then looked like the product id, and
-        // $param2 (the real products_id on NOTIFIER_CART_ADD_CART_END)
-        // was stored as the quantity. numinix.ca recorded add_to_cart
-        // qty 1231 for products_id 1231 with no search behind it.
         if ($this->normalizeProductsId($param1) > 0) {
             return [$param1, $param2];
         }
@@ -963,7 +1032,8 @@ class NuminixSeekmodoObserver extends \base
     {
         // Stock ZC per-line notify: ($orders_id, $insert_id, $lineArray)
         if (is_array($param3) && (isset($param3['products_id']) || isset($param3['id']))) {
-            $this->onPurchaseLine($param1, $param3);
+            $lineItemId = is_numeric($param2) ? (int) $param2 : 0;
+            $this->onPurchaseLine($param1, $param3, '', $lineItemId);
             return;
         }
         // Per-line with the product row in param2.
@@ -981,11 +1051,13 @@ class NuminixSeekmodoObserver extends \base
             } elseif (is_numeric($param1)) {
                 $orderId = (int) $param1;
             }
+            $currency = $this->resolveOrderCurrency($param2);
+            $currencyValue = $this->resolveOrderCurrencyValue($param2, $currency);
             foreach ($param2->products as $line) {
                 if (!is_array($line)) {
                     continue;
                 }
-                $this->onPurchaseLine($orderId, $line);
+                $this->onPurchaseLine($orderId, $line, $currency, 0, $currencyValue);
             }
             return;
         }
@@ -1005,11 +1077,13 @@ class NuminixSeekmodoObserver extends \base
         } elseif (is_numeric($param1)) {
             $orderId = (int) $param1;
         }
+        $currency = $this->resolveOrderCurrency($order);
+        $currencyValue = $this->resolveOrderCurrencyValue($order, $currency);
         foreach ($order->products as $line) {
             if (!is_array($line)) {
                 continue;
             }
-            $this->onPurchaseLine($orderId, $line);
+            $this->onPurchaseLine($orderId, $line, $currency, 0, $currencyValue);
         }
     }
 
@@ -1020,7 +1094,7 @@ class NuminixSeekmodoObserver extends \base
      * @param array $orderProductsArray  Zen Cart line tuple (`products_id`
      *                                   or cart-style `id`).
      */
-    private function onPurchaseLine($ordersId, $orderProductsArray): void
+    private function onPurchaseLine($ordersId, $orderProductsArray, string $currency = '', int $lineItemId = 0, float $currencyValue = 0.0): void
     {
         if (!function_exists('numinix_seekmodo_mirror_purchase')) {
             return;
@@ -1044,7 +1118,17 @@ class NuminixSeekmodoObserver extends \base
         } elseif (isset($orderProductsArray['products_quantity']) && is_numeric($orderProductsArray['products_quantity']) && (float) $orderProductsArray['products_quantity'] > 0) {
             $qty = (float) $orderProductsArray['products_quantity'];
         }
-        $opts['qty'] = max(1, (int) round($qty));
+        $qtyInt = max(1, (int) round($qty));
+        $opts['qty'] = $qtyInt;
+        if ($lineItemId <= 0 && isset($orderProductsArray['orders_products_id']) && is_numeric($orderProductsArray['orders_products_id'])) {
+            $lineItemId = (int) $orderProductsArray['orders_products_id'];
+        }
+        if ($currency === '') {
+            $currency = $this->resolveOrderCurrency();
+        }
+        if ($currencyValue <= 0.0) {
+            $currencyValue = $this->resolveOrderCurrencyValue(null, $currency);
+        }
 
         $unitPrice = null;
         if (isset($orderProductsArray['final_price']) && is_numeric($orderProductsArray['final_price'])) {
@@ -1056,14 +1140,114 @@ class NuminixSeekmodoObserver extends \base
             $onetime = (isset($orderProductsArray['onetime_charges']) && is_numeric($orderProductsArray['onetime_charges']))
                 ? (float) $orderProductsArray['onetime_charges']
                 : 0.0;
-            // Gateway RevenueRollup sums price_cents directly per purchase event
-            // without multiplying by qty, so send the full line total here.
-            $opts['price'] = round(($unitPrice * $qty) + $onetime, 2);
+            // Canonical top-level price is unit-priced: the gateway
+            // multiplies it by qty before storing the line total. Fold
+            // one-time line charges into the effective unit price so the
+            // stored line total still matches what the shopper paid.
+            $lineTotal = ($unitPrice * $qty) + $onetime;
+            if ($currencyValue > 0.0) {
+                $lineTotal *= $currencyValue;
+            } else {
+                // Zen Cart stores product/final_price in the shop's base
+                // currency. If the order rate is unavailable we must not
+                // label that base amount with the shopper's display currency.
+                $baseCurrency = defined('DEFAULT_CURRENCY') ? strtoupper(trim((string) DEFAULT_CURRENCY)) : '';
+                $currency = preg_match('/^[A-Z]{3}$/', $baseCurrency) === 1 ? $baseCurrency : '';
+            }
+            $opts['price'] = round($lineTotal / $qtyInt, 6);
         }
         if ($ordersId > 0) {
-            $opts['extra'] = ['order_id' => (string) (int) $ordersId];
+            $orderToken = function_exists('numinix_seekmodo_order_token')
+                ? numinix_seekmodo_order_token((int) $ordersId)
+                : '';
+            if ($orderToken !== '') {
+                $opts['order_id'] = $orderToken;
+            }
+        }
+        if ($currency !== '') {
+            $opts['currency'] = $currency;
+        }
+        $opts['extra'] = ['source' => 'zencart_order_observer'];
+        if ($lineItemId > 0) {
+            $opts['extra']['line_item_id'] = (string) $lineItemId;
         }
         numinix_seekmodo_mirror_purchase($productsId, $opts);
+    }
+
+    /**
+     * Best-effort order currency exchange-rate lookup. Zen Cart keeps
+     * product prices and orders_products.final_price in the store base
+     * currency; info.currency_value is the multiplier used when displaying
+     * the shopper's selected currency.
+     *
+     * @param object|null $orderObj
+     */
+    private function resolveOrderCurrencyValue($orderObj = null, string $currency = ''): float
+    {
+        if ($orderObj === null) {
+            global $order;
+            $orderObj = $order ?? null;
+        }
+        $candidates = [];
+        if (is_object($orderObj)) {
+            if (isset($orderObj->info) && is_array($orderObj->info)) {
+                $candidates[] = $orderObj->info['currency_value'] ?? null;
+            }
+            $candidates[] = $orderObj->currency_value ?? null;
+        }
+        if ($currency !== '') {
+            global $currencies;
+            if (isset($currencies) && is_object($currencies) && isset($currencies->currencies) && is_array($currencies->currencies)) {
+                $row = $currencies->currencies[$currency] ?? null;
+                if (is_array($row)) {
+                    $candidates[] = $row['value'] ?? null;
+                }
+            }
+        }
+        foreach ($candidates as $candidate) {
+            if (is_numeric($candidate) && (float) $candidate > 0.0) {
+                return (float) $candidate;
+            }
+        }
+        return 0.0;
+    }
+
+    /**
+     * Best-effort order currency lookup across stock Zen Cart and the
+     * fork order object shapes that reach the checkout notifier.
+     *
+     * @param object|null $orderObj
+     */
+    private function resolveOrderCurrency($orderObj = null): string
+    {
+        if ($orderObj === null) {
+            global $order;
+            $orderObj = $order ?? null;
+        }
+        $candidates = [];
+        if (is_object($orderObj)) {
+            if (isset($orderObj->info) && is_array($orderObj->info)) {
+                $candidates[] = $orderObj->info['currency'] ?? null;
+                $candidates[] = $orderObj->info['order_currency'] ?? null;
+            }
+            $candidates[] = $orderObj->currency ?? null;
+        }
+        if (isset($_SESSION['currency'])) {
+            $candidates[] = $_SESSION['currency'];
+        }
+        if (defined('DEFAULT_CURRENCY')) {
+            $candidates[] = DEFAULT_CURRENCY;
+        }
+        foreach ($candidates as $candidate) {
+            if (!is_scalar($candidate)) {
+                continue;
+            }
+            $currency = strtoupper(trim((string) $candidate));
+            if (preg_match('/^[A-Z]{3}$/', $currency) === 1) {
+                return $currency;
+            }
+        }
+        return '';
     }
 
     /**
@@ -1413,10 +1597,9 @@ class NuminixSeekmodoObserver extends \base
         if (!$onSerp && !$this->hasCategoryRedirectKeyword()) {
             return;
         }
-        $clickUrl = 'numinix_seekmodo_click.php';
-        if (defined('DIR_WS_CATALOG')) {
-            $clickUrl = (string) DIR_WS_CATALOG . $clickUrl;
-        }
+        $clickUrl = function_exists('numinix_seekmodo_endpoint_url')
+            ? numinix_seekmodo_endpoint_url('click')
+            : '';
         $event = function_exists('numinix_seekmodo_current_search_event')
             ? numinix_seekmodo_current_search_event()
             : null;
@@ -1428,9 +1611,13 @@ class NuminixSeekmodoObserver extends \base
         $kwJson = json_encode($keyword, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
         $urlJson = json_encode($clickUrl, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
         $posJson = json_encode($posMap, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        $nonceJson = json_encode(
+            function_exists('numinix_seekmodo_click_nonce') ? numinix_seekmodo_click_nonce() : '',
+            JSON_UNESCAPED_SLASHES
+        );
         $emitted = true;
         echo '<script>(function(){'
-            . 'var kw=' . $kwJson . ',url=' . $urlJson . ',seid=' . $searchEventId . ',posMap=' . $posJson . ';'
+            . 'var kw=' . $kwJson . ',url=' . $urlJson . ',seid=' . $searchEventId . ',posMap=' . $posJson . ',clickNonce=' . $nonceJson . ';'
             . 'function pidFromHref(href){'
             . 'if(!href)return null;'
             . 'try{href=String(href);}catch(e){return null;}'
@@ -1462,7 +1649,7 @@ class NuminixSeekmodoObserver extends \base
             . 'var pos=posMap&&posMap[pid]?parseInt(posMap[pid],10):0;'
             . 'var surface=pos>0?"results":(seid>0?"category_redirect_js":"competitor_serp_js");'
             . 'var fd=new FormData();fd.append("keyword",kw);fd.append("products_id",pid);'
-            . 'fd.append("position",String(pos||0));fd.append("surface",surface);'
+            . 'fd.append("position",String(pos||0));fd.append("surface",surface);fd.append("click_nonce",clickNonce);'
             . 'if(seid>0)fd.append("search_event_id",String(seid));'
             // Handshake for the product-page fallback (see onProductInfo).
             . 'try{document.cookie="' . self::CLICK_HANDSHAKE_COOKIE . '="+pid+":"+seid+";path=/;max-age=60;SameSite=Lax";}catch(e){}'
@@ -1749,7 +1936,12 @@ class NuminixSeekmodoObserver extends \base
         if (!is_string($json) || $json === '') {
             return;
         }
-        echo '<script>window.SeekmodoRecoLabels=' . $json . ';</script>' . "\n";
+        $endpoint = function_exists('numinix_seekmodo_endpoint_url')
+            ? numinix_seekmodo_endpoint_url('recommend')
+            : 'index.php?seekmodo_endpoint=recommend';
+        echo '<script>window.SeekmodoRecoLabels=' . $json
+            . ';window.SeekmodoRecommendationsEndpoint=' . json_encode($endpoint, JSON_UNESCAPED_SLASHES)
+            . ';</script>' . "\n";
     }
 
     /**

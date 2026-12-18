@@ -3,7 +3,6 @@
    Inter font, white surfaces, 224px left sidebar, SectionCard layout,
    Desktop/Mobile (350px) live iframe previews, Restore default. */
 
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
 
 .sm-admin-app {
   --charcoal: #111827;

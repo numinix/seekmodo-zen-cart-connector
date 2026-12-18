@@ -20,9 +20,6 @@ use Numinix\Seekmodo\AutoPromoter;
 use Numinix\Seekmodo\Client;
 use Numinix\Seekmodo\EnvProbe;
 use Numinix\Seekmodo\Pairing;
-use Numinix\Seekmodo\RemoteConfig;
-use Numinix\Seekmodo\UpdateApplier;
-use Numinix\Seekmodo\UpdateClient;
 
 if (!defined('IS_ADMIN_FLAG') || !IS_ADMIN_FLAG) {
     die('Illegal Access');
@@ -90,32 +87,8 @@ if (is_file($manifestPhpPath)) {
     }
 }
 
-$updateClient = class_exists(UpdateClient::class) ? UpdateClient::fromRunningPlugin() : null;
-$updateEntry = null;
 $latestVersion = '';
 $updateAvailable = false;
-if ($updateClient !== null) {
-    $envelope = $updateClient->pullManifest();
-    if ($envelope !== null && isset($envelope['entry']) && is_array($envelope['entry'])) {
-        $updateEntry = $envelope['entry'];
-        $latestVersion = isset($updateEntry['latest']) ? 'v' . ltrim((string)$updateEntry['latest'], 'v') : '';
-        if ($latestVersion !== '') {
-            $updateAvailable = ($updateClient->compareVersions($currentVersion, $latestVersion) < 0);
-        }
-    }
-}
-
-if ($action === 'apply_update' && _seekmodo_check_csrf() && $updateAvailable && $updateEntry !== null && class_exists(UpdateApplier::class)) {
-    $applier = UpdateApplier::fromRunningPlugin();
-    $result = $applier->apply($updateEntry);
-    if (!empty($result['ok'])) {
-        $messages[] = ['type' => 'success', 'text' => 'Connector upgraded to ' . $latestVersion . '.'];
-        $currentVersion = $latestVersion;
-        $updateAvailable = false;
-    } else {
-        $messages[] = ['type' => 'error', 'text' => 'Update failed: ' . ($result['error'] ?? 'unknown error')];
-    }
-}
 
 $sodiumOk = function_exists('sodium_crypto_sign_verify_detached');
 $env = class_exists(EnvProbe::class) ? EnvProbe::current() : [];
@@ -125,32 +98,14 @@ if ($action === 'pair' && _seekmodo_check_csrf()) {
     if (!$sodiumOk) {
         $messages[] = ['type' => 'error', 'text' => 'Cannot start pairing: PHP sodium extension is missing on this server.'];
     } else {
-        $catalogBase = (defined('HTTPS_CATALOG_SERVER') && HTTPS_CATALOG_SERVER)
-            ? HTTPS_CATALOG_SERVER : (defined('HTTP_CATALOG_SERVER') ? HTTP_CATALOG_SERVER : '');
-        $catalogPath = (defined('DIR_WS_CATALOG') ? DIR_WS_CATALOG : '/');
-        $callbackUrl = rtrim((string)$catalogBase, '/') . $catalogPath . 'numinix_seekmodo_pair_callback.php';
+        $callbackUrl = function_exists('numinix_seekmodo_endpoint_absolute_url')
+            ? numinix_seekmodo_endpoint_absolute_url('pair-callback')
+            : '';
         try {
             $url = Pairing::mint_install_token((string)$marketingBase, $callbackUrl);
             zen_redirect($url);
         } catch (\Throwable $e) {
             $messages[] = ['type' => 'error', 'text' => 'Failed to mint install token: ' . $e->getMessage()];
-        }
-    }
-}
-
-if ($action === 'refresh' && _seekmodo_check_csrf() && $isPaired) {
-    if (class_exists(RemoteConfig::class)) {
-        $rc = RemoteConfig::fromConfiguration();
-        if ($rc !== null) {
-            $rc->invalidate();
-            $row = $rc->pull();
-            if (class_exists(Client::class)) {
-                Client::applyBillingSnapshot($row);
-            }
-            if (class_exists(AutoPromoter::class)) {
-                (new AutoPromoter())->pushSnapshot('admin_refresh');
-            }
-            $messages[] = ['type' => 'success', 'text' => 'Snapshot refreshed from gateway.'];
         }
     }
 }
@@ -170,7 +125,7 @@ if ($action === 'push_catalog' && _seekmodo_check_csrf() && $isPaired) {
 }
 
 // Post/Redirect/Get (PRG) so F5 never resubmits destructive or heavy POST actions (SM-173 QA #4).
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && in_array($action, ['apply_update', 'refresh', 'push_catalog'], true)) {
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && in_array($action, ['push_catalog'], true)) {
     $_SESSION['sm_flash_messages'] = $messages;
     zen_redirect(zen_href_link(FILENAME_NUMINIX_SEEKMODO_CONNECT, '', 'SSL'));
 }

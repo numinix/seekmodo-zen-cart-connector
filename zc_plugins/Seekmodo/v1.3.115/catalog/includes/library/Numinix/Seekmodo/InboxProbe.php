@@ -1,12 +1,17 @@
 <?php
+
 declare(strict_types=1);
 
 namespace Numinix\Seekmodo;
 
+require_once dirname(__DIR__, 3) . '/functions/numinix_seekmodo_php74_polyfills.php';
+
 /**
- * Detects Seekmodo AI Chatbot on the storefront and builds the
- * inbox endpoint payload published via tenant.snapshot push so
- * admin.seekmodo.com can HMAC-proxy the cloud Inbox console.
+ * Detects Seekmodo AI Chatbot on the storefront and builds a local
+ * description of the encapsulated inbox endpoint. The probe performs no
+ * network I/O. The Plugins Library build does not publish tenant snapshots;
+ * this metadata is for local diagnostics / explicit service registration
+ * only and is never written back into store settings.
  */
 final class InboxProbe
 {
@@ -28,15 +33,7 @@ final class InboxProbe
         if ($plugin === null) {
             return null;
         }
-        $apiUrl = self::absoluteCatalogUrl('seekmodo_ai_chatbot_inbox_api.php');
-        if ($apiUrl === '') {
-            // Endpoint may live only under the plugin tree until
-            // catalog files are copied; still publish a discoverable
-            // URL rooted at the plugin catalog copy when present.
-            $rel = 'zc_plugins/SeekmodoAiChatbot/' . $plugin['version']
-                . '/catalog/seekmodo_ai_chatbot_inbox_api.php';
-            $apiUrl = self::absoluteCatalogUrl($rel);
-        }
+        $apiUrl = self::absoluteCatalogUrl('index.php?seekmodo_ai_chatbot_endpoint=inbox-api');
         if ($apiUrl === '') {
             return null;
         }
@@ -76,6 +73,11 @@ final class InboxProbe
                 if (preg_match('#/zc_plugins/SeekmodoAiChatbot/(v[^/]+)/#', $svc, $m) !== 1) {
                     continue;
                 }
+                $dispatcher = $base . '/zc_plugins/SeekmodoAiChatbot/' . $m[1]
+                    . '/catalog/includes/init_includes/init_seekmodo_ai_chatbot_endpoints.php';
+                if (!is_file($dispatcher)) {
+                    continue;
+                }
                 return [
                     'version' => $m[1],
                     'path' => $svc,
@@ -94,7 +96,8 @@ final class InboxProbe
         }
         // Prefer flat catalog copy when present.
         if (defined('DIR_FS_CATALOG') && is_string(DIR_FS_CATALOG)) {
-            $fs = rtrim(str_replace('\\', '/', DIR_FS_CATALOG), '/') . '/' . $relativePath;
+            $fsRelativePath = (string) preg_replace('/\?.*$/', '', $relativePath);
+            $fs = rtrim(str_replace('\\', '/', DIR_FS_CATALOG), '/') . '/' . $fsRelativePath;
             if (!is_file($fs) && !str_contains($relativePath, 'zc_plugins/')) {
                 return '';
             }

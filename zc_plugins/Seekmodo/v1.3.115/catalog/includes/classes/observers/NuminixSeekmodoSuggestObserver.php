@@ -19,19 +19,20 @@ declare(strict_types=1);
  *   assets into the live catalog filesystem, so the v1.0.21 bundle URL
  *   returned 404/406 on every storefront. The `.js` extension is
  *   allowed by ZC's stock `zc_plugins/.htaccess` so the file is
- *   reachable in-place — no per-tenant copy step needed. Catalog-root
- *   PHP shims (`numinix_seekmodo_suggest.php` etc.) still need to be
- *   deployed at the live catalog root because the same `.htaccess`
- *   denies direct HTTP access to PHP files inside `zc_plugins/`.
+ *   reachable in-place — no per-tenant copy step needed. Public PHP
+ *   endpoints stay inside `zc_plugins` as well: they are include-only
+ *   and are dispatched through `index.php?seekmodo_endpoint=<name>`
+ *   (see `init_numinix_seekmodo_endpoints.php`), so the installer never
+ *   copies PHP into the catalog root.
  *
  * Hooks `NOTIFY_HTML_HEAD_END` and emits:
  *
- *   1. `<meta name="seekmodo:tenant|gateway|refresh|token">` so the
+ *   1. `<meta name="seekmodo:tenant|gateway|refresh|token|suggest">` so the
  *      bundled SDK inside `<seekmodo-suggest>` can resolve config on
- *      first access (token is mint-cached for ~5 min via APCu; refresh
- *      URL is `catalog/numinix_seekmodo_suggest.php?action=browser-token`
- *      so a long-running tab can mint a fresh JWT without a page
- *      reload).
+ *      first access (token is mint-cached for ~5 min via APCu; the
+ *      refresh URL is the encapsulated `seekmodo_endpoint=suggest`
+ *      dispatcher route with `seekmodo_action=browser-token` so a
+ *      long-running tab can mint a fresh JWT without a page reload).
  *   2. `<script src=".../seekmodo_suggest.bundle.js">` — the
  *      self-registering web-component bundle copied verbatim from
  *      `@seekmodo/web-components` (~7.25 KB gzip). Served from the
@@ -481,13 +482,25 @@ final class NuminixSeekmodoSuggestObserver extends base
 
         $out .= $emit('seekmodo:token', 'proxy-local');
         $out .= $emit('seekmodo:gateway', $this->storefrontOriginGateway());
+        // Fully-encapsulated installs keep endpoint PHP inside zc_plugins, so
+        // there is no storefront-root `v1/suggest` file for the SDK to POST
+        // to. Advertise the encapsulated dispatcher route instead; web-
+        // components >= 0.4.12 rewrite the `/v1/suggest` call to this URL.
+        $out .= $emit(
+            'seekmodo:suggest',
+            function_exists('numinix_seekmodo_endpoint_url')
+                ? numinix_seekmodo_endpoint_url('rich-suggest')
+                : ''
+        );
 
         return $out;
     }
 
     /**
-     * Catalog origin (no path beyond DIR_WS_CATALOG) so the SDK's
-     * `{gateway}/v1/suggest` hits the catalog-root shim.
+     * Catalog origin (no path beyond DIR_WS_CATALOG). In proxy-first
+     * mode the SDK still builds `{gateway}/v1/suggest` internally; the
+     * companion `seekmodo:suggest` meta hands the bundle the
+     * encapsulated dispatcher URL to rewrite that POST against.
      */
     private function storefrontOriginGateway(): string
     {
@@ -539,58 +552,52 @@ final class NuminixSeekmodoSuggestObserver extends base
     }
 
     /**
-     * Browser-token refresh URL. The PHP shim lives at the live
-     * catalog root (`/catalog/numinix_seekmodo_suggest.php`) and
-     * routes `?action=browser-token` through `Client::tenantToken`,
-     * returning `{token, expires_at, session_id}` in the shape the
-     * `<seekmodo-suggest>` SDK expects.
-     *
-     * v1.0.22 deploys the shim file via the tenant repo's rsync
-     * pipeline (it has to land at the live catalog root because Zen
-     * Cart ships a `zc_plugins/.htaccess` that denies direct HTTP
-     * access to PHP files under `zc_plugins/`). The shim itself is
-     * `__DIR__`-rooted (see `numinix_seekmodo_suggest.php`) so if a
-     * future deploy ever does land it inside the plugin dir, it'll
-     * still resolve `includes/application_top.php` correctly — that
-     * patch is defensive, not load-bearing.
+     * Browser-token refresh URL. Routes through the encapsulated
+     * `seekmodo_endpoint=suggest` dispatcher with
+     * `seekmodo_action=browser-token` and returns
+     * `{token, expires_at, session_id}` in the shape the
+     * `<seekmodo-suggest>` SDK expects. Endpoint PHP stays inside
+     * `zc_plugins`; the dispatcher defines
+     * `NUMINIX_SEEKMODO_ENCAPSULATED_ENDPOINT` before including it.
      */
     private function refreshUrl(): string
     {
-        if (!defined('DIR_WS_CATALOG')) {
+        if (!function_exists('numinix_seekmodo_endpoint_url')) {
             return '';
         }
-        $base = (string) constant('DIR_WS_CATALOG');
 
-        return $base . 'numinix_seekmodo_suggest.php?seekmodo_action=browser-token';
+        return numinix_seekmodo_endpoint_url('suggest', ['seekmodo_action' => 'browser-token']);
     }
 
     /**
-     * Catalog-root typeahead shim (keywords + products + categories).
-     * The web component normally calls the gateway directly; this URL
-     * supplies storefront-enriched product rows (image_url from Zen
-     * Cart helpers) for fallback merge and open-event hydration.
+     * Encapsulated typeahead endpoint (keywords + products +
+     * categories). The web component normally calls the gateway
+     * directly; this URL supplies storefront-enriched product rows
+     * (image_url from Zen Cart helpers) for fallback merge and
+     * open-event hydration.
      */
     private function suggestShimUrl(): string
     {
-        if (!defined('DIR_WS_CATALOG')) {
+        if (!function_exists('numinix_seekmodo_endpoint_url')) {
             return '';
         }
 
-        return (string) constant('DIR_WS_CATALOG') . 'numinix_seekmodo_suggest.php';
+        return numinix_seekmodo_endpoint_url('suggest');
     }
 
     /**
      * Fire-and-forget click beacon for `<seekmodo-suggest>` product rows.
-     * Uses the catalog-root shim so sendBeacon POSTs are not swallowed
-     * by Zen Cart's products_id redirect guard in init_sanitize.php.
+     * Uses the encapsulated dispatcher route so sendBeacon POSTs are not
+     * swallowed by Zen Cart's products_id redirect guard in
+     * init_sanitize.php.
      */
     private function clickEndpoint(): string
     {
-        if (!defined('DIR_WS_CATALOG')) {
+        if (!function_exists('numinix_seekmodo_endpoint_url')) {
             return '';
         }
 
-        return (string) constant('DIR_WS_CATALOG') . 'numinix_seekmodo_click.php';
+        return numinix_seekmodo_endpoint_url('click');
     }
 
     /**
@@ -728,10 +735,13 @@ final class NuminixSeekmodoSuggestObserver extends base
             'layout'         => $this->suggestLayout(),
             'show_branding'  => $this->suggestShowBranding(),
             'click_endpoint' => $this->clickEndpoint(),
+            'click_nonce' => function_exists('numinix_seekmodo_click_nonce') ? numinix_seekmodo_click_nonce() : '',
             'suggest_hydrate_url' => $shimUrl,
-            'mark_cloud_denied_url' => $shimUrl !== ''
-                ? $shimUrl . '?seekmodo_action=stamp-cloud-denied'
+            'rich_suggest_endpoint' => function_exists('numinix_seekmodo_endpoint_url')
+                ? numinix_seekmodo_endpoint_url('rich-suggest')
                 : '',
+            'proxy_gateway' => $this->storefrontOriginGateway(),
+            'mark_cloud_denied_url' => '',
             'legacy_typeahead_src' => '',
             'serp_parity_submit' => function_exists('numinix_seekmodo_mode')
                 && numinix_seekmodo_mode() === 'enforce',
@@ -787,6 +797,30 @@ final class NuminixSeekmodoSuggestObserver extends base
 <script>(function () {
   var CFG = %CFG%;
   if (!CFG || !Array.isArray(CFG.selectors) || CFG.selectors.length === 0) return;
+  // Proxy-first installs give the SDK the storefront origin as its gateway.
+  // Rewrite only that exact /v1/suggest URL to the encapsulated Zen Cart
+  // endpoint; gateway-direct installs are untouched. The request body,
+  // headers, abort signal, and method are preserved.
+  if (typeof fetch === 'function' && !window.__seekmodoSuggestProxyFetch) {
+    window.__seekmodoSuggestProxyFetch = true;
+    var smOrigProxyFetch = window.fetch;
+    var smProxyGateway = String(CFG.proxy_gateway || '').replace(/\/+$/, '');
+    var smProxyEndpoint = String(CFG.rich_suggest_endpoint || '');
+    window.fetch = function (input, init) {
+      var out = input;
+      try {
+        var rawUrl = (typeof input === 'string') ? input : (input && input.url ? String(input.url) : '');
+        var isProxySuggest = smProxyGateway !== '' && rawUrl.indexOf(smProxyGateway + '/v1/suggest') === 0;
+        if (!isProxySuggest && smProxyGateway.charAt(0) === '/') {
+          isProxySuggest = rawUrl.indexOf(smProxyGateway + '/v1/suggest') === 0;
+        }
+        if (isProxySuggest && smProxyEndpoint !== '') {
+          out = smProxyEndpoint;
+        }
+      } catch (_rewriteErr) {}
+      return smOrigProxyFetch.call(this, out, init);
+    };
+  }
   // Multilingual storefronts: gateway Suggest can return mixed-locale rows.
   // Filter /v1/suggest JSON by URL language prefix (WP connector parity).
   if (CFG.i18n_filter && typeof fetch === 'function' && !window.__seekmodoSuggestI18nFetch) {
@@ -1370,7 +1404,8 @@ final class NuminixSeekmodoSuggestObserver extends base
       var body = 'keyword=' + encodeURIComponent(keyword)
         + '&products_id=' + encodeURIComponent(String(productsId))
         + '&position=' + encodeURIComponent(String(position))
-        + '&surface=' + encodeURIComponent('typeahead');
+        + '&surface=' + encodeURIComponent('typeahead')
+        + '&click_nonce=' + encodeURIComponent(String(CFG.click_nonce || ''));
       var seid = parseInt(detail.search_event_id, 10);
       if (seid > 0) {
         body += '&search_event_id=' + encodeURIComponent(String(seid));
@@ -1675,7 +1710,7 @@ final class NuminixSeekmodoSuggestObserver extends base
       return;
     }
     if (_thumbHydrateInflight === cacheKey) return;
-    var base = (CFG && CFG.suggest_hydrate_url) || '/numinix_seekmodo_suggest.php';
+    var base = (CFG && CFG.suggest_hydrate_url) || 'index.php?seekmodo_endpoint=suggest';
     var sep = base.indexOf('?') >= 0 ? '&' : '?';
     _thumbHydrateInflight = cacheKey;
     fetch(base + sep + 'seekmodo_action=images&ids=' + encodeURIComponent(ids.join(',')), { credentials: 'same-origin' })
@@ -1735,7 +1770,7 @@ final class NuminixSeekmodoSuggestObserver extends base
       return;
     }
     if (_thumbHydrateInflight === q) return;
-    var base = (CFG && CFG.suggest_hydrate_url) || '/numinix_seekmodo_suggest.php';
+    var base = (CFG && CFG.suggest_hydrate_url) || 'index.php?seekmodo_endpoint=suggest';
     var sep = base.indexOf('?') >= 0 ? '&' : '?';
     _thumbHydrateInflight = q;
     fetch(base + sep + 'q=' + encodeURIComponent(q) + '&max=15', { credentials: 'same-origin' })
@@ -1830,7 +1865,7 @@ final class NuminixSeekmodoSuggestObserver extends base
       return;
     }
     if (_priceHydrateInflight === cacheKey) return;
-    var base = (CFG && CFG.suggest_hydrate_url) || '/numinix_seekmodo_suggest.php';
+    var base = (CFG && CFG.suggest_hydrate_url) || 'index.php?seekmodo_endpoint=suggest';
     var sep = base.indexOf('?') >= 0 ? '&' : '?';
     _priceHydrateInflight = cacheKey;
     fetch(base + sep + 'seekmodo_action=prices&ids=' + encodeURIComponent(ids.join(',')), { credentials: 'same-origin' })
@@ -1936,7 +1971,7 @@ final class NuminixSeekmodoSuggestObserver extends base
     if (!ids.length) return;
     var cacheKey = ids.join(',');
     if (_stockOrderInflight === cacheKey) return;
-    var base = (CFG && CFG.suggest_hydrate_url) || '/numinix_seekmodo_suggest.php';
+    var base = (CFG && CFG.suggest_hydrate_url) || 'index.php?seekmodo_endpoint=suggest';
     var sep = base.indexOf('?') >= 0 ? '&' : '?';
     _stockOrderInflight = cacheKey;
     fetch(base + sep + 'seekmodo_action=stock-order&ids=' + encodeURIComponent(ids.join(',')), { credentials: 'same-origin' })
@@ -1956,6 +1991,19 @@ final class NuminixSeekmodoSuggestObserver extends base
           for (var c = 0; c < cards.length; c++) {
             var cardId = cards[c].getAttribute('data-seekmodo-id');
             if (cardId) byId[cardId] = cards[c];
+          }
+          // exclude_* policies omit rows from data.order. Hide those cards
+          // client-side; demote_* policies return every id and only reorder.
+          var hideMissing = data.order.length < ids.length;
+          var kept = Object.create(null);
+          for (var k = 0; k < data.order.length; k++) {
+            kept[String(data.order[k])] = true;
+          }
+          if (hideMissing) {
+            for (var cc = 0; cc < cards.length; cc++) {
+              var ccId = cards[cc].getAttribute('data-seekmodo-id');
+              cards[cc].style.display = ccId && kept[ccId] ? '' : 'none';
+            }
           }
           for (var i = 0; i < data.order.length; i++) {
             var el = byId[String(data.order[i])];

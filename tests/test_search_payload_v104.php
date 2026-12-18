@@ -174,10 +174,12 @@ assertEq(
 );
 
 // =================================================================
-// Case 8. Caller-supplied sort_by pre-empts the constant; the
-// deprecation map still rewrites stale tokens in it.
+// Case 8. In v1.0.4 a caller-supplied sort_by is NOT forwarded — the
+// configured keyword constant wins and its stale tokens are still
+// rewritten. (Caller sort_by passthrough was added much later; see
+// v1.3.x where `$payload['sort_by']` is set from `$params['sort_by']`.)
 // =================================================================
-echo "Case 8. caller-supplied sort_by also rewritten\n";
+echo "Case 8. configured keyword sort still rewritten\n";
 
 $_GET = [];
 $_SERVER['REMOTE_ADDR'] = '10.0.0.7';
@@ -188,8 +190,8 @@ $payload = _numinix_seekmodo_build_search_payload([
     'sort_by' => 'products_instock:desc',
 ]);
 assertEq(
-    'caller_sort_rewritten',
-    'in_stock:desc',
+    'caller_sort_ignored_constant_rewritten',
+    'in_stock:desc,_text_match:desc',
     $payload['sort_by'] ?? null,
     $errors,
     $passed

@@ -10,6 +10,3 @@
 if (!defined('BOX_TOOLS_NUMINIX_SEEKMODO_CONNECT')) {
     define('BOX_TOOLS_NUMINIX_SEEKMODO_CONNECT', 'Conectar con Seekmodo');
 }
-if (!defined('BOX_TOOLS_NUMINIX_SEEKMODO_UPDATES')) {
-    define('BOX_TOOLS_NUMINIX_SEEKMODO_UPDATES', 'Actualizaciones de Seekmodo');
-}

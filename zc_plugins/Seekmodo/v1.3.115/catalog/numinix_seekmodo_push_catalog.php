@@ -24,7 +24,7 @@
  * native Zen Cart LIKE on every request, and no impressions or
  * clicks were ever attributed.
  *
- * v1.0.10 ships this file as the missing piece. It needs nothing
+ * vX.Y.Z ships this file as the missing piece. It needs nothing
  * from the storefront beyond a configured + paired connector
  * (which the v1.0.9 install script already produces).
  *
@@ -33,22 +33,22 @@
  * One-shot (full catalog reindex):
  *
  *   cd /home/<user>/<docroot>
- *   /usr/bin/php zc_plugins/Seekmodo/v1.0.10/catalog/numinix_seekmodo_push_catalog.php
+ *   /usr/bin/php zc_plugins/Seekmodo/vX.Y.Z/catalog/numinix_seekmodo_push_catalog.php
  *
  * Cron (drop-in replacement for the missing transfer_products.php
  * cron the connector's install script prints):
  *
  *   11 3 * * * <user> cd /home/<user>/<docroot> && \
- *     /usr/bin/php zc_plugins/Seekmodo/v1.0.10/catalog/numinix_seekmodo_push_catalog.php \
+ *     /usr/bin/php zc_plugins/Seekmodo/vX.Y.Z/catalog/numinix_seekmodo_push_catalog.php \
  *     >>/home/<user>/logs/numinix_seekmodo_indexer.log 2>&1
  *
  * Dry run (counts but no upsert):
  *
- *   /usr/bin/php zc_plugins/Seekmodo/v1.0.10/catalog/numinix_seekmodo_push_catalog.php --dry-run
+ *   /usr/bin/php zc_plugins/Seekmodo/vX.Y.Z/catalog/numinix_seekmodo_push_catalog.php --dry-run
  *
  * Limit batches (smoke test):
  *
- *   /usr/bin/php zc_plugins/Seekmodo/v1.0.10/catalog/numinix_seekmodo_push_catalog.php --max-batches=2
+ *   /usr/bin/php zc_plugins/Seekmodo/vX.Y.Z/catalog/numinix_seekmodo_push_catalog.php --max-batches=2
  *
  * Skip orphan reconcile (debugging stale-id questions):
  *
@@ -56,7 +56,7 @@
  *
  * Override batch size (default = NUMINIX_SEEKMODO_INDEX_BATCH or 500):
  *
- *   /usr/bin/php zc_plugins/Seekmodo/v1.0.10/catalog/numinix_seekmodo_push_catalog.php --batch=200
+ *   /usr/bin/php zc_plugins/Seekmodo/vX.Y.Z/catalog/numinix_seekmodo_push_catalog.php --batch=200
  *
  * Manual full push after operator quota ack (admin index.trigger or
  * informed SSH reindex — skips automated quota preflight and stamps
@@ -121,36 +121,6 @@
 
 declare(strict_types=1);
 
-// v1.3.113 — the installer copies this script into the catalog root so
-// cron lines never name a plugin version. Run from there, it hands off
-// to the newest installed zc_plugins/Seekmodo/v* copy, which finds the
-// catalog root relative to its own location.
-if (basename(dirname(__DIR__, 2)) !== 'Seekmodo') {
-    $___smCopies = glob(__DIR__ . '/zc_plugins/Seekmodo/v*/catalog/' . basename(__FILE__)) ?: [];
-    usort($___smCopies, 'strnatcmp');
-    $___smNewest = end($___smCopies);
-    if (!is_string($___smNewest) || !is_file($___smNewest)) {
-        if (PHP_SAPI === 'cli') {
-            fwrite(STDERR, 'ERROR: no zc_plugins/Seekmodo/v*/catalog/' . basename(__FILE__) . ' under ' . __DIR__ . "\n");
-        }
-        exit(2);
-    }
-    // Run it as its own process. PHP declared this file's functions when it
-    // compiled it, so requiring a second copy would fatal on redeclare.
-    if (PHP_SAPI !== 'cli' || !function_exists('proc_open')) {
-        if (PHP_SAPI === 'cli') {
-            fwrite(STDERR, "ERROR: proc_open is disabled; run $___smNewest directly\n");
-        }
-        exit(2);
-    }
-    $___smProc = proc_open(
-        array_merge([PHP_BINARY, $___smNewest], array_slice((array) ($_SERVER['argv'] ?? []), 1)),
-        [STDIN, STDOUT, STDERR],
-        $___smPipes
-    );
-    exit(is_resource($___smProc) ? proc_close($___smProc) : 2);
-}
-
 $___smLogLib = __DIR__ . '/includes/functions/numinix_seekmodo_log_lib.php';
 if (is_file($___smLogLib)) {
     require_once $___smLogLib;
@@ -170,7 +140,7 @@ if (function_exists('numinix_seekmodo_require_cli')) {
 // Bootstrap
 // --------------------------------------------------------------
 //
-// The script lives at <docroot>/zc_plugins/Seekmodo/v1.0.10/catalog/
+// The script lives at <docroot>/zc_plugins/Seekmodo/vX.Y.Z/catalog/
 // numinix_seekmodo_push_catalog.php. Resolving the docroot back up
 // from __FILE__ keeps it independent of the working directory the
 // operator runs it from. We do still chdir() into the docroot so
@@ -305,32 +275,15 @@ function _push_report_skipped_reason(string $reason): void
 }
 
 /**
- * Read index_quota.full_push_safe from a tenant.snapshot pull.
- * Fail-open (true) when the gateway is unreachable or the field is
- * absent — pre-v1.3.1 gateways omit index_quota entirely.
+ * Full-push quota preflight hook. Remote quota snapshots are disabled in
+ * the Plugins Library build, so this intentionally fails open; the gateway
+ * still enforces quota authoritatively on each signed index batch.
  */
 function _push_full_push_safe(): bool
 {
-    if (!class_exists(\Numinix\Seekmodo\RemoteConfig::class)) {
-        return true;
-    }
-    try {
-        $rc = \Numinix\Seekmodo\RemoteConfig::fromConfiguration();
-        if ($rc === null) {
-            return true;
-        }
-        $snapshot = $rc->pull();
-        if (!is_array($snapshot)) {
-            return true;
-        }
-        $indexQuota = $snapshot['index_quota'] ?? null;
-        if (!is_array($indexQuota) || !array_key_exists('full_push_safe', $indexQuota)) {
-            return true;
-        }
-        return (bool) $indexQuota['full_push_safe'];
-    } catch (\Throwable $e) {
-        return true;
-    }
+    // Remote quota snapshots are disabled in the Plugins Library build.
+    // The gateway still enforces quota authoritatively on each index batch.
+    return true;
 }
 
 if (!function_exists('numinix_seekmodo_enabled')) {
@@ -510,23 +463,19 @@ if ($scanPageSize < 50) {
  */
 function _push_resolve_npf_force_oos_column(): ?string
 {
-    $override = null;
-    if (class_exists(\Numinix\Seekmodo\RemoteConfig::class)) {
-        $override = \Numinix\Seekmodo\RemoteConfig::indexerOverride(
-            'zen_cart',
-            'npf_force_oos_column'
-        );
-    }
+    $override = defined('NUMINIX_SEEKMODO_NPF_FORCE_OOS_COLUMN')
+        ? trim((string) constant('NUMINIX_SEEKMODO_NPF_FORCE_OOS_COLUMN'))
+        : '';
     if ($override === '') {
+        return 'out_of_stock';
+    }
+    if ($override === '0' || strtolower($override) === 'none') {
         return null;
     }
-    if (is_string($override) && $override !== '') {
-        if (!preg_match('/^[A-Za-z0-9_]+$/', $override)) {
-            return null;
-        }
-        return $override;
+    if (!preg_match('/^[A-Za-z0-9_]+$/', $override)) {
+        return null;
     }
-    return 'out_of_stock';
+    return $override;
 }
 
 /**

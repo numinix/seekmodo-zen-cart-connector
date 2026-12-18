@@ -4,23 +4,35 @@
  * delta indexer on the tenant's indexer schedule, so the store needs no
  * cron. See Numinix\Seekmodo\IndexTrigger for the request contract.
  *
- * The installer copies this file into the catalog root; the store
- * publishes that URL in tenant.snapshot. Responds 202 once the script
- * is forked in the background, never waiting for the push itself.
+ * The endpoint is routed through Zen Cart's encapsulated index.php
+ * dispatcher as index.php?seekmodo_endpoint=index-trigger. Responds 202
+ * once the script is forked in the background, never waiting for the push.
  */
 
 declare(strict_types=1);
 
-// Read the signed body and method before Zen Cart boots. init_sanitize
-// redirects POSTs without a securityToken to /time-out; downgrading to
-// GET keeps it out of the way (same approach as numinix_seekmodo_suggest.php).
-$___smMethod = (string) ($_SERVER['REQUEST_METHOD'] ?? '');
-$___smRawBody = (string) (file_get_contents('php://input') ?: '');
-if ($___smMethod === 'POST') {
-    $_SERVER['REQUEST_METHOD'] = 'GET';
-    $_POST = [];
+// Public endpoint implementations are include-only. Zen Cart's
+// encapsulated index.php dispatcher defines this constant before
+// requiring the file; direct execution under zc_plugins is forbidden
+// so non-Apache hosts cannot bypass dispatcher routing/hardening.
+if (!defined('NUMINIX_SEEKMODO_ENCAPSULATED_ENDPOINT')) {
+    http_response_code(403);
+    header('Content-Type: application/json; charset=utf-8');
+    echo json_encode(['ok' => false, 'error' => 'direct_endpoint_access_forbidden']);
+    return;
 }
 
+
+// Capture the exact method and raw body Seekmodo posted: the HMAC
+// signature is verified over these bytes inside IndexTrigger::handle().
+// No core sanitization concern applies here -- this endpoint never carries
+// an `action` parameter, so Zen Cart's init_sanitize.php CSRF gate does
+// not fire for it, and the encapsulated dispatcher only includes this
+// file after the full catalog bootstrap has already run.
+$___smMethod = (string) ($_SERVER['REQUEST_METHOD'] ?? '');
+$___smRawBody = (string) (file_get_contents('php://input') ?: '');
+
+if (!defined('IS_ADMIN_FLAG')) {
 $applicationTopCandidates = [
     __DIR__ . '/includes/application_top.php',
     __DIR__ . '/../../../../includes/application_top.php',
@@ -40,6 +52,7 @@ if ($applicationTopPath === null) {
 }
 chdir(dirname(dirname((string) realpath($applicationTopPath))));
 require $applicationTopPath;
+}
 
 $ensureHelpers = [
     __DIR__ . '/includes/functions/numinix_seekmodo_ensure_plugin_init.php',

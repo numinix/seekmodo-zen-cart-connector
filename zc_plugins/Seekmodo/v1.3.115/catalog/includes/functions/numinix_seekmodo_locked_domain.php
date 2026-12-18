@@ -12,8 +12,8 @@ if (!function_exists('numinix_seekmodo_log_append')) {
  *
  * Read gate (`numinix_seekmodo_is_locked_out`): false when unlocked,
  * current host equals locked_domain, or current host is in
- * NUMINIX_SEEKMODO_ALLOWED_STOREFRONT_HOSTS (comma/JSON list of
- * same-apex satellites mirrored from tenant.snapshot).
+ * NUMINIX_SEEKMODO_ALLOWED_STOREFRONT_HOSTS (merchant-local comma/JSON
+ * list of same-apex satellites).
  *
  * Write gates:
  *   - `numinix_seekmodo_can_index()`  — locked_domain only (+ nonprod fail-closed)

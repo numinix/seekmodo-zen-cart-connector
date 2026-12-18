@@ -12,8 +12,9 @@ If you're upgrading from an existing install, skip to
 [`TROUBLESHOOTING.md`](TROUBLESHOOTING.md).
 
 > **Download size sanity check:** the signed release zip from
-> `seekmodo.com/plugins` is typically **~300–370 KB** and expands to
-> **~1 MB** of plugin files under `zc_plugins/Seekmodo/v<X.Y.Z>/`.
+> `seekmodo.com/plugins` is typically **~800–900 KB** and expands to
+> **~3 MB** of plugin files under `zc_plugins/Seekmodo/v<X.Y.Z>/` and
+> `zc_plugins/SeekmodoAiChatbot/v<chatbot-version>/`.
 > If you see **tens of megabytes** after unzip, you likely extracted
 > into your whole storefront tree or grabbed the wrong archive.
 
@@ -31,7 +32,7 @@ boring on day 1.
 | Extension | Required? | Why it matters |
 |---|---|---|
 | `sodium` | **Required** | Pairing uses ed25519 to verify the Seekmodo callback. Missing sodium fails pairing outright. |
-| `apcu` (with `apc.enabled=1`) | Strongly recommended | The connector caches the gateway snapshot for 5 minutes in APCu. Without it, every storefront request re-pulls the snapshot — admin pages lag and you'll see "gateway unreachable" flicker on the connector admin page even when the gateway is fine. **This was the production-stability cliff that drove §0.6 P1-4** — before v1.0.19 the connector would lock up admin pages on hosts without APCu. |
+| `apcu` (with `apc.enabled=1`) | Strongly recommended | The connector caches short-lived gateway/browser tokens and circuit-breaker state in APCu. Without it, every storefront request repeats work — admin pages lag and transient gateway flicker becomes visible on the connector admin page even when the gateway is fine. |
 | `opcache` (`opcache.enable=1`) | Strongly recommended | Standard PHP perf, not specific to Seekmodo. PHP reparses every request without it; the connector ships ~2k lines of code that don't need re-tokenizing on every page render. |
 | `curl` | Required | Connector uses curl for outbound calls to `mcp.seekmodo.com`. |
 | `openssl` | Required | TLS for the curl calls; also belt-and-braces for `random_bytes()` on hosts where libsodium's PRNG isn't available. |
@@ -74,10 +75,9 @@ ticket into your provider's support form (replace the version):
 After install, refresh **Tools → Connect to Seekmodo**; the APCu
 row in the *Diagnostics* table should flip from yellow to green.
 
-The matching operator-side surface lives at **admin.seekmodo.com →
-Settings**, where the same checks render in a *Connector
-environment* card (v1.0.19+ pushes the env data up on every FSM
-update).
+The same checks render on **Tools → Connect to Seekmodo →
+Diagnostics**; the Plugins Library build does not report server
+environment details to Seekmodo.
 
 ## 1. Download the plugin
 
@@ -114,121 +114,96 @@ sha256sum -c "seekmodo-zen-cart-v${VERSION}.zip.sha256"
      defaults (`MODE=off`, `AUTO_PROMOTE=true`, `TIMEOUT_MS=250`,
      etc.).
    - Hide the configuration group from the admin sidebar by default
-     — once paired, settings live on `admin.seekmodo.com`.
+     — once paired, merchandising settings live on `admin.seekmodo.com`
+     while connector mode stays a Zen Cart configuration value.
 
 After install, the row should read `Seekmodo v<latest> — Installed`
 (for example `Seekmodo v1.3.29 — Installed`).
 
 > **Upload alone is not enough.** Zen Cart stages the zip when you
-> click **Upload New Plugin**, but the catalog-root callback shims
-> (see §2a) are not live until you click **Install** (first time) or
+> click **Upload New Plugin**, but the plugin's storefront endpoints
+> are not active until you click **Install** (first time) or
 > **Update / Upgrade** (existing row). A Plugin Manager message of
 > "Successful" on upload does **not** mean pairing will work yet.
 
-## 2a. Zen Cart 1.5.7, subdirectory catalogs, and file-only installs
+## 2a. Encapsulated endpoints, supported cores, and subdirectory catalogs
 
-These stores need one extra check that 1.5.8+ installs often get for
-free from Plugin Manager.
+### How the endpoints work (v1.3.115+)
+
+All public endpoint PHP stays inside the plugin tree. Nothing is
+copied into the catalog root, the admin folder, or anywhere outside
+`zc_plugins/`. Storefront requests are routed through Zen Cart's own
+`index.php` front controller, with click-beacon fields captured at init
+breakpoint 95 and endpoint dispatch at init breakpoint 179:
+
+```text
+https://<your-storefront-host><DIR_WS_CATALOG>index.php?seekmodo_endpoint=<name>
+```
+
+| `seekmodo_endpoint` | Purpose |
+|---|---|
+| `pair-callback` | **Required for Connect to Seekmodo** |
+| `suggest` | Typeahead / suggest shim |
+| `rich-suggest` | Same-origin rich suggest proxy |
+| `click` | Click telemetry |
+| `recommend` | Recommendation widgets |
+| `forget-me` | Shopper forget-me |
+| `index-trigger` | Seekmodo-scheduled full and delta pushes |
+
+CLI maintenance scripts (`numinix_seekmodo_push_catalog.php`,
+`numinix_seekmodo_index_delta.php`, `numinix_seekmodo_reconcile_cron.php`)
+also live inside `zc_plugins/Seekmodo/v<X.Y.Z>/catalog/` and refuse to
+run over HTTP. Run them from cron/CLI with the versioned path; after an
+upgrade, update the version segment in your cron line (or use the
+Seekmodo-scheduled trigger endpoint, which needs no cron at all).
 
 ### When this section applies
 
-- **Zen Cart 1.5.7** (manifest `v157`; use connector **v1.3.19+**).
+- **Every supported Zen Cart core** (1.5.7, 1.5.8, and 2.0.x). All three
+  load active plugins from `zc_plugins`; the 1.5.7 search-hook difference
+  is handled inside the observer (see [`PLATFORM_NOTES.md`](PLATFORM_NOTES.md)).
 - You copied `zc_plugins/Seekmodo/` by **FTP, git, or rsync** instead
-  of using Plugin Manager end-to-end.
+  of using Plugin Manager end-to-end — Plugin Manager's **Install**
+  click is still required to register the plugin row and seed
+  configuration.
 - Your catalog lives in a **subdirectory** (e.g.
   `https://www.example.com/shop/`). That layout is fine — you do
   **not** put `/shop/` in the Seekmodo store-domain setting; pairing
   uses Zen Cart's `HTTPS_CATALOG_SERVER` + `DIR_WS_CATALOG`
-  automatically.
+  automatically, and the endpoint URLs above include `DIR_WS_CATALOG`.
 
-### What Plugin Manager must deploy
+### Recovery
 
-Pairing posts credentials to a **catalog-root** URL:
-
-```text
-https://<your-storefront-host><DIR_WS_CATALOG>numinix_seekmodo_pair_callback.php
-```
-
-For a shop at `https://www.example.com/shop/`, that is:
-
-```text
-https://www.example.com/shop/numinix_seekmodo_pair_callback.php
-```
-
-Plugin Manager **Install** or **Upgrade** copies these top-level
-shims from the plugin tree into your catalog root (same directory as
-`index.php`):
-
-| Shim (catalog root) | Purpose |
-|---|---|
-| `numinix_seekmodo_pair_callback.php` | **Required for Connect to Seekmodo** |
-| `numinix_seekmodo_suggest.php` | Typeahead / suggest proxy |
-| `numinix_seekmodo_push_catalog.php` | Initial + scheduled indexing |
-| `numinix_seekmodo_click.php` | Click telemetry |
-| `numinix_seekmodo_recommend.php` | Recommendation widgets |
-| `numinix_seekmodo_index_delta.php` | Delta indexing |
-| `numinix_seekmodo_forget_me.php` | Shopper forget-me |
-| `numinix_seekmodo_reconcile_cron.php` | Cron reconciliation |
-| `numinix_seekmodo_index_trigger.php` | Seekmodo-scheduled full and delta pushes (v1.3.113+) |
-
-The catalog-root copies of `numinix_seekmodo_push_catalog.php`,
-`numinix_seekmodo_index_delta.php` and `numinix_seekmodo_reconcile_cron.php`
-run the newest installed `zc_plugins/Seekmodo/v*` copy, so a cron line
-that names them keeps working after every plugin update.
-
-The observer / library code under
-`zc_plugins/Seekmodo/v<X.Y.Z>/catalog/includes/` loads via Zen
-Cart's plugin auto-loader once the plugin row is **Installed** — but
-**pairing will silently fail** if the callback shim above is missing
-from the catalog root.
-
-### Standard recovery (recommended)
+If the plugin row is missing or inactive:
 
 1. Download the latest signed zip from `seekmodo.com/plugins`.
 2. **Tools → Plugin Manager → Upload New Plugin** (even if files are
    already on disk).
 3. On the **Seekmodo** row, click **Install** (new) or **Update /
    Upgrade** (existing).
-4. Run the verification curl in §2a below — it must return **JSON**,
-   not your storefront homepage HTML.
+4. Run the verification curl below — it must return **JSON**, not
+   your storefront homepage HTML.
 5. Go to **Tools → Connect to Seekmodo** and pair again.
-
-On **Zen Cart 1.5.7**, prefer this Plugin Manager path over **Tools →
-Seekmodo Updates → Apply update** alone — the in-plugin auto-updater
-refreshes the versioned plugin tree but may not redeploy catalog-root
-shims on older cores.
-
-### Manual recovery (FTP / SSH)
-
-If Plugin Manager Install/Upgrade is unavailable or returns HTTP 500
-on 1.5.7, copy the eight `numinix_seekmodo_*.php` files from:
-
-```text
-zc_plugins/Seekmodo/v<X.Y.Z>/catalog/
-```
-
-into your **catalog root** (e.g. `/shop/` on the server). Then ensure
-the plugin row is active:
 
 ```sql
 SELECT unique_key, version, status FROM plugin_control WHERE unique_key = 'Seekmodo';
 -- expect status = 1 and version = v<X.Y.Z>
 ```
 
-### Verify catalog shims before pairing
+### Verify the endpoint dispatcher before pairing
 
 From any machine that can reach your storefront:
 
 ```bash
-curl -s -X POST "https://www.example.com/shop/numinix_seekmodo_pair_callback.php" \
+curl -s -X POST "https://www.example.com/shop/index.php?seekmodo_endpoint=pair-callback" \
   -H "Content-Type: application/json" -d "{}"
 ```
 
 | Response | Meaning |
 |---|---|
-| `{"ok":false,"error":"empty body"}` (or similar JSON) | Shim is live — proceed to §3 |
-| Full storefront HTML (homepage) | Shim missing or not routed — redo §2a |
-| HTTP 404 | Wrong catalog path or file not copied |
+| JSON error envelope (e.g. `{"ok":false,...}`) | Dispatcher is live — proceed to §3 |
+| Full storefront HTML (homepage) | Plugin not installed/enabled, or a rewrite strips the query — check Plugin Manager status |
+| HTTP 404 | Plugin not installed, or `index.php` not routed for that path |
 
 After pairing succeeds, confirm credentials landed:
 
@@ -253,9 +228,11 @@ secret without any copy-paste.
    a one-time token.
 3. Sign in to seekmodo.com (if you're not already), pick the tenant to
    bind to, and approve.
-4. Seekmodo redirects you back to your storefront's pair-callback URL
-   carrying a signed payload that the plugin verifies against the
-   public JWKS at `https://seekmodo.com/.well-known/jwks.json`.
+4. Seekmodo posts a signed payload back to your storefront's
+   pair-callback endpoint
+   (`index.php?seekmodo_endpoint=pair-callback`), which the plugin
+   verifies against the public JWKS at
+   `https://seekmodo.com/.well-known/jwks.json`.
 5. On success, the plugin populates `NUMINIX_SEEKMODO_TENANT_ID` and
    `NUMINIX_SEEKMODO_SHARED_SECRET` in your Zen Cart database. The
    page shows a green "Paired" banner.
@@ -271,16 +248,16 @@ gateway. NTP is your friend.
 
 ## 4. Flip from `off` to Learning or Active
 
-Open <https://admin.seekmodo.com>, find your tenant, and switch
-`Mode` from `Disabled` to `Learning` or `Active`. The connector polls
-`tenant.snapshot` every 5 minutes (more often when you've just
-paired); within that window your storefront starts using Seekmodo.
+Mode is a merchant-local setting: open **Admin → Configuration →
+Seekmodo Search** and set `NUMINIX_SEEKMODO_MODE` to `shadow`
+(Learning) or `active`. It takes effect immediately — the Plugins
+Library build does not accept remote mode changes.
 
-| seekmodo.com label | Internal mode | What it does |
+| Zen Cart value | Meaning | What it does |
 |---|---|---|
-| Disabled | `off` | Bypass — native Zen Cart search only; no gateway calls. |
-| Learning | `shadow` | Safe soak: Seekmodo runs in the background for telemetry / comparison, but **shoppers still see native Zen Cart results**. Use this while you tune synonyms, pins, and catalog coverage. |
-| Active (recommended) | `active` | Seekmodo powers storefront search. Auto-promotes shadow → enforce based on observed gateway health; auto-demotes on sustained failures. |
+| `off` | Disabled | Bypass — native Zen Cart search only; no gateway calls. |
+| `shadow` | Learning | Safe soak: Seekmodo runs in the background for telemetry / comparison, but **shoppers still see native Zen Cart results**. Use this while you tune synonyms, pins, and catalog coverage. |
+| `active` | Active (recommended) | Seekmodo powers storefront search. Auto-promotes shadow → enforce based on observed gateway health; auto-demotes on sustained failures. |
 
 **If you are on Learning / shadow and search "looks wrong":** that is
 expected — the SERP is still native Zen Cart. Flip Mode to **Active**
@@ -297,14 +274,13 @@ gateway healthy. You can watch the promotion in
 After pairing, most merchant work happens in
 <https://admin.seekmodo.com>, not in Zen Cart configuration screens.
 
-1. **Index the catalog.** On admin.seekmodo.com set Mode to **Active**
-   (or **Learning / Shadow**). In Zen Cart admin open **Tools → Connect
-   to Seekmodo**, click **Refresh snapshot**, then **Push catalog now**
-   (v1.3.31+; **v1.3.34+** required on PHP 8.3 / EasyApache hosts that
-   previously showed `no php binary found in $PATH`). Watch
-   `logs/numinix_seekmodo_indexer.log`. CLI remains available:
-   `php numinix_seekmodo_push_catalog.php --ack-quota` from the catalog
-   root (or set `NUMINIX_SEEKMODO_PHP_BINARY` to your CLI path if the
+1. **Index the catalog.** Set `NUMINIX_SEEKMODO_MODE` to `active`
+   (or `shadow`) in Zen Cart configuration. In Zen Cart admin open
+   **Tools → Connect to Seekmodo** and click **Push catalog now**.
+   Watch `logs/numinix_seekmodo_indexer.log`. CLI remains available
+   from the plugin tree:
+   `php zc_plugins/Seekmodo/v<X.Y.Z>/catalog/numinix_seekmodo_push_catalog.php --ack-quota`
+   (or set `NUMINIX_SEEKMODO_PHP_BINARY` to your CLI path if the
    host hides `php` from FPM). Empty or stale indexes look like
    "search is broken" even when the connector is healthy — wrong
    near-matches (e.g. *Durban Dew* for *Frisian Dew*) usually mean the
@@ -360,14 +336,17 @@ There isn't much. The plugin pulls policy from the gateway in real
 time, and the circuit breaker handles transient gateway issues
 automatically.
 
-You do not need a cron for indexing. From v1.3.113, Seekmodo calls
-`numinix_seekmodo_index_trigger.php` on your indexer schedule (set on
-admin.seekmodo.com) to run the full catalog push, and every 15 minutes
-to run the delta indexer. Admin → Tools → Connect to Seekmodo →
-**Catalog Sync Schedule** shows the last full push and the last
-trigger. If Seekmodo cannot reach the store for 26 hours, that row
-turns yellow and shows the cron lines to add as a fallback; they name
-the catalog-root scripts, so plugin updates never break them.
+You do not need a cron for indexing. Seekmodo calls the encapsulated
+index-trigger endpoint (`index.php?seekmodo_endpoint=index-trigger`)
+on your indexer schedule (set on admin.seekmodo.com) to run the full
+catalog push, and every 15 minutes to run the delta indexer. Admin →
+Tools → Connect to Seekmodo → **Catalog Sync Schedule** shows the last
+full push and the last trigger. If Seekmodo cannot reach the store for
+26 hours, that row turns yellow; the fallback is a cron entry that runs
+the CLI script inside the current version tree, e.g.
+`php zc_plugins/Seekmodo/v<X.Y.Z>/catalog/numinix_seekmodo_push_catalog.php`.
+Because the path is versioned, update the version segment in your cron
+line after each plugin upgrade.
 
 When a new release ships, you'll receive an email from
 `releases@seekmodo.com`. Re-run the **Upload New Plugin** flow with

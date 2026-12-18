@@ -8,7 +8,6 @@
 
 $define = [
     'BOX_TOOLS_NUMINIX_SEEKMODO_CONNECT' => 'Conectar con Seekmodo',
-    'BOX_TOOLS_NUMINIX_SEEKMODO_UPDATES' => 'Actualizaciones de Seekmodo',
 ];
 
 return $define;

@@ -1,225 +1,194 @@
 <?php
 /**
- * Sprint 5 PR 6 (search-features-plan) — shopper "Forget me" deeplink.
+ * Shopper "forget me" endpoint.
  *
- * Shoppers (or the merchant's privacy form on their behalf) hit this
- * URL on the storefront, e.g. via a link from the privacy policy
- * page: `https://example.com/numinix_seekmodo_forget_me.php`. We
- *
- *   1. Resolve the current shopper's identity exactly the same way
- *      the search / events libs do (customer_id, sm_pid cookie,
- *      session_id) — whichever resolves wins.
- *   2. Fire the gateway's `tenant.shopper.forget` admin tool via the
- *      HMAC-signed Client, which deletes / redacts every row tied
- *      to that shopper in `numinix_telemetry_search_events` and
- *      `numinix_reco_pairs`, then writes the audit row to
- *      `numinix_mcp_shopper_erasures`.
- *   3. Clear the sm_pid cookie locally so the shopper doesn't get
- *      a fresh personalized history minted on their very next page
- *      view.
- *
- * Why this lives on the storefront (and not on admin.seekmodo.com):
- * the destructive call is gated by the tenant's own HMAC secret
- * via the connector — so the merchant's existing storefront auth
- * (customer login, privacy-form CSRF, captcha, etc.) is what
- * authorizes the erasure. Our admin.seekmodo.com UI also exposes a
- * `tenant.shopper.forget` form for operator-side requests; this
- * deeplink is the shopper-facing path.
- *
- * No new metering. tenant.shopper.forget is registered as a
- * non-metered admin tool — same posture as the other tenant.*
- * admin tools.
- *
- * Response shape:
- *   { ok: true,
- *     shopper_id_hash: '…',
- *     shopper_source: 'identified'|'cookie'|'session',
- *     rows_affected: { search_deleted, search_redacted, reco_deleted },
- *     audit_id: int|null }
- *  or
- *   { ok: false, reason: 'not_paired|no_shopper_id|gateway_failure' }
- *
- * Method: accepts GET (for the deeplink) AND POST (for forms that
- * want CSRF protection). Same payload either way; we read from
- * either superglobal.
+ * The destructive gateway call is strictly bound to the shopper's current
+ * Zen Cart session. Request-supplied shopper ids are intentionally ignored:
+ * a visitor must never be able to erase another shopper's data by guessing
+ * a sequential customer id. A GET renders a small confirmation form carrying
+ * Zen Cart's session CSRF token; only a POST with that token performs the
+ * erasure.
  */
 
 declare(strict_types=1);
 
-// v1.0.22: see numinix_seekmodo_suggest.php for the why — resolve
-// `includes/application_top.php` via __DIR__ so the shim works whether
-// it's served from the live catalog root or the plugin's versioned
-// dir under `/catalog/zc_plugins/Seekmodo/v<version>/catalog/`.
-$applicationTopCandidates = [
-    __DIR__ . '/includes/application_top.php',
-    __DIR__ . '/../../../../includes/application_top.php',
-];
-$applicationTopPath = null;
-foreach ($applicationTopCandidates as $candidate) {
-    if (is_file($candidate)) {
-        $applicationTopPath = $candidate;
-        break;
-    }
-}
-if ($applicationTopPath === null) {
-    http_response_code(500);
+// Public endpoint implementations are include-only. Zen Cart's
+// encapsulated index.php dispatcher defines this constant before
+// requiring the file; direct execution under zc_plugins is forbidden
+// so non-Apache hosts cannot bypass dispatcher routing/hardening.
+if (!defined('NUMINIX_SEEKMODO_ENCAPSULATED_ENDPOINT')) {
+    http_response_code(403);
     header('Content-Type: application/json; charset=utf-8');
-    echo json_encode(['ok' => false, 'error' => 'application_top_not_found']);
+    echo json_encode(['ok' => false, 'error' => 'direct_endpoint_access_forbidden']);
     return;
 }
-$includesDir = dirname((string) realpath($applicationTopPath));
-$catalogRoot = dirname($includesDir);
-if ($catalogRoot !== '' && is_dir($catalogRoot)) {
-    chdir($catalogRoot);
-}
-require $applicationTopPath;
 
-// v1.3.24 — ensure zc_plugins catalog init when auto_loaders did not merge.
-$ensureHelpers = [
-    __DIR__ . '/includes/functions/numinix_seekmodo_ensure_plugin_init.php',
-];
-if (defined('DIR_FS_CATALOG') && is_string(DIR_FS_CATALOG) && DIR_FS_CATALOG !== '') {
-    $ensureHelpers = array_merge(
-        $ensureHelpers,
-        glob(rtrim(str_replace('\\', '/', DIR_FS_CATALOG), '/') . '/zc_plugins/Seekmodo/v*/catalog/includes/functions/numinix_seekmodo_ensure_plugin_init.php') ?: []
-    );
+
+if (!defined('IS_ADMIN_FLAG')) {
+    $applicationTopCandidates = [
+        __DIR__ . '/includes/application_top.php',
+        __DIR__ . '/../../../../includes/application_top.php',
+    ];
+    $applicationTopPath = null;
+    foreach ($applicationTopCandidates as $candidate) {
+        if (is_file($candidate)) {
+            $applicationTopPath = $candidate;
+            break;
+        }
+    }
+    if ($applicationTopPath === null) {
+        http_response_code(500);
+        header('Content-Type: application/json; charset=utf-8');
+        echo json_encode(['ok' => false, 'error' => 'application_top_not_found']);
+        return;
+    }
+    $includesDir = dirname((string) realpath($applicationTopPath));
+    $catalogRoot = dirname($includesDir);
+    if ($catalogRoot !== '' && is_dir($catalogRoot)) {
+        chdir($catalogRoot);
+    }
+    require $applicationTopPath;
 }
-$ensureHelpers = array_values(array_unique(array_filter($ensureHelpers, 'is_file')));
-usort($ensureHelpers, 'strnatcmp');
-$ensureHelpers = array_reverse($ensureHelpers);
-if ($ensureHelpers !== []) {
-    require_once $ensureHelpers[0];
-}
+
 if (function_exists('numinix_seekmodo_ensure_plugin_init')) {
     numinix_seekmodo_ensure_plugin_init();
 }
 
-header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store, max-age=0');
 header('X-Content-Type-Options: nosniff');
 header('X-Robots-Tag: noindex, nofollow');
 
-$method = (string)($_SERVER['REQUEST_METHOD'] ?? 'GET');
+// Core's init_sanitize.php (init breakpoint 96) seeds
+// $_SESSION['securityToken'] on every request, well before the
+// encapsulated dispatcher includes this file (breakpoint 179). The
+// confirmation form below therefore reuses the same session token every
+// other Zen Cart form uses, and the POST handler validates it manually
+// because core's CSRF gate only fires for requests carrying an `action`
+// parameter, which this endpoint intentionally never uses.
+
+$method = strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET'));
 if ($method !== 'GET' && $method !== 'POST') {
+    if (function_exists('numinix_seekmodo_endpoint_json')) {
+        numinix_seekmodo_endpoint_json(['ok' => false, 'reason' => 'method_not_allowed'], 405);
+    }
     http_response_code(405);
     echo json_encode(['ok' => false, 'reason' => 'method_not_allowed']);
     return;
 }
 
-// Bail early on hosts the tenant has explicitly locked out. Matches
-// the search lib's posture so a dev / staging clone running this
-// connector can't accidentally call the gateway.
-if (
-    function_exists('numinix_seekmodo_is_locked_out')
-    && numinix_seekmodo_is_locked_out()
-) {
+if (function_exists('numinix_seekmodo_is_locked_out') && numinix_seekmodo_is_locked_out()) {
+    if (function_exists('numinix_seekmodo_endpoint_json')) {
+        numinix_seekmodo_endpoint_json(['ok' => false, 'reason' => 'locked_out'], 403);
+    }
     echo json_encode(['ok' => false, 'reason' => 'locked_out']);
     return;
 }
 
-// Resolve the shopper id following the same precedence the gateway
-// does so we forget the *same* identity that personalization
-// recorded — never one without the other.
-//
-//   1. caller-supplied (explicit; rare, mostly for support paths)
-//   2. logged-in customer id
-//   3. sm_pid cookie
-//   4. session id (last-resort ephemeral)
-$shopperId = '';
-foreach (['shopper_id', 'sid', 'id'] as $k) {
-    if (isset($_GET[$k]) && $_GET[$k] !== '') {
-        $shopperId = (string)$_GET[$k];
-        break;
-    }
-    if ($method === 'POST' && isset($_POST[$k]) && $_POST[$k] !== '') {
-        $shopperId = (string)$_POST[$k];
-        break;
-    }
-}
-if ($shopperId === '') {
-    $cid = function_exists('numinix_seekmodo_current_customer_id')
-        ? numinix_seekmodo_current_customer_id()
-        : null;
-    if ($cid !== null) {
-        $shopperId = (string)$cid;
-    }
-}
-if ($shopperId === '' && function_exists('numinix_seekmodo_resolve_pid')) {
-    $pid = numinix_seekmodo_resolve_pid();
-    if ($pid !== null && $pid !== '') {
-        $shopperId = $pid;
-    }
-}
-if ($shopperId === '' && function_exists('_numinix_seekmodo_session_id')) {
-    $sid = _numinix_seekmodo_session_id();
-    if ($sid !== '') {
-        $shopperId = $sid;
-    }
+/**
+ * Resolve only server-side identities belonging to the current browser
+ * session. Do not mint a new personalization cookie here.
+ */
+function numinix_seekmodo_forget_current_shoppers(): array
+{
+    return function_exists('numinix_seekmodo_forget_identity_candidates')
+        ? numinix_seekmodo_forget_identity_candidates()
+        : [];
 }
 
-if ($shopperId === '') {
-    echo json_encode(['ok' => false, 'reason' => 'no_shopper_id']);
+function numinix_seekmodo_forget_json(array $payload, int $status = 200): void
+{
+    if (function_exists('numinix_seekmodo_endpoint_json')) {
+        numinix_seekmodo_endpoint_json($payload, $status);
+    }
+    http_response_code($status);
+    header('Content-Type: application/json; charset=utf-8');
+    echo json_encode($payload, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+    exit;
+}
+
+if ($method === 'GET') {
+    $token = isset($_SESSION['securityToken']) ? (string) $_SESSION['securityToken'] : '';
+    $action = function_exists('numinix_seekmodo_endpoint_url')
+        ? numinix_seekmodo_endpoint_url('forget-me')
+        : 'index.php?seekmodo_endpoint=forget-me';
+    header('Content-Type: text/html; charset=utf-8');
+    echo '<!doctype html><html><head><meta charset="utf-8"><title>Forget me</title>'
+        . '<meta name="robots" content="noindex,nofollow"></head><body>'
+        . '<h1>Forget my Seekmodo search personalization data</h1>'
+        . '<p>This removes Seekmodo personalization data associated with your current shopping session. It does not affect your store account or order history.</p>'
+        . '<form method="post" action="' . htmlspecialchars($action, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . '">'
+        . '<input type="hidden" name="securityToken" value="' . htmlspecialchars($token, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . '">'
+        . '<button type="submit">Forget my Seekmodo data</button>'
+        . '</form></body></html>';
     return;
 }
 
-// Cap to the gateway's max input length so a malformed cookie /
-// custom header can't make us PRO a 1MB body.
-$shopperId = substr($shopperId, 0, 256);
+$postedToken = isset($_POST['securityToken']) ? (string) $_POST['securityToken'] : '';
+$sessionToken = isset($_SESSION['securityToken']) ? (string) $_SESSION['securityToken'] : '';
+if ($postedToken === '' || $sessionToken === '' || !hash_equals($sessionToken, $postedToken)) {
+    numinix_seekmodo_forget_json(['ok' => false, 'reason' => 'csrf_token_invalid'], 403);
+}
 
-// Fire the gateway tool through the connector's signed Client. The
-// Client transparently signs the body with the tenant HMAC secret,
-// so the shopper's browser never sees the secret and the gateway
-// can verify the call originated from this paired storefront.
-//
-// We use the procedural numinix_seekmodo_admin_tool helper when
-// available; older v1.0.x connectors didn't have it, so we degrade
-// to the class-based Client directly.
-$resp = null;
+$identities = numinix_seekmodo_forget_current_shoppers();
+if ($identities === []) {
+    numinix_seekmodo_forget_json(['ok' => false, 'reason' => 'no_shopper_id'], 400);
+}
+
 try {
     if (!class_exists(\Numinix\Seekmodo\Client::class, true)) {
-        echo json_encode(['ok' => false, 'reason' => 'connector_unavailable']);
-        return;
+        numinix_seekmodo_forget_json(['ok' => false, 'reason' => 'connector_unavailable'], 503);
     }
     $client = \Numinix\Seekmodo\Client::fromConfiguration();
-    if (!$client->isEnabled()) {
-        echo json_encode(['ok' => false, 'reason' => 'not_paired']);
-        return;
+    if (!is_object($client) || !$client->isEnabled()) {
+        numinix_seekmodo_forget_json(['ok' => false, 'reason' => 'not_paired'], 503);
     }
-    // tenant.shopper.forget lives behind the gateway's admin route
-    // (/v1/admin/tenant.shopper.forget). The HMAC envelope used by
-    // the connector's per-tenant calls (/v1/search etc.) doesn't
-    // hit the admin path — admin requests use the operator key,
-    // which the connector doesn't (and shouldn't) have. We instead
-    // route this through the regular MCP tool surface
-    // (/v1/mcp/tools/call), which DOES accept HMAC + per-tenant
-    // tokens and dispatches to the same TenantShopperForgetTool
-    // server-side. This keeps the auth model "the storefront is
-    // erasing its OWN data" — no operator key needed.
-    $resp = $client->callTool('tenant.shopper.forget', [
-        'shopper_id' => $shopperId,
-        'actor_kind' => 'connector',
-        'reason'     => isset($_REQUEST['reason'])
-            ? substr((string)$_REQUEST['reason'], 0, 500)
-            : 'shopper_self_serve_forget_me_deeplink',
-    ]);
 } catch (\Throwable $e) {
     error_log('[seekmodo-forget-me] ' . $e->getMessage());
-    echo json_encode(['ok' => false, 'reason' => 'gateway_failure']);
-    return;
+    numinix_seekmodo_forget_json(['ok' => false, 'reason' => 'gateway_failure'], 502);
 }
 
-// Clear the cookie regardless of the gateway response — if the
-// gateway is unreachable we still want the shopper's browser to
-// stop carrying the id around. Worst case is the gateway-side
-// erasure has to be retried (operator can do that from
-// admin.seekmodo.com).
+$erasures = [];
+$completedSources = [];
+$failedSources = [];
+foreach ($identities as $identity) {
+    $shopperId = substr((string) $identity['shopper_id'], 0, 128);
+    $source = (string) $identity['source'];
+    try {
+        $resp = $client->callTool('tenant.shopper.forget', [
+            'shopper_id' => $shopperId,
+            'actor_kind' => 'self_serve',
+            'reason' => 'shopper_self_serve_forget_me',
+        ]);
+    } catch (\Throwable $e) {
+        error_log('[seekmodo-forget-me] ' . $source . ': ' . $e->getMessage());
+        $resp = null;
+    }
+    if (!is_array($resp)) {
+        $failedSources[] = $source;
+        continue;
+    }
+    $completedSources[] = $source;
+    $erasures[] = [
+        'shopper_source' => $source,
+        'result' => $resp,
+    ];
+}
+
+if ($failedSources !== []) {
+    numinix_seekmodo_forget_json([
+        'ok' => false,
+        'reason' => 'gateway_failure',
+        'completed_sources' => $completedSources,
+        'failed_sources' => $failedSources,
+    ], 502);
+}
+
 if (function_exists('numinix_seekmodo_clear_pid')) {
     numinix_seekmodo_clear_pid();
 }
 
-if (!is_array($resp)) {
-    echo json_encode(['ok' => false, 'reason' => 'gateway_failure']);
-    return;
-}
-
-echo json_encode(array_merge(['ok' => true], $resp), JSON_UNESCAPED_SLASHES);
+numinix_seekmodo_forget_json([
+    'ok' => true,
+    'shopper_sources' => $completedSources,
+    'erasures' => $erasures,
+]);

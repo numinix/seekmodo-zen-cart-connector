@@ -13,10 +13,31 @@
 
 declare(strict_types=1);
 
-// Capture beacon params before ZC bootstrap. init_sanitize.php redirects any
-// request that carries products_id without a valid main_page to product_info,
-// which would swallow sendBeacon POSTs and GET probes alike.
-$clickSrc = (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') ? $_POST : $_GET;
+// Public endpoint implementations are include-only. Zen Cart's
+// encapsulated index.php dispatcher defines this constant before
+// requiring the file; direct execution under zc_plugins is forbidden
+// so non-Apache hosts cannot bypass dispatcher routing/hardening.
+if (!defined('NUMINIX_SEEKMODO_ENCAPSULATED_ENDPOINT')) {
+    http_response_code(403);
+    header('Content-Type: application/json; charset=utf-8');
+    echo json_encode(['ok' => false, 'error' => 'direct_endpoint_access_forbidden']);
+    return;
+}
+
+
+// Prefer the breakpoint-95 capture. init_sanitize.php redirects GET requests
+// that carry products_id without a main_page to product_info, which would
+// swallow GET probes before this late-boot endpoint dispatcher runs.
+$clickSrc = [];
+if (
+    isset($GLOBALS['_numinix_seekmodo_endpoint_presanitized']['click'])
+    && is_array($GLOBALS['_numinix_seekmodo_endpoint_presanitized']['click'])
+) {
+    $clickSrc = $GLOBALS['_numinix_seekmodo_endpoint_presanitized']['click'];
+}
+if ($clickSrc === []) {
+    $clickSrc = (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') ? $_POST : $_GET;
+}
 $clickKeyword = isset($clickSrc['keyword']) ? trim((string) $clickSrc['keyword']) : '';
 $clickProductsId = isset($clickSrc['products_id']) ? (int) $clickSrc['products_id'] : 0;
 $clickPosition = isset($clickSrc['position']) ? (int) $clickSrc['position'] : 0;
@@ -26,9 +47,11 @@ $clickSurface = isset($clickSrc['surface']) && (string) $clickSrc['surface'] !==
 $clickSearchEventId = (isset($clickSrc['search_event_id']) && is_numeric($clickSrc['search_event_id']))
     ? (int) $clickSrc['search_event_id']
     : 0;
+$clickNonce = isset($clickSrc['click_nonce']) ? trim((string) $clickSrc['click_nonce']) : '';
 
 unset($_GET['products_id'], $_POST['products_id'], $_REQUEST['products_id']);
 
+if (!defined('IS_ADMIN_FLAG')) {
 $applicationTopCandidates = [
     __DIR__ . '/includes/application_top.php',
     __DIR__ . '/../../../../includes/application_top.php',
@@ -52,6 +75,7 @@ if ($catalogRoot !== '' && is_dir($catalogRoot)) {
     chdir($catalogRoot);
 }
 require $applicationTopPath;
+}
 
 $ensureHelpers = [
     __DIR__ . '/includes/functions/numinix_seekmodo_ensure_plugin_init.php',
@@ -96,6 +120,12 @@ if (!function_exists('numinix_seekmodo_mirror_click')) {
 if (!function_exists('numinix_seekmodo_enabled') || !numinix_seekmodo_enabled()) {
     http_response_code(200);
     echo json_encode(['ok' => false, 'skipped' => 'disabled']);
+    return;
+}
+
+if (!function_exists('numinix_seekmodo_verify_click_nonce') || !numinix_seekmodo_verify_click_nonce($clickNonce)) {
+    http_response_code(403);
+    echo json_encode(['ok' => false, 'error' => 'click_nonce_invalid']);
     return;
 }
 

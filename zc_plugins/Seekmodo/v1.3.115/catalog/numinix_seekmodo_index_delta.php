@@ -5,48 +5,18 @@
  * Delta indexer tick — flushes pending delete tombstones and upserts
  * dirty product ids queued by admin saves / plugin releases.
  *
- * Seekmodo runs this every 15 minutes through
- * numinix_seekmodo_index_trigger.php, so most stores need no cron. A
- * store that prefers its own cron should call the catalog-root copy,
- * which keeps working across plugin updates. Schedule minutes as
- * 0,15,30,45 (equivalent to every-15-min step syntax) so the example
- * cannot terminate this docblock early.
+ * Seekmodo runs this every 15 minutes through the signed encapsulated
+ * index-trigger endpoint, so most stores need no cron. A store that
+ * prefers its own cron must call the current versioned script inside
+ * zc_plugins and update that line after each plugin upgrade. Schedule
+ * minutes as 0,15,30,45 (equivalent to every-15-min step syntax) so the
+ * example cannot terminate this docblock early.
  *
  *   0,15,30,45 * * * * <user> cd <docroot> && \
- *     /usr/bin/php <docroot>/numinix_seekmodo_index_delta.php \
+ *     /usr/bin/php <docroot>/zc_plugins/Seekmodo/vX.Y.Z/catalog/numinix_seekmodo_index_delta.php \
  *     >>/var/log/numinix_seekmodo_delta.log 2>&1
  */
 declare(strict_types=1);
-
-// v1.3.113 — the installer copies this script into the catalog root so
-// cron lines never name a plugin version. Run from there, it hands off
-// to the newest installed zc_plugins/Seekmodo/v* copy, which finds the
-// catalog root relative to its own location.
-if (basename(dirname(__DIR__, 2)) !== 'Seekmodo') {
-    $___smCopies = glob(__DIR__ . '/zc_plugins/Seekmodo/v*/catalog/' . basename(__FILE__)) ?: [];
-    usort($___smCopies, 'strnatcmp');
-    $___smNewest = end($___smCopies);
-    if (!is_string($___smNewest) || !is_file($___smNewest)) {
-        if (PHP_SAPI === 'cli') {
-            fwrite(STDERR, 'ERROR: no zc_plugins/Seekmodo/v*/catalog/' . basename(__FILE__) . ' under ' . __DIR__ . "\n");
-        }
-        exit(2);
-    }
-    // Run it as its own process. PHP declared this file's functions when it
-    // compiled it, so requiring a second copy would fatal on redeclare.
-    if (PHP_SAPI !== 'cli' || !function_exists('proc_open')) {
-        if (PHP_SAPI === 'cli') {
-            fwrite(STDERR, "ERROR: proc_open is disabled; run $___smNewest directly\n");
-        }
-        exit(2);
-    }
-    $___smProc = proc_open(
-        array_merge([PHP_BINARY, $___smNewest], array_slice((array) ($_SERVER['argv'] ?? []), 1)),
-        [STDIN, STDOUT, STDERR],
-        $___smPipes
-    );
-    exit(is_resource($___smProc) ? proc_close($___smProc) : 2);
-}
 
 $___smLogLib = __DIR__ . '/includes/functions/numinix_seekmodo_log_lib.php';
 if (is_file($___smLogLib)) {
@@ -54,6 +24,14 @@ if (is_file($___smLogLib)) {
 }
 if (function_exists('numinix_seekmodo_require_cli')) {
     numinix_seekmodo_require_cli('numinix_seekmodo_index_delta.php');
+} elseif (PHP_SAPI !== 'cli' && PHP_SAPI !== 'phpdbg') {
+    if (!headers_sent()) {
+        header('HTTP/1.1 403 Forbidden');
+        header('Content-Type: text/plain; charset=UTF-8');
+    }
+    echo "FATAL: numinix_seekmodo_index_delta.php must run from CLI
+";
+    exit(2);
 }
 
 $catalogRoot = realpath(__DIR__ . '/../../../../');

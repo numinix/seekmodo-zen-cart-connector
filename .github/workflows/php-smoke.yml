@@ -50,23 +50,8 @@ jobs:
       - name: Run suggest token force-refresh smoke
         run: php tests/test_suggest_token_force_refresh.php
 
-  updater-bundled-chatbot:
-    name: updater installs bundled chatbot
-    runs-on: [self-hosted, linux, x64, numinix-mini]
-    timeout-minutes: 5
-    steps:
-      - uses: actions/checkout@v4
-      - name: Setup PHP
-        uses: shivammathur/setup-php@v2
-        with:
-          php-version: "8.2"
-          coverage: none
-          extensions: sodium, zip, curl
-      - name: Run updater bundled-chatbot smoke
-        run: php tests/test_update_applier_bundled_chatbot.php
-
   index-trigger:
-    name: index trigger and root script hand-off
+    name: index trigger and encapsulated CLI contract
     runs-on: [self-hosted, linux, x64, numinix-mini]
     timeout-minutes: 5
     steps:
@@ -78,6 +63,108 @@ jobs:
           coverage: none
       - name: Run index trigger smoke
         run: php tests/test_index_trigger.php
-      - name: Run plugin activator smoke
-        run: php tests/test_plugin_activator.php
+
+
+  purchase-telemetry-contract:
+    name: purchase telemetry contract
+    runs-on: [self-hosted, linux, x64, numinix-mini]
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.2"
+          coverage: none
+          extensions: curl
+      - name: Run purchase observer extraction test
+        run: php tests/PurchaseTelemetryObserverTest.php
+      - name: Run canonical event shape test
+        run: php tests/test_purchase_event_contract.php
+      - name: Run final events POST envelope test
+        run: php tests/test_events_post_contract.php
+
+  php-version-lint:
+    name: PHP ${{ matrix.php-version }} shipping-tree lint
+    runs-on: [self-hosted, linux, x64, numinix-mini]
+    timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      matrix:
+        php-version: ["7.4", "8.3"]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php-version }}
+          coverage: none
+      - name: Lint shipping plugin PHP
+        shell: bash
+        run: |
+          set -euo pipefail
+          failures=0
+          count=0
+          while IFS= read -r file; do
+            count=$((count + 1))
+            if ! php -l "$file" >/dev/null 2>&1; then
+              echo "PHP ${{ matrix.php-version }} lint failed: $file"
+              php -l "$file" || true
+              failures=$((failures + 1))
+            fi
+          done < <(git ls-files 'zc_plugins/Seekmodo/v1.3.115/*.php' 'zc_plugins/SeekmodoAiChatbot/v1.1.2/*.php')
+          echo "linted=$count failures=$failures"
+          test "$count" -gt 0
+          test "$failures" -eq 0
+
+  notifier-core-compatibility:
+    name: Zen Cart core notifier compatibility
+    runs-on: [self-hosted, linux, x64, numinix-mini]
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.2"
+          coverage: none
+      - name: Run notifier compatibility regression
+        run: php tests/test_notifier_core_compatibility.php
+
+  plugins-library-remediation:
+    name: Plugins Library remediation invariants
+    runs-on: [self-hosted, linux, x64, numinix-mini]
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.2"
+          coverage: none
+          extensions: curl, mbstring
+      - name: Run trust-boundary and endpoint hardening regressions
+        run: |
+          php tests/test_plugin_library_trust_boundary.php
+          php tests/test_public_endpoint_hardening.php
+          php tests/test_encapsulated_endpoint_bootstrap_order.php
+          php tests/test_endpoints_no_request_method_mutation.php
+          php tests/test_serp_live_stock_partition_v172.php
+          php tests/test_direct_web_execution_guards.php
+          php tests/test_chat_endpoint_hardening.php
+          php tests/test_chat_rate_limiter.php
+          php tests/test_uninstall_cleanup_contract.php
+          php tests/test_installer_core_compatibility.php
+          php tests/test_chatbot_inbox_replay_guard.php
+          php tests/test_chatbot_privacy_minimization.php
+          php tests/test_click_nonce.php
+          php tests/test_forget_me_identity_contract.php
+          php tests/test_secure_markdown.php
+          php tests/test_chatbot_admin_secret_handling.php
+          php tests/test_chatbot_dashboard_widget_notifier.php
+          php tests/test_chatbot_no_host_conditional_tools.php
+          php tests/test_inbox_probe_encapsulated_url.php
+          php tests/test_release_manifest.php
+      - name: Run release packaging invariants
+        run: python3 tests/test_build_release_packaging.py
 

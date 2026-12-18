@@ -95,56 +95,10 @@ class NuminixSeekmodoMcpDiscoveryObserver extends \base
             if ($html !== '') {
                 echo $html;
             }
-            // Sprint 14 PR 4 (v1.0.12) — opportunistic refresh of
-            // the static `.well-known/mcp.json` file. Gated by an
-            // APCu "wrote-recently" marker so disk I/O happens at
-            // most once per hour per FPM worker. Without APCu we
-            // skip entirely — the file gets re-dropped on the next
-            // Pair / snapshot poll instead, and the head-tag arm
-            // here keeps working regardless.
-            $this->maybeRefreshWellKnown();
         } catch (\Throwable $e) {
             // Discovery is best-effort; never let a head-injection
             // problem 500 the page render.
             return;
-        }
-    }
-
-    /**
-     * Drop the static discovery file on disk if we haven't done so
-     * within the last hour (per FPM worker, tracked via APCu). Cheap
-     * to call repeatedly. Returns silently on any failure.
-     */
-    private function maybeRefreshWellKnown(): void
-    {
-        if (!function_exists('apcu_fetch')) {
-            // Without APCu, fall back to a 1-in-100 sampling so a
-            // busy storefront doesn't hammer the disk on every
-            // request but a paired storefront still self-heals
-            // within a few page views.
-            if (random_int(1, 100) !== 1) {
-                return;
-            }
-        } else {
-            $ok = false;
-            $marker = apcu_fetch('seekmodo:wellknown:wrote_at', $ok);
-            if ($ok && is_int($marker) && (time() - $marker) < 3600) {
-                return;
-            }
-        }
-        $ctx = $this->resolveContext();
-        if ($ctx === false) {
-            return;
-        }
-        if (!class_exists('Numinix\\Seekmodo\\WellKnownWriter')) {
-            return;
-        }
-        \Numinix\Seekmodo\WellKnownWriter::writeFor(
-            $ctx['tenant_id'],
-            $ctx['gateway_host']
-        );
-        if (function_exists('apcu_store')) {
-            apcu_store('seekmodo:wellknown:wrote_at', time(), 3600);
         }
     }
 

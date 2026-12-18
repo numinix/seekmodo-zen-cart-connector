@@ -66,9 +66,6 @@ jobs:
             sudo apt-get update -qq
             sudo apt-get install -y gh
           fi
-          if ! command -v composer >/dev/null 2>&1; then
-            echo "WARN: composer not on PATH; SDK vendoring may fail"
-          fi
           gh --version
 
       - name: Check out seekmodo-php-sdk (deploy key)
@@ -105,8 +102,6 @@ jobs:
           fi
           chmod 600 /tmp/sk/release-signing.key
           export RELEASE_SIGNING_KEY_PATH=/tmp/sk/release-signing.key
-          export COMPOSER_AUTH='{"github-oauth": {"github.com": "'"${SEEKMODO_PUBLISH_TOKEN}"'"}}'
-          git config --global url."https://x-access-token:${SEEKMODO_PUBLISH_TOKEN}@github.com/".insteadOf "https://github.com/"
           python tools/build_release.py --auto-pr
           ls -la dist/
 

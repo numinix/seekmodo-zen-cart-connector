@@ -2,7 +2,7 @@
 /**
  * Indexer observer — stamps dirty / delete queues when catalog rows change.
  *
- * Hooks admin product save/update and Numinix plugin releases so delta
+ * Hooks admin product save/update so delta
  * ticks pick up changes within ~15 minutes without a full push_catalog run.
  */
 declare(strict_types=1);
@@ -19,7 +19,6 @@ final class NuminixSeekmodoIndexerObserver extends base
             $this,
             [
                 'NOTIFY_MODULES_UPDATE_PRODUCT_END',
-                'NOTIFY_NEW_PLUGIN_RELEASE',
             ]
         );
     }

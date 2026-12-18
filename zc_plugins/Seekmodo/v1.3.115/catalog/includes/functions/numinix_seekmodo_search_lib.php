@@ -1,5 +1,8 @@
 <?php
 
+require_once __DIR__ . '/numinix_seekmodo_php74_polyfills.php';
+require_once __DIR__ . '/numinix_seekmodo_shopper_lib.php';
+
 if (!function_exists('numinix_seekmodo_log_append')) {
     $___smLogLib = __DIR__ . '/numinix_seekmodo_log_lib.php';
     if (is_file($___smLogLib)) {
@@ -777,8 +780,14 @@ if (!function_exists('numinix_seekmodo_run_search')) {
                     : (isset($params['pto']) && is_numeric($params['pto'])
                         ? (float) $params['pto'] : ''),
                 'lang' => isset($_SESSION['languages_id']) ? (int)$_SESSION['languages_id'] : 1,
+                // The merchant's local Connect-screen stock policy is sent as
+                // a request-level gateway override; keep cached envelopes
+                // separated when it changes.
+                'stock' => function_exists('numinix_seekmodo_stock_policy_current')
+                    ? numinix_seekmodo_stock_policy_current()
+                    : 'demote_unpurchasable',
             ];
-            $cacheKey = 'sm_search_v4:' . $tenant . ':' . sha1(json_encode($keyParts, JSON_UNESCAPED_UNICODE));
+            $cacheKey = 'sm_search_v5:' . $tenant . ':' . sha1(json_encode($keyParts, JSON_UNESCAPED_UNICODE));
             if ($useCacheRead) {
                 $cached = _numinix_seekmodo_search_cache_get($cacheKey, $cacheTtlS, $cacheBackend);
                 if (is_array($cached) && isset($cached['result']) && is_array($cached['result'])) {
@@ -1300,13 +1309,17 @@ if (!function_exists('_numinix_seekmodo_session_id')) {
         if (session_status() === PHP_SESSION_ACTIVE) {
             $sid = (string) session_id();
             if ($sid !== '') {
-                return substr($sid, 0, 64);
+                return function_exists('numinix_seekmodo_session_token')
+                    ? numinix_seekmodo_session_token($sid)
+                    : 'zcs_' . substr(hash('sha256', 'zen-cart-session||' . $sid), 0, 32);
             }
         }
         if (function_exists('numinix_search_log_session_token')) {
             $t = (string) numinix_search_log_session_token();
             if ($t !== '') {
-                return substr($t, 0, 64);
+                return function_exists('numinix_seekmodo_session_token')
+                    ? numinix_seekmodo_session_token($t)
+                    : 'zcs_' . substr(hash('sha256', 'zen-cart-session||' . $t), 0, 32);
             }
         }
         $ua = (string)($_SERVER['HTTP_USER_AGENT'] ?? '');
@@ -1320,12 +1333,13 @@ if (!function_exists('_numinix_seekmodo_session_id')) {
 
 if (!function_exists('_numinix_seekmodo_client_ip')) {
     /**
-     * Resolve the originating shopper IP for the gateway payload.
+     * Resolve the privacy-preserving shopper IP token for the gateway
+     * payload.
      *
      * Most production storefronts sit behind Cloudflare or another
      * reverse proxy, so the bare `REMOTE_ADDR` is the edge IP — no use
-     * to the bot-check classifier. Walk the standard reverse-proxy
-     * headers in priority order:
+     * to the bot-check classifier. The raw address is resolved locally
+     * from the standard reverse-proxy headers in priority order:
      *
      *   1. CF-Connecting-IP — Cloudflare's canonical client header,
      *      single IP, not user-spoofable past the edge.
@@ -1334,24 +1348,22 @@ if (!function_exists('_numinix_seekmodo_client_ip')) {
      *   3. REMOTE_ADDR — last resort when no proxy header is set
      *      (cron, direct origin hits).
      *
-     * Capped at 64 chars (longest plausible IPv6 + zone id) so a
-     * malformed header can't bloat the payload.
+     * The raw address is capped at 64 chars locally, then converted to
+     * a tenant-bound daily-rotating HMAC token before anything leaves
+     * the store.
      */
     function _numinix_seekmodo_client_ip(): string
     {
-        foreach (['HTTP_CF_CONNECTING_IP', 'HTTP_X_FORWARDED_FOR', 'REMOTE_ADDR'] as $k) {
-            if (empty($_SERVER[$k])) {
-                continue;
-            }
-            $v = (string)$_SERVER[$k];
-            if (strpos($v, ',') !== false) {
-                $v = trim(explode(',', $v, 2)[0]);
-            }
-            if ($v !== '') {
-                return substr($v, 0, 64);
-            }
+        $raw = function_exists('_numinix_seekmodo_client_ip_raw')
+            ? _numinix_seekmodo_client_ip_raw()
+            : '';
+        if ($raw === '') {
+            return '';
         }
-        return '';
+        if (function_exists('numinix_seekmodo_privacy_ip_token')) {
+            return numinix_seekmodo_privacy_ip_token($raw);
+        }
+        return 'iph_' . substr(hash('sha256', 'zen-cart-ip|||' . gmdate('Ymd') . '|' . $raw), 0, 24);
     }
 }
 
@@ -1559,6 +1571,14 @@ if (!function_exists('_numinix_seekmodo_build_search_payload')) {
             'q' => $keyword === '' ? '*' : $keyword,
             'search_in_description' => !empty($params['search_in_description']),
         ];
+        // Request-level stock-ranking policy. This avoids restoring a remote
+        // settings channel into the storefront while still letting the
+        // merchant's local Connect-screen choice govern gateway filtering /
+        // demotion for this specific search. Older gateways ignore the extra
+        // additive property; the local overlay below remains the fallback.
+        if (function_exists('numinix_seekmodo_stock_policy_current')) {
+            $payload['stock_policy'] = numinix_seekmodo_stock_policy_current();
+        }
 
         // Structured filter map (v1.0.4). Mirrors whatever ends up in
         // `filter_by` below, but in already-parsed form so the gateway
@@ -1639,18 +1659,20 @@ if (!function_exists('_numinix_seekmodo_build_search_payload')) {
 
         // Shopper context — see helper docblocks above. Always set
         // session_id and ip (even if to ''); the gateway's empty-string
-        // skip handles those correctly. `ua` only when the request
-        // actually carried one. `referer` is omitted when absent to
-        // keep the body small.
+        // skip handles those correctly. `ua` is reduced to a coarse
+        // crawler/browser class and `ip` is a tenant-bound rotating
+        // pseudonym. `referer` is stripped of query/fragment data and
+        // omitted when absent to keep the body small.
         $payload['session_id'] = _numinix_seekmodo_session_id();
-        if (isset($_SERVER['HTTP_USER_AGENT']) && $_SERVER['HTTP_USER_AGENT'] !== '') {
-            $payload['ua'] = substr((string)$_SERVER['HTTP_USER_AGENT'], 0, 512);
-        } else {
-            $payload['ua'] = '';
-        }
+        $payload['ua'] = function_exists('numinix_seekmodo_privacy_user_agent')
+            ? numinix_seekmodo_privacy_user_agent(isset($_SERVER['HTTP_USER_AGENT']) ? (string)$_SERVER['HTTP_USER_AGENT'] : '')
+            : '';
         $payload['ip'] = _numinix_seekmodo_client_ip();
-        if (!empty($_SERVER['HTTP_REFERER'])) {
-            $payload['referer'] = substr((string)$_SERVER['HTTP_REFERER'], 0, 255);
+        $privacyReferer = function_exists('numinix_seekmodo_privacy_referer')
+            ? numinix_seekmodo_privacy_referer(isset($_SERVER['HTTP_REFERER']) ? (string)$_SERVER['HTTP_REFERER'] : '')
+            : '';
+        if ($privacyReferer !== '') {
+            $payload['referer'] = $privacyReferer;
         }
 
         // v1.0.16 (search-features-plan Sprint 5 PR 6) — per-shopper

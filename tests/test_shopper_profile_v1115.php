@@ -68,14 +68,14 @@ session_start();
 $_SESSION['customer_id'] = 24149;
 
 $ctx = numinix_seekmodo_shopper_context();
-$eq('customer id kept', 24149, $ctx['customer_id'] ?? null);
+$eq('customer id pseudonymised', numinix_seekmodo_customer_token(24149), $ctx['customer_id'] ?? null);
 $eq('order count', 3, $ctx['order_count'] ?? null);
 $eq('ltv band 500_1999', '500_1999', $ctx['ltv_band'] ?? null);
 $eq('last order band 90d', '90d', $ctx['last_order_band'] ?? null);
 $eq('group slug', 'wholesale_tier_2', $ctx['customer_group'] ?? null);
 $eq('country upper-cased', 'CA', $ctx['country'] ?? null);
 $eq('storefront extra merged', ['p1', 'p2'], $ctx['owned_product_ids'] ?? null);
-$eq('extra cannot override customer_id', 24149, $ctx['customer_id']);
+$eq('extra cannot override customer_id', numinix_seekmodo_customer_token(24149), $ctx['customer_id']);
 $eq('extra with bad key dropped', false, array_key_exists('Bad Key', $ctx));
 
 $before = $db->queries;

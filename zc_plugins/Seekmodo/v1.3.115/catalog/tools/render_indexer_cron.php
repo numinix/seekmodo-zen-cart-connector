@@ -17,6 +17,14 @@ if (is_file($___smLogLib)) {
 }
 if (function_exists('numinix_seekmodo_require_cli')) {
     numinix_seekmodo_require_cli('render_indexer_cron.php');
+} elseif (PHP_SAPI !== 'cli' && PHP_SAPI !== 'phpdbg') {
+    if (!headers_sent()) {
+        header('HTTP/1.1 403 Forbidden');
+        header('Content-Type: text/plain; charset=UTF-8');
+    }
+    echo "FATAL: render_indexer_cron.php must run from CLI
+";
+    exit(2);
 }
 
 const SCHEDULES = [
@@ -27,7 +35,7 @@ const SCHEDULES = [
     'manual'    => null,
 ];
 
-function fail(string $msg, int $code): never
+function fail(string $msg, int $code)
 {
     if (function_exists("numinix_seekmodo_stderr")) { numinix_seekmodo_stderr("render_indexer_cron: {$msg}\n"); } elseif (defined("STDERR") && is_resource(STDERR)) { fwrite(STDERR, "render_indexer_cron: {$msg}\n"); }
     exit($code);

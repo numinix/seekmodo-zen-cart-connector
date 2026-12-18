@@ -67,6 +67,8 @@
  * wire a typeahead-click beacon end-to-end.
  */
 
+require_once __DIR__ . '/numinix_seekmodo_shopper_lib.php';
+
 if (!function_exists('_numinix_seekmodo_event_filter_context')) {
     /**
      * Resolve `(search_event_id, filter_by, filters)` for an event.
@@ -438,13 +440,17 @@ if (!function_exists('_numinix_seekmodo_event_session_id')) {
         if (function_exists('numinix_search_log_session_token')) {
             $t = (string) numinix_search_log_session_token();
             if ($t !== '') {
-                return substr($t, 0, 64);
+                return function_exists('numinix_seekmodo_session_token')
+                    ? numinix_seekmodo_session_token($t)
+                    : 'zcs_' . substr(hash('sha256', 'zen-cart-session||' . $t), 0, 32);
             }
         }
         if (session_status() === PHP_SESSION_ACTIVE) {
             $sid = (string) session_id();
             if ($sid !== '') {
-                return substr($sid, 0, 64);
+                return function_exists('numinix_seekmodo_session_token')
+                    ? numinix_seekmodo_session_token($sid)
+                    : 'zcs_' . substr(hash('sha256', 'zen-cart-session||' . $sid), 0, 32);
             }
         }
         $ua = isset($_SERVER['HTTP_USER_AGENT']) ? (string) $_SERVER['HTTP_USER_AGENT'] : '';
@@ -520,7 +526,7 @@ if (!function_exists('numinix_seekmodo_mirror_click')) {
         $sessionToken = _numinix_seekmodo_event_session_id();
         $ip = function_exists('_numinix_seekmodo_client_ip')
             ? _numinix_seekmodo_client_ip()
-            : (isset($_SERVER['REMOTE_ADDR']) ? (string)$_SERVER['REMOTE_ADDR'] : '');
+            : (function_exists('numinix_seekmodo_privacy_ip_token') ? numinix_seekmodo_privacy_ip_token() : '');
 
         $surface = isset($opts['surface']) && $opts['surface'] !== ''
             ? (string)$opts['surface']
@@ -546,21 +552,27 @@ if (!function_exists('numinix_seekmodo_mirror_click')) {
             numinix_seekmodo_ltr_remember_product_click($productsId, (int) $searchEventId);
         }
 
+        if ($botReason !== null) {
+            $extra['is_bot'] = true;
+            $extra['bot_reason'] = $botReason;
+        }
         $event = [
-            'kind' => 'click',
+            'event_type' => 'click',
             'keyword' => substr($keyword, 0, 255),
-            'products_id' => $productsId,
+            'product_id' => $productsId,
             'position' => max(0, $position),
             'session_id' => $sessionToken,
-            'is_bot' => $botReason !== null,
-            'bot_reason' => $botReason,
-            'ua' => isset($_SERVER['HTTP_USER_AGENT']) ? substr((string)$_SERVER['HTTP_USER_AGENT'], 0, 255) : '',
+            'ua' => function_exists('numinix_seekmodo_privacy_user_agent')
+                ? numinix_seekmodo_privacy_user_agent(isset($_SERVER['HTTP_USER_AGENT']) ? (string)$_SERVER['HTTP_USER_AGENT'] : '')
+                : '',
             'ip' => $ip,
-            'ts' => time(),
             'extra' => $extra,
         ];
-        if (!empty($_SERVER['HTTP_REFERER'])) {
-            $event['referer'] = substr((string)$_SERVER['HTTP_REFERER'], 0, 255);
+        $privacyReferer = function_exists('numinix_seekmodo_privacy_referer')
+            ? numinix_seekmodo_privacy_referer(isset($_SERVER['HTTP_REFERER']) ? (string)$_SERVER['HTTP_REFERER'] : '')
+            : '';
+        if ($privacyReferer !== '') {
+            $event['referer'] = $privacyReferer;
         }
         if ($searchEventId !== null) {
             $event['search_event_id'] = $searchEventId;
@@ -637,7 +649,7 @@ if (!function_exists('numinix_seekmodo_mirror_impression')) {
         $sessionToken = _numinix_seekmodo_event_session_id();
         $ip = function_exists('_numinix_seekmodo_client_ip')
             ? _numinix_seekmodo_client_ip()
-            : (isset($_SERVER['REMOTE_ADDR']) ? (string)$_SERVER['REMOTE_ADDR'] : '');
+            : (function_exists('numinix_seekmodo_privacy_ip_token') ? numinix_seekmodo_privacy_ip_token() : '');
 
         $surface = isset($opts['surface']) && $opts['surface'] !== ''
             ? (string)$opts['surface']
@@ -664,18 +676,22 @@ if (!function_exists('numinix_seekmodo_mirror_impression')) {
             return;
         }
 
+        $extra['products_ids'] = array_values(array_map('intval', array_slice($productIds, 0, 100)));
         $event = [
-            'kind' => 'impression',
+            'event_type' => 'impression',
             'keyword' => substr($keyword, 0, 255),
-            'products_ids' => array_values(array_map('intval', array_slice($productIds, 0, 100))),
             'session_id' => $sessionToken,
-            'ua' => isset($_SERVER['HTTP_USER_AGENT']) ? substr((string)$_SERVER['HTTP_USER_AGENT'], 0, 255) : '',
+            'ua' => function_exists('numinix_seekmodo_privacy_user_agent')
+                ? numinix_seekmodo_privacy_user_agent(isset($_SERVER['HTTP_USER_AGENT']) ? (string)$_SERVER['HTTP_USER_AGENT'] : '')
+                : '',
             'ip' => $ip,
-            'ts' => time(),
             'extra' => $extra,
         ];
-        if (!empty($_SERVER['HTTP_REFERER'])) {
-            $event['referer'] = substr((string)$_SERVER['HTTP_REFERER'], 0, 255);
+        $privacyReferer = function_exists('numinix_seekmodo_privacy_referer')
+            ? numinix_seekmodo_privacy_referer(isset($_SERVER['HTTP_REFERER']) ? (string)$_SERVER['HTTP_REFERER'] : '')
+            : '';
+        if ($privacyReferer !== '') {
+            $event['referer'] = $privacyReferer;
         }
         if ($searchEventId !== null) {
             $event['search_event_id'] = $searchEventId;
@@ -808,7 +824,7 @@ if (!function_exists('numinix_seekmodo_mirror_conversion')) {
             $sessionToken = _numinix_seekmodo_event_session_id();
             $ip = function_exists('_numinix_seekmodo_client_ip')
                 ? _numinix_seekmodo_client_ip()
-                : (isset($_SERVER['REMOTE_ADDR']) ? (string) $_SERVER['REMOTE_ADDR'] : '');
+                : (function_exists('numinix_seekmodo_privacy_ip_token') ? numinix_seekmodo_privacy_ip_token() : '');
             if (!_numinix_seekmodo_claim_add_to_cart_telemetry($productsId, $sessionToken, $ip)) {
                 return;
             }
@@ -848,34 +864,62 @@ if (!function_exists('numinix_seekmodo_mirror_conversion')) {
         $sessionToken = _numinix_seekmodo_event_session_id();
         $ip = function_exists('_numinix_seekmodo_client_ip')
             ? _numinix_seekmodo_client_ip()
-            : (isset($_SERVER['REMOTE_ADDR']) ? (string)$_SERVER['REMOTE_ADDR'] : '');
+            : (function_exists('numinix_seekmodo_privacy_ip_token') ? numinix_seekmodo_privacy_ip_token() : '');
 
         $extra = [];
         if (isset($opts['extra']) && is_array($opts['extra'])) {
             $extra = $opts['extra'];
         }
-        if (isset($opts['qty']) && (int)$opts['qty'] > 0) {
-            $extra['qty'] = (int)$opts['qty'];
+        $qty = null;
+        if (isset($opts['qty']) && is_numeric($opts['qty']) && (int)$opts['qty'] > 0) {
+            $qty = (int)$opts['qty'];
         }
-        if (isset($opts['price'])) {
-            $extra['price'] = (float)$opts['price'];
+        $hasPrice = array_key_exists('price', $opts) && is_numeric($opts['price']);
+        $currency = '';
+        if (isset($opts['currency']) && is_scalar($opts['currency'])) {
+            $currency = strtoupper(trim((string)$opts['currency']));
+        } elseif (isset($extra['currency']) && is_scalar($extra['currency'])) {
+            $currency = strtoupper(trim((string)$extra['currency']));
+            unset($extra['currency']);
+        }
+        $orderId = '';
+        if (isset($opts['order_id']) && is_scalar($opts['order_id'])) {
+            $orderId = trim((string)$opts['order_id']);
+        } elseif (isset($extra['order_id']) && is_scalar($extra['order_id'])) {
+            $orderId = trim((string)$extra['order_id']);
+            unset($extra['order_id']);
         }
 
         [$searchEventId, $filterBy, $filters] = _numinix_seekmodo_event_filter_context($opts);
 
         $event = [
-            'kind' => $kind,
+            'event_type' => $kind,
             'keyword' => substr($keyword, 0, 255),
-            'products_id' => $productsId,
+            'product_id' => $productsId,
             'session_id' => $sessionToken,
-            'is_bot' => false,
-            'ua' => isset($_SERVER['HTTP_USER_AGENT']) ? substr((string)$_SERVER['HTTP_USER_AGENT'], 0, 255) : '',
+            'ua' => function_exists('numinix_seekmodo_privacy_user_agent')
+                ? numinix_seekmodo_privacy_user_agent(isset($_SERVER['HTTP_USER_AGENT']) ? (string)$_SERVER['HTTP_USER_AGENT'] : '')
+                : '',
             'ip' => $ip,
-            'ts' => time(),
             'extra' => $extra,
         ];
-        if (!empty($_SERVER['HTTP_REFERER'])) {
-            $event['referer'] = substr((string)$_SERVER['HTTP_REFERER'], 0, 255);
+        if ($qty !== null) {
+            $event['qty'] = $qty;
+        }
+        if ($hasPrice) {
+            $event['price'] = (float)$opts['price'];
+        }
+        if (preg_match('/^[A-Z]{3}$/', $currency) === 1) {
+            $event['currency'] = $currency;
+        }
+        if ($orderId !== '') {
+            $event['order_id'] = substr($orderId, 0, 128);
+        }
+        $privacyReferer = function_exists('numinix_seekmodo_privacy_referer')
+            ? numinix_seekmodo_privacy_referer(isset($_SERVER['HTTP_REFERER']) ? (string)$_SERVER['HTTP_REFERER'] : '')
+            : '';
+        if ($privacyReferer !== '') {
+            $event['referer'] = $privacyReferer;
         }
         if ($searchEventId !== null) {
             $event['search_event_id'] = $searchEventId;
@@ -904,7 +948,7 @@ if (!function_exists('numinix_seekmodo_mirror_add_to_cart')) {
      * shopper liked what they saw enough to pay friction cost.
      *
      * Call from the host platform's add-to-cart hook (Zen Cart:
-     * `NOTIFY_CART_ADD_CART_END`). The `keyword` argument is the
+     * `NOTIFIER_CART_ADD_CART_END`). The `keyword` argument is the
      * search term the shopper used to find the product — if
      * unknown, the helper falls back to the current request's
      * gateway search event.
