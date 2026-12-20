@@ -33,7 +33,7 @@ if (!class_exists('base', false)) {
     }
 }
 
-require_once 'zc_plugins/SeekmodoAiChatbot/v1.1.2/admin/includes/classes/observers/zcObserverSeekmodoAiChatbotDashboardWidget.php';
+require_once 'zc_plugins/SeekmodoAiChatbot/v1.1.3/admin/includes/classes/observers/zcObserverSeekmodoAiChatbotDashboardWidget.php';
 
 $observer = new zcObserverSeekmodoAiChatbotDashboardWidget();
 $calling = new stdClass();

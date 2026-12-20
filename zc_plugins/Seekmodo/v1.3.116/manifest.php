@@ -13,13 +13,13 @@
  * connector is off, unpaired, or the service cannot be reached.
  */
 return [
-    'pluginVersion' => 'v1.3.115',
+    'pluginVersion' => 'v1.3.116',
     'pluginName' => 'Seekmodo',
     'pluginDescription' => 'AI product search, typeahead, recommendations, vehicle fitment, Ask AI, and Shopper Chat for Zen Cart. Configurable from the Zen Cart admin with guided installation checks and one-click pairing via Admin &rarr; Tools &rarr; <b>Connect to Seekmodo</b>. Falls back to native Zen Cart search if the platform is unreachable.',
     'pluginAuthor' => 'Numinix',
     'pluginId' => 2441, // zen-cart.com downloads.php?do=file&id=2441
     'zcVersions' => ['v157', 'v158', 'v200'],
-    'changelog' => 'v1.3.115 (2026-12-14): Zen Cart Plugins Library remediation. Encapsulated storefront endpoints inside zc_plugins, removed installer writes to catalog/admin/email/system paths, removed self-update and remote settings channels, hardened unauthenticated endpoint abuse and chat XSS/cost controls, minimised shopper identifiers in telemetry, removed remote fonts/assets, added complete uninstall cleanup, restored PHP 7.4 compatibility, corrected stock notifier usage including the Zen Cart 1.5.7 search fallback, and added regression coverage. Bundles Seekmodo AI Chatbot v1.1.2.',
+    'changelog' => 'v1.3.116 (2026-12-20): EZ-Page add, edit, delete, and status toggle, and Define Pages Editor saves, ask Seekmodo to re-crawl that storefront page into the store\'s chat knowledge right away instead of at the nightly crawl. Failures never block the save. Bundles Seekmodo AI Chatbot v1.1.3.',
     'github_repo' => 'https://github.com/numinix/seekmodo-zen-cart-connector',
     'pluginGroups' => [],
 ];

@@ -112,7 +112,7 @@ jobs:
               php -l "$file" || true
               failures=$((failures + 1))
             fi
-          done < <(git ls-files 'zc_plugins/Seekmodo/v1.3.115/*.php' 'zc_plugins/SeekmodoAiChatbot/v1.1.2/*.php')
+          done < <(git ls-files 'zc_plugins/Seekmodo/v1.3.116/*.php' 'zc_plugins/SeekmodoAiChatbot/v1.1.3/*.php')
           echo "linted=$count failures=$failures"
           test "$count" -gt 0
           test "$failures" -eq 0
@@ -164,6 +164,7 @@ jobs:
           php tests/test_chatbot_dashboard_widget_notifier.php
           php tests/test_chatbot_no_host_conditional_tools.php
           php tests/test_inbox_probe_encapsulated_url.php
+          php tests/test_chatbot_knowledge_refresh.php
           php tests/test_release_manifest.php
       - name: Run release packaging invariants
         run: python3 tests/test_build_release_packaging.py

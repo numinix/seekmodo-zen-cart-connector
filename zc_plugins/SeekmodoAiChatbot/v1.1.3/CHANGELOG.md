@@ -1,5 +1,9 @@
 # Seekmodo AI Chatbot for Zen Cart — changelog
 
+## v1.1.3 — 2026-12-20
+
+- Chat knowledge refresh: EZ-Page add, edit, delete, and status toggle, and Define Pages Editor saves, send the page's storefront URL to Seekmodo's `knowledge.refresh` tool so chat sees the change without waiting for the nightly crawl. EZ-Page saves use Zen Cart's `NOTIFY_ADMIN_EZPAGES_UPDATE_LANG_INSERT` / `_UPDATE` notifiers; deletes, status toggles, and define-page saves have no core notifier and are recognised from the admin POST. URLs come from `zen_catalog_href_link()` (SEO-URL modules apply). The call runs after the save and redirect; failures go to the PHP error log, and HTTP 409 (chat knowledge crawl not active) is silent.
+
 ## v1.1.2 — 2026-12-14
 
 ### Zen Cart Plugins Library remediation

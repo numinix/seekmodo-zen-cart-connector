@@ -418,19 +418,21 @@ final class SeekmodoProductSearch
      * not paired or the gateway does not answer.
      *
      * @param array<string, mixed> $params
+     * @param int|null $status Set to the HTTP status (0 when no response).
      * @return array<string, mixed>|null
      */
-    public function gatewayPost(string $path, array $params): ?array
+    public function gatewayPost(string $path, array $params, ?int &$status = null): ?array
     {
-        return $this->hmacPost($path, $params);
+        return $this->hmacPost($path, $params, $status);
     }
 
     /**
      * @param array<string, mixed> $params
      * @return array<string, mixed>|null
      */
-    private function hmacPost(string $path, array $params): ?array
+    private function hmacPost(string $path, array $params, ?int &$status = null): ?array
     {
+        $status = 0;
         $cfg = $this->resolveHmacConfig();
         if ($cfg === null) {
             return null;

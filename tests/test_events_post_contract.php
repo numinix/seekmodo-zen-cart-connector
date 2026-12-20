@@ -12,9 +12,9 @@ declare(strict_types=1);
 $errors = [];
 $passed = 0;
 
-require_once __DIR__ . '/../zc_plugins/Seekmodo/v1.3.115/catalog/includes/library/Numinix/Seekmodo/CircuitBreakerStore.php';
-require_once __DIR__ . '/../zc_plugins/Seekmodo/v1.3.115/catalog/includes/library/Numinix/Seekmodo/ApcuCircuitBreakerStore.php';
-require_once __DIR__ . '/../zc_plugins/Seekmodo/v1.3.115/catalog/includes/library/Numinix/Seekmodo/Client.php';
+require_once __DIR__ . '/../zc_plugins/Seekmodo/v1.3.116/catalog/includes/library/Numinix/Seekmodo/CircuitBreakerStore.php';
+require_once __DIR__ . '/../zc_plugins/Seekmodo/v1.3.116/catalog/includes/library/Numinix/Seekmodo/ApcuCircuitBreakerStore.php';
+require_once __DIR__ . '/../zc_plugins/Seekmodo/v1.3.116/catalog/includes/library/Numinix/Seekmodo/Client.php';
 
 function assert_same($expected, $actual, string $label, array &$errors, int &$passed): void
 {
