@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+## v1.3.117 — Unreleased
+
+Bundles **Seekmodo AI Chatbot v1.1.4**.
+
+### Fixed
+
+- **Saving one part of a split define page refreshes the right page.** Stores often split a page across several define files, such as an About Us page made of three `define_about_us_*.php` sections. Saving one of them in the Define Pages Editor asked Seekmodo to re-crawl `main_page=about_us_about_numinix`, a page that does not exist, so chat kept the old text until the nightly crawl. The refresh now finds the page that shows the file: the page it is named after, else the page whose module or template loads it, else the longest page name it starts with. Files no storefront page shows are left to the nightly crawl.
+
 ## v1.3.116 — 2026-12-20
 
 Bundles **Seekmodo AI Chatbot v1.1.3**.

@@ -44,22 +44,130 @@ final class KnowledgeRefresh
 
     /**
      * Storefront URL of a Define Pages Editor file. define_<page>.php is
-     * the text of main_page=<page> (define_privacy.php -> privacy,
+     * usually the text of main_page=<page> (define_privacy.php -> privacy,
      * define_page_2.php -> page_2); define_main_page.php is the home page.
+     *
+     * Stores also split one page into several define files, such as
+     * define_about_us_story.php loaded by the about_us page. When the
+     * store has no page module named after the file, resolvePage() finds
+     * the page that loads it.
+     *
+     * $pagesDir is the catalog's includes/modules/pages/ directory; it
+     * defaults to DIR_FS_CATALOG's. Without one, the file name decides.
      */
-    public static function definePageUrl(string $filename): string
+    public static function definePageUrl(string $filename, ?string $pagesDir = null): string
     {
         if (preg_match('/^define_([a-z0-9_]+)\.php$/i', $filename, $m) !== 1) {
             return '';
         }
         $page = strtolower($m[1]);
-        if (in_array($page, self::SKIP_DEFINE_PAGES, true)) {
+        if ($page !== 'main_page') {
+            if ($pagesDir === null && defined('DIR_FS_CATALOG')) {
+                $pagesDir = rtrim((string) DIR_FS_CATALOG, '/\\') . '/includes/modules/pages';
+            }
+            $page = self::resolvePage($page, (string) $pagesDir);
+        }
+        if ($page === '' || in_array($page, self::SKIP_DEFINE_PAGES, true)) {
             return '';
         }
         if ($page === 'main_page') {
             return self::storefrontHomeUrl();
         }
         return self::storefrontUrl($page);
+    }
+
+    /**
+     * The main_page that shows define_<$name>.php:
+     *  1. the page named $name, when the store has one;
+     *  2. else the page whose module or tpl_<page>_default.php template
+     *     names the file, by its literal name or a FILENAME_ constant set
+     *     to it (the closest name wins when several do);
+     *  3. else the longest page name that $name starts with
+     *     (about_us_story -> about_us).
+     * Pages come from the core includes/modules/pages/ and from
+     * encapsulated plugins' catalog trees. Returns '' when no page shows
+     * the file: the nightly crawl covers it. Returns $name unchanged when
+     * $pagesDir is unreadable.
+     */
+    private static function resolvePage(string $name, string $pagesDir): string
+    {
+        $pagesDir = rtrim($pagesDir, '/\\');
+        if ($pagesDir === '' || !is_dir($pagesDir)) {
+            return $name;
+        }
+        $pages = self::pageSources($pagesDir);
+        if (isset($pages[$name])) {
+            return $name;
+        }
+
+        $fragment = 'define_' . $name;
+        $needles = [$fragment];
+        foreach (get_defined_constants() as $constant => $value) {
+            if ($value === $fragment && strncmp($constant, 'FILENAME_', 9) === 0) {
+                $needles[] = $constant;
+            }
+        }
+        $pattern = '/\b(?:' . implode('|', array_map(static fn (string $n): string => preg_quote($n, '/'), $needles)) . ')\b/';
+        $loaders = [];
+        foreach ($pages as $page => $files) {
+            foreach ($files as $file) {
+                $source = @file_get_contents($file);
+                if (is_string($source) && preg_match($pattern, $source) === 1) {
+                    $loaders[] = (string) $page;
+                    break;
+                }
+            }
+        }
+        if ($loaders !== []) {
+            usort($loaders, static fn (string $a, string $b): int => self::sharedPrefix($b, $name) <=> self::sharedPrefix($a, $name) ?: strcmp($a, $b));
+            return $loaders[0];
+        }
+
+        for ($prefix = $name; ($cut = strrpos($prefix, '_')) !== false;) {
+            $prefix = substr($prefix, 0, $cut);
+            if (isset($pages[$prefix])) {
+                return $prefix;
+            }
+        }
+        return '';
+    }
+
+    /**
+     * Storefront pages and the PHP that renders each: its page module
+     * files plus any tpl_<page>_default.php template.
+     *
+     * @return array<string, list<string>>
+     */
+    private static function pageSources(string $pagesDir): array
+    {
+        $catalog = dirname($pagesDir, 3);
+        $plugins = $catalog . '/zc_plugins/*/*/catalog/includes';
+        $pages = [];
+        foreach (array_merge(glob($pagesDir . '/*', GLOB_ONLYDIR) ?: [], glob($plugins . '/modules/pages/*', GLOB_ONLYDIR) ?: []) as $dir) {
+            $page = strtolower(basename($dir));
+            $pages[$page] = array_merge($pages[$page] ?? [], glob($dir . '/*.php') ?: []);
+        }
+        $templates = array_merge(
+            glob($catalog . '/includes/templates/*/templates/tpl_*_default.php') ?: [],
+            glob($plugins . '/templates/*/templates/tpl_*_default.php') ?: []
+        );
+        foreach ($templates as $file) {
+            $page = strtolower(substr(basename($file), 4, -12));
+            if (isset($pages[$page])) {
+                $pages[$page][] = $file;
+            }
+        }
+        return $pages;
+    }
+
+    private static function sharedPrefix(string $a, string $b): int
+    {
+        $n = min(strlen($a), strlen($b));
+        $i = 0;
+        while ($i < $n && $a[$i] === $b[$i]) {
+            $i++;
+        }
+        return $i;
     }
 
     /**

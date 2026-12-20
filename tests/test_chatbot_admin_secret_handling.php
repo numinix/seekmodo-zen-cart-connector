@@ -17,8 +17,8 @@ function secretCheck(bool $ok, string $label): void
     echo "FAIL: {$label}\n";
 }
 
-$settings = (string) file_get_contents('zc_plugins/SeekmodoAiChatbot/v1.1.3/admin/seekmodo_ai_chatbot_settings.php');
-$mail = (string) file_get_contents('zc_plugins/SeekmodoAiChatbot/v1.1.3/admin/seekmodo_ai_chatbot_mail.php');
+$settings = (string) file_get_contents('zc_plugins/SeekmodoAiChatbot/v1.1.4/admin/seekmodo_ai_chatbot_settings.php');
+$mail = (string) file_get_contents('zc_plugins/SeekmodoAiChatbot/v1.1.4/admin/seekmodo_ai_chatbot_mail.php');
 
 foreach (['api_key', 'claude_api_key', 'deepseek_api_key', 'mcp_token'] as $field) {
     secretCheck(preg_match('/name="' . preg_quote($field, '/') . '"\s+value=""/', $settings) === 1, $field . ' input does not reflect saved secret');

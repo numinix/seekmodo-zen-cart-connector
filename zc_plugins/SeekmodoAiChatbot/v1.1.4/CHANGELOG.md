@@ -1,5 +1,9 @@
 # Seekmodo AI Chatbot for Zen Cart — changelog
 
+## v1.1.4 — Unreleased
+
+- Fixed: saving a define page that is one part of a larger page refreshed a storefront URL that does not exist, so the real page's chat knowledge waited for the nightly crawl. `define_<x>.php` was always sent as `main_page=<x>`, but stores split pages into several define files (numinix.com's About Us loads `define_about_us_about_numinix.php`, `define_about_us_meet_our_team.php`, and `define_about_us_why_choose_us.php`). The refresh now uses the page named after the file when it exists; otherwise the page whose module or `tpl_<page>_default.php` template names the file, directly or through a `FILENAME_` constant; otherwise the longest page name the file name starts with. Pages from encapsulated plugins count. A file no storefront page shows is not sent, and the nightly crawl covers it. Found by Codex review of the numinix.com v1.1.3 upgrade.
+
 ## v1.1.3 — 2026-12-20
 
 - Chat knowledge refresh: EZ-Page add, edit, delete, and status toggle, and Define Pages Editor saves, send the page's storefront URL to Seekmodo's `knowledge.refresh` tool so chat sees the change without waiting for the nightly crawl. EZ-Page saves use Zen Cart's `NOTIFY_ADMIN_EZPAGES_UPDATE_LANG_INSERT` / `_UPDATE` notifiers; deletes, status toggles, and define-page saves have no core notifier and are recognised from the admin POST. URLs come from `zen_catalog_href_link()` (SEO-URL modules apply). The call runs after the save, once the admin redirect has been sent and the connection closed (`fastcgi_finish_request()` on PHP-FPM, `litespeed_finish_request()` on LiteSpeed, `Connection: close` with `Content-Length` on mod_php and other SAPIs), so a slow gateway never delays the save; failures go to the PHP error log, and HTTP 409 (chat knowledge crawl not active) is silent.

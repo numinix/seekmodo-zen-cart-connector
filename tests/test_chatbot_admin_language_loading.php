@@ -26,7 +26,7 @@ function langCheck(bool $ok, string $label): void
     echo "FAIL: {$label}\n";
 }
 
-$admin = 'zc_plugins/SeekmodoAiChatbot/v1.1.3/admin';
+$admin = 'zc_plugins/SeekmodoAiChatbot/v1.1.4/admin';
 
 foreach (['settings', 'chats', 'mail', 'tickets'] as $page) {
     $source = (string) file_get_contents("{$admin}/seekmodo_ai_chatbot_{$page}.php");
