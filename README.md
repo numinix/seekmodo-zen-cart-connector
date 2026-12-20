@@ -1,10 +1,10 @@
 # Seekmodo for Zen Cart
 
-[![Latest release](https://img.shields.io/badge/release-v1.3.116-2563eb)](https://github.com/numinix/seekmodo-zen-cart-connector/releases/latest)
+[![Latest release](https://img.shields.io/badge/release-v1.3.117-2563eb)](https://github.com/numinix/seekmodo-zen-cart-connector/releases/latest)
 [![Download](https://img.shields.io/badge/download-seekmodo.com%2Fplugins%2Fzen--cart-22c55e)](https://seekmodo.com/plugins/zen-cart)
 [![Docs](https://img.shields.io/badge/docs-INSTALL%20%C2%B7%20CONFIG%20%C2%B7%20UPGRADE-64748b)](docs/)
 
-The official **Seekmodo** connector for **Zen Cart 2.1.0, 2.2.1, and 2.2.2**. It provides cloud-assisted product search, typeahead, recommendations, catalog indexing, click attribution, and analytics while keeping native Zen Cart search available as the fallback. The same package includes **Seekmodo AI Chatbot v1.1.3** for optional shopper chat, live-agent takeover, and ticket mail.
+The official **Seekmodo** connector for **Zen Cart 2.1.0, 2.2.1, and 2.2.2**. It provides cloud-assisted product search, typeahead, recommendations, catalog indexing, click attribution, and analytics while keeping native Zen Cart search available as the fallback. The same package includes **Seekmodo AI Chatbot v1.1.4** for optional shopper chat, live-agent takeover, and ticket mail.
 
 > Looking for the SaaS product? Visit **<https://seekmodo.com>**.
 
@@ -61,8 +61,8 @@ The explicit pairing flow starts an initial catalog push. Seekmodo can then invo
 Merchants who prefer their own scheduler may create cron entries manually. Example, adjusted for the installed version and store path:
 
 ```cron
-11 3 * * * cd /path/to/store && /usr/bin/php zc_plugins/Seekmodo/v1.3.116/catalog/numinix_seekmodo_push_catalog.php >> logs/numinix_seekmodo_indexer.log 2>&1
-*/15 * * * * cd /path/to/store && /usr/bin/php zc_plugins/Seekmodo/v1.3.116/catalog/numinix_seekmodo_index_delta.php >> logs/numinix_seekmodo_delta.log 2>&1
+11 3 * * * cd /path/to/store && /usr/bin/php zc_plugins/Seekmodo/v1.3.117/catalog/numinix_seekmodo_push_catalog.php >> logs/numinix_seekmodo_indexer.log 2>&1
+*/15 * * * * cd /path/to/store && /usr/bin/php zc_plugins/Seekmodo/v1.3.117/catalog/numinix_seekmodo_index_delta.php >> logs/numinix_seekmodo_delta.log 2>&1
 ```
 
 ## Upgrade and uninstall

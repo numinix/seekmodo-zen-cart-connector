@@ -4,7 +4,7 @@
 schema: 1
 plugin:
   key: Seekmodo
-  version: v1.3.116
+  version: v1.3.117
   package_root: zc_plugins
 package:
   include:

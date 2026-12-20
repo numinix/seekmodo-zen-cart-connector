@@ -24,7 +24,7 @@ function krCheck(bool $ok, string $label): void
     echo "FAIL: {$label}\n";
 }
 
-$root = dirname(__DIR__) . '/zc_plugins/SeekmodoAiChatbot/v1.1.3';
+$root = dirname(__DIR__) . '/zc_plugins/SeekmodoAiChatbot/v1.1.4';
 
 define('IS_ADMIN_FLAG', true);
 define('HTTP_CATALOG_SERVER', 'http://shop.example');
@@ -98,6 +98,51 @@ foreach (['define_checkout_success.php', 'define_shopping_cart.php', 'define_pag
 foreach (['!HACKER_ALERT!define_privacy.php', 'define_privacy.php.bak', 'privacy.php', ''] as $bad) {
     krCheck(KnowledgeRefresh::definePageUrl($bad) === '', 'unexpected filename "' . $bad . '" maps to nothing');
 }
+
+// --- Define files that are parts of another page ----------------------
+// Mirrors numinix.com: about_us loads three define_about_us_* fragments
+// by name, services_apis loads define_services_apis_custom.php through a
+// FILENAME_ constant, and contact_us shows a fragment from its template.
+$catalog = sys_get_temp_dir() . '/kr-catalog-' . getmypid();
+$pages = $catalog . '/includes/modules/pages';
+$pageFiles = [
+    'includes/modules/pages/about_us/header_php.php' => "<?php\n\$fragments = ['define_about_us_about_numinix', 'define_about_us_team', 'define_about_us_values'];\n",
+    'includes/modules/pages/about/header_php.php' => "<?php\n// older page that still shows the team blurb\n\$f = 'define_about_us_team';\n",
+    'includes/modules/pages/services/header_php.php' => "<?php\n\$define_page = FILENAME_DEFINE_SERVICES;\n",
+    'includes/modules/pages/services_apis/header_php.php' => "<?php\n\$define_page = zen_get_file_directory(\$dir, FILENAME_DEFINE_SERVICES_CUSTOM_APIS, 'false');\n\$extra = 'define_services_apis_custom';\n",
+    'includes/modules/pages/privacy/header_php.php' => "<?php\n\$define_page = FILENAME_DEFINE_PRIVACY;\n",
+    'includes/modules/pages/contact_us/header_php.php' => "<?php\n\$define_page = FILENAME_DEFINE_CONTACT_US;\n",
+    'includes/templates/responsive/templates/tpl_contact_us_default.php' => "<?php require zen_get_file_directory(\$dir, 'define_store_hours.php', 'false'); ?>\n",
+    'includes/modules/pages/shopping_cart/header_php.php' => "<?php\n\$notice = 'define_shopping_cart_notice';\n",
+    'zc_plugins/Webinars/v1.0.0/catalog/includes/modules/pages/webinars/header_php.php' => "<?php\n\$define_page = FILENAME_DEFINE_WEBINARS;\n",
+];
+foreach ($pageFiles as $path => $php) {
+    @mkdir(dirname($catalog . '/' . $path), 0777, true);
+    file_put_contents($catalog . '/' . $path, $php);
+}
+define('FILENAME_DEFINE_SERVICES_CUSTOM_APIS', 'define_services_custom_apis');
+$page = static function (string $file) use ($pages): string {
+    return KnowledgeRefresh::definePageUrl($file, $pages);
+};
+$url = static fn (string $p): string => 'https://shop.example/store/index.php?main_page=' . $p;
+krCheck($page('define_about_us_about_numinix.php') === $url('about_us'), 'a fragment named in a page module maps to that page');
+krCheck($page('define_about_us_team.php') === $url('about_us'), 'a fragment two pages load maps to the closer page name');
+krCheck($page('define_services_apis_custom.php') === $url('services_apis'), 'define_services_apis_custom.php maps to services_apis, the page that loads it');
+krCheck($page('define_services_custom_apis.php') === $url('services_apis'), 'a fragment loaded through a FILENAME_ constant maps to its page, not the services prefix');
+krCheck($page('define_contact_us_hours.php') === $url('contact_us'), 'a fragment no page module names maps to the longest page-name prefix');
+krCheck($page('define_store_hours.php') === $url('contact_us'), 'a fragment a page template loads maps to that page');
+krCheck($page('define_webinars.php') === $url('webinars'), 'a define file for an encapsulated plugin page maps to that page');
+krCheck($page('define_privacy.php') === $url('privacy'), 'a define file named after its page still maps to that page');
+krCheck($page('define_main_page.php') === 'https://shop.example/store/', 'define_main_page.php still maps to the storefront home');
+krCheck($page('define_shopping_cart_notice.php') === '', 'a fragment of a skipped page is not refreshed');
+krCheck($page('define_orphan_text.php') === '', 'a define file no page shows is left to the nightly crawl');
+krCheck(KnowledgeRefresh::definePageUrl('define_about_us_team.php', $pages . '/missing') === $url('about_us_team'), 'an unreadable pages directory keeps the file-name mapping');
+foreach (array_keys($pageFiles) as $path) {
+    @unlink($catalog . '/' . $path);
+    for ($dir = dirname($catalog . '/' . $path); strlen($dir) > strlen($catalog) && @rmdir($dir); $dir = dirname($dir)) {
+    }
+}
+@rmdir($catalog);
 
 // --- send(): batching, 409 silence, failures logged -------------------
 $calls = [];
