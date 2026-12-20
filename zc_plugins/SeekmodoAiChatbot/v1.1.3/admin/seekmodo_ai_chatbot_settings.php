@@ -24,6 +24,10 @@ if (!is_file($ogcBoot) && defined('DIR_FS_CATALOG')) {
     }
 }
 require_once $ogcBoot;
+// Zen Cart 2.2 does not load an encapsulated plugin's legacy define()
+// page language files (the page fataled on undefined constants), so load this page's strings the way the chats, mail,
+// and tickets pages do. Every define in it is guarded.
+seekmodo_ai_chatbot_require_admin_include('languages/english/seekmodo_ai_chatbot_settings.php');
 
 /**
  * Insert missing configuration keys (for stores that already installed an older v1.0.0).
@@ -820,9 +824,7 @@ $cssUrl = function_exists('seekmodo_ai_chatbot_admin_asset_url')
 <!doctype html>
 <html <?php echo HTML_PARAMS; ?>>
 <head>
-<meta charset="<?php echo CHARSET; ?>">
-<title><?php echo BOX_TOOLS_SEEKMODO_AI_CHATBOT_SETTINGS; ?></title>
-<link rel="stylesheet" href="includes/stylesheet.css">
+<?php require DIR_WS_INCLUDES . 'admin_html_head.php'; // core head: charset, title, admin CSS/JS (Zen Cart 1.5.8+) ?>
 <link rel="stylesheet" href="<?php echo htmlspecialchars($cssUrl, ENT_QUOTES); ?>">
 </head>
 <body>

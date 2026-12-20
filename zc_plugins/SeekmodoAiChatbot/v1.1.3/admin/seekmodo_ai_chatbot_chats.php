@@ -864,9 +864,7 @@ $pollAjaxUrl = seekmodo_ai_chatbot_href_raw(zen_href_link(FILENAME_SEEKMODO_AI_C
 <!doctype html>
 <html <?php echo HTML_PARAMS; ?>>
 <head>
-<meta charset="<?php echo CHARSET; ?>">
-<title><?php echo htmlspecialchars($pageTitle, ENT_QUOTES); ?></title>
-<link rel="stylesheet" href="includes/stylesheet.css">
+<?php require DIR_WS_INCLUDES . 'admin_html_head.php'; // core head: charset, title, admin CSS/JS (Zen Cart 1.5.8+) ?>
 <link rel="stylesheet" href="<?php echo htmlspecialchars(seekmodo_ai_chatbot_admin_asset_url('includes/css/seekmodo_ai_chatbot_admin.css'), ENT_QUOTES); ?>">
 </head>
 <body>

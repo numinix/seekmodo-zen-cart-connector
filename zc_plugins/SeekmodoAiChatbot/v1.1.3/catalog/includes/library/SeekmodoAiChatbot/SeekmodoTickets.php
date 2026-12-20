@@ -130,7 +130,9 @@ class SeekmodoTickets
         $raw = curl_exec($ch);
         $status = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
         $err = curl_error($ch);
-        curl_close($ch);
+        if (PHP_VERSION_ID < 80000) { // curl_close() is a no-op since PHP 8.0 and deprecated in 8.5
+            curl_close($ch);
+        }
         if (!is_string($raw) || $raw === '') {
             return ['ok' => false, 'error' => 'network_error', 'detail' => $err];
         }

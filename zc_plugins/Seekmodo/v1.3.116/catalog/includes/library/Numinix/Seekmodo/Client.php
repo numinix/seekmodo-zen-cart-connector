@@ -716,7 +716,9 @@ class Client
         $status = (int)curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
         $errNum = curl_errno($ch);
         $errStr = curl_error($ch);
-        curl_close($ch);
+        if (PHP_VERSION_ID < 80000) { // curl_close() is a no-op since PHP 8.0 and deprecated in 8.5
+            curl_close($ch);
+        }
         $elapsedMs = (int)(microtime(true) * 1000) - $startMs;
 
         // Hard transport failures and 5xx count toward the breaker.

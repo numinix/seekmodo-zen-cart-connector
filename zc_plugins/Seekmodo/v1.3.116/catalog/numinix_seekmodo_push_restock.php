@@ -118,7 +118,9 @@ function restock_post(string $tool, array $body): ?array
     ]);
     $resp = curl_exec($ch);
     $status = (int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
-    curl_close($ch);
+    if (PHP_VERSION_ID < 80000) { // curl_close() is a no-op since PHP 8.0 and deprecated in 8.5
+        curl_close($ch);
+    }
     if (!is_string($resp) || $status < 200 || $status >= 300) {
         $preview = is_string($resp) ? substr($resp, 0, 180) : '';
         fwrite(STDERR, "ERROR: {$tool} HTTP {$status} {$preview}\n");

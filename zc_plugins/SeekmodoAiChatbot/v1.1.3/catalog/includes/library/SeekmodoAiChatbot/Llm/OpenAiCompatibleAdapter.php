@@ -65,7 +65,9 @@ final class OpenAiCompatibleAdapter implements ProviderAdapter
         $raw = curl_exec($ch);
         $httpCode = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
         $curlError = curl_error($ch);
-        curl_close($ch);
+        if (PHP_VERSION_ID < 80000) { // curl_close() is a no-op since PHP 8.0 and deprecated in 8.5
+            curl_close($ch);
+        }
 
         if ($raw === false || $raw === '') {
             return new LlmResult(['http_code' => $httpCode, 'curl_error' => $curlError], $this->providerName, 'request_failed');

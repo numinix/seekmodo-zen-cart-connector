@@ -17,6 +17,9 @@ Bundles **Seekmodo AI Chatbot v1.1.3**.
 ### Fixed
 
 - **Seekmodo AI Chatbot installs without PHP warnings.** Installing the chatbot on Zen Cart 2.2.2 logged `Constant FILENAME_SEEKMODO_AI_CHATBOT_SETTINGS already defined` (and the same for `..._CHATS`), because two plugin files defined the same admin page constants. Every define is now guarded.
+- **Seekmodo AI Chatbot admin pages open on Zen Cart 2.2.** Opening Tools → Seekmodo AI Chatbot on Zen Cart 2.2 stopped with a PHP fatal error (`Undefined constant "BOX_TOOLS_SEEKMODO_AI_CHATBOT_SETTINGS"`), and the chatbot's Tools menu entries showed raw constant names, because Zen Cart 2.2 does not load an encapsulated plugin's legacy `define()` language files. The settings page now loads its own language file like the other chatbot pages, and the menu labels also ship in the `lang.*.php` format.
+- **No Zen Cart 2.2 deprecation warnings on the chatbot admin pages.** The Settings, Chat, Tickets, and Mail pages built their own HTML head, so Zen Cart 2.2 logged "This page requires updates for the next Zen Cart version" on each; they now load Zen Cart's `admin_html_head.php` like the Connect to Seekmodo page.
+- **No PHP 8.5 deprecation warnings from gateway calls.** `curl_close()` is deprecated in PHP 8.5 (it has done nothing since PHP 8.0), and every Seekmodo and chatbot HTTP call logged it, including the new knowledge refresh. It is now called only on PHP 7.x.
 
 ## v1.3.115 — 2026-12-14
 
