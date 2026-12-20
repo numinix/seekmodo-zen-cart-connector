@@ -183,7 +183,23 @@ $tmpDir = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'seekmodo-kr-' . getmypid()
 @mkdir($tmpDir, 0777, true);
 $captureFile = $tmpDir . DIRECTORY_SEPARATOR . 'capture.json';
 $routerFile = $tmpDir . DIRECTORY_SEPARATOR . 'router.php';
+$finishMarker = $tmpDir . DIRECTORY_SEPARATOR . 'finished.txt';
 file_put_contents($routerFile, '<?php
+if ($_SERVER["REQUEST_URI"] === "/finish") {
+    // The CLI server, like mod_php, has no fastcgi_finish_request().
+    define("IS_ADMIN_FLAG", true);
+    class base { public function attach($o, array $e): void {} }
+    require ' . var_export($root . '/admin/includes/classes/observers/zcObserverSeekmodoAiChatbotKnowledgeRefresh.php', true) . ';
+    ob_start();
+    header("Location: /done", true, 302);
+    echo "redirecting";
+    register_shutdown_function(function () {
+        zcObserverSeekmodoAiChatbotKnowledgeRefresh::finishResponse();
+        sleep(3);
+        file_put_contents(' . var_export($finishMarker, true) . ', "done");
+    });
+    exit;
+}
 $h = function_exists("getallheaders") ? array_change_key_case(getallheaders(), CASE_LOWER) : [];
 file_put_contents(' . var_export($captureFile, true) . ', json_encode(["path" => $_SERVER["REQUEST_URI"], "body" => file_get_contents("php://input"), "headers" => $h]));
 header("Content-Type: application/json");
@@ -222,6 +238,21 @@ if ($ready) {
     $before = krLog();
     $out = KnowledgeRefresh::send(['https://shop.example/store/index.php?main_page=disabled']);
     krCheck($out === 'disabled' && krLog() === $before, 'real 409 from the gateway is a silent no-op');
+
+    // --- Response finished before the gateway call on non-FPM hosts ---
+    $ch = curl_init('http://127.0.0.1:' . $port . '/finish');
+    curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 10]);
+    $start = microtime(true);
+    $resp = curl_exec($ch);
+    $elapsed = microtime(true) - $start;
+    $code = (int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
+    krCheck($code === 302 && $resp === 'redirecting', 'finishResponse() delivers the buffered redirect');
+    krCheck($elapsed < 2.0, sprintf('redirect arrives before the 3s post-response work (%.2fs)', $elapsed));
+    for ($i = 0; $i < 60 && !is_file($finishMarker); $i++) {
+        usleep(100000);
+    }
+    krCheck(is_file($finishMarker), 'work after finishResponse() still runs to completion');
+    @unlink($finishMarker);
 }
 foreach ($pipes as $pipe) {
     if (is_resource($pipe)) {

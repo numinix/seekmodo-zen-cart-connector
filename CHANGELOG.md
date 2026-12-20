@@ -8,7 +8,7 @@ Bundles **Seekmodo AI Chatbot v1.1.3**.
 
 ### Added
 
-- **Chat sees EZ-Page and define-page edits right away.** Adding, editing, deleting, or toggling the status of an EZ-Page, or saving a page in the Define Pages Editor (shipping info, privacy, conditions, page 2–4, and the other public define pages), asks Seekmodo's `knowledge.refresh` tool to re-crawl that storefront page into the store's chat knowledge, instead of waiting for the nightly sitemap crawl. A deleted page's re-crawl removes it from chat knowledge. URLs come from Zen Cart's own catalog link helpers, so SEO-URL modules apply. The request is sent after the save completes and the admin redirect is sent, and a failure is logged to the PHP error log and never blocks the save. Stores whose chat knowledge crawl is not active get a silent no-op.
+- **Chat sees EZ-Page and define-page edits right away.** Adding, editing, deleting, or toggling the status of an EZ-Page, or saving a page in the Define Pages Editor (shipping info, privacy, conditions, page 2–4, and the other public define pages), asks Seekmodo's `knowledge.refresh` tool to re-crawl that storefront page into the store's chat knowledge, instead of waiting for the nightly sitemap crawl. A deleted page's re-crawl removes it from chat knowledge. URLs come from Zen Cart's own catalog link helpers, so SEO-URL modules apply. The request is sent after the save completes and the admin redirect has been delivered (on PHP-FPM, LiteSpeed, and mod_php hosts alike), so a slow gateway never delays the save, and a failure is logged to the PHP error log and never blocks the save. Stores whose chat knowledge crawl is not active get a silent no-op.
 
 ### Changed
 

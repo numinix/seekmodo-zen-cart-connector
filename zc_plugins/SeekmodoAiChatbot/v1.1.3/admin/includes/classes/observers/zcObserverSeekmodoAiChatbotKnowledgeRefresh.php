@@ -122,9 +122,7 @@ class zcObserverSeekmodoAiChatbotKnowledgeRefresh extends base
                 if (session_status() === PHP_SESSION_ACTIVE) {
                     session_write_close();
                 }
-                if (function_exists('fastcgi_finish_request')) {
-                    fastcgi_finish_request();
-                }
+                self::finishResponse();
             }
             foreach ($ids as $pagesId) {
                 $urls[] = \SeekmodoAiChatbot\KnowledgeRefresh::ezPageUrl((int) $pagesId);
@@ -134,6 +132,43 @@ class zcObserverSeekmodoAiChatbotKnowledgeRefresh extends base
             error_log('Seekmodo AI Chatbot: knowledge refresh failed: ' . $e->getMessage());
             return 'failed';
         }
+    }
+
+    /**
+     * Finish the admin response (usually the save's redirect) so the
+     * browser does not wait for the gateway. PHP-FPM and LiteSpeed have a
+     * native call; mod_php and other SAPIs send the buffered body with
+     * Connection: close and Content-Length, then keep running.
+     */
+    public static function finishResponse(): void
+    {
+        if (function_exists('fastcgi_finish_request')) {
+            fastcgi_finish_request();
+            return;
+        }
+        if (function_exists('litespeed_finish_request')) {
+            litespeed_finish_request();
+            return;
+        }
+        ignore_user_abort(true);
+        $body = '';
+        while (ob_get_level() > 0) {
+            $status = ob_get_status();
+            if (((int) ($status['flags'] ?? 0) & PHP_OUTPUT_HANDLER_REMOVABLE) === 0) {
+                break;
+            }
+            $body = (string) ob_get_clean() . $body;
+        }
+        if (!headers_sent()) {
+            header('Connection: close');
+            // A remaining buffer (such as zlib.output_compression) changes
+            // the length, so only send it when every buffer was collected.
+            if (ob_get_level() === 0 && !ini_get('zlib.output_compression')) {
+                header('Content-Length: ' . strlen($body));
+            }
+        }
+        echo $body;
+        flush();
     }
 
     private function addUrl(string $url): void
