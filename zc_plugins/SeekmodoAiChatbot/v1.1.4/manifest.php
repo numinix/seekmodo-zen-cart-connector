@@ -14,7 +14,7 @@ return [
     'pluginAuthor' => 'Numinix / Seekmodo',
     'pluginId' => 0, // Bundled component; no separate zen-cart.com listing.
     'zcVersions' => ['v210', 'v221', 'v222'],
-    'changelog' => 'v1.1.4 (unreleased): Define Pages Editor saves of a file that is one part of a larger page (for example define_about_us_team.php shown on About Us) now refresh the page that shows it. Files no storefront page shows are left to the nightly crawl.',
+    'changelog' => 'v1.1.4 (2026-12-20): Define Pages Editor saves of a file that is one part of a larger page (for example define_about_us_team.php shown on About Us) now refresh the page that shows it. Files no storefront page shows are left to the nightly crawl.',
     'github_repo' => 'https://github.com/numinix/seekmodo-zen-cart-connector',
     'pluginGroups' => [],
 ];

@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-## v1.3.117 — Unreleased
+## v1.3.117 — 2026-12-20
 
 Bundles **Seekmodo AI Chatbot v1.1.4**.
 

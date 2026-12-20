@@ -19,7 +19,7 @@ return [
     'pluginAuthor' => 'Numinix',
     'pluginId' => 2441, // zen-cart.com downloads.php?do=file&id=2441
     'zcVersions' => ['v210', 'v221', 'v222'],
-    'changelog' => 'v1.3.117 (unreleased): Saving a define page that is one part of a larger page, such as an About Us section, now refreshes that page\'s chat knowledge instead of a page that does not exist. Bundles Seekmodo AI Chatbot v1.1.4.',
+    'changelog' => 'v1.3.117 (2026-12-20): Saving a define page that is one part of a larger page, such as an About Us section, now refreshes that page\'s chat knowledge instead of a page that does not exist. Bundles Seekmodo AI Chatbot v1.1.4.',
     'github_repo' => 'https://github.com/numinix/seekmodo-zen-cart-connector',
     'pluginGroups' => [],
 ];

@@ -1,6 +1,6 @@
 # Seekmodo AI Chatbot for Zen Cart — changelog
 
-## v1.1.4 — Unreleased
+## v1.1.4 — 2026-12-20
 
 - Fixed: saving a define page that is one part of a larger page refreshed a storefront URL that does not exist, so the real page's chat knowledge waited for the nightly crawl. `define_<x>.php` was always sent as `main_page=<x>`, but stores split pages into several define files (numinix.com's About Us loads `define_about_us_about_numinix.php`, `define_about_us_meet_our_team.php`, and `define_about_us_why_choose_us.php`). The refresh now uses the page named after the file when it exists; otherwise the page whose module or `tpl_<page>_default.php` template names the file, directly or through a `FILENAME_` constant; otherwise the longest page name the file name starts with. Pages from encapsulated plugins count. A file no storefront page shows is not sent, and the nightly crawl covers it. Found by Codex review of the numinix.com v1.1.3 upgrade.
 
