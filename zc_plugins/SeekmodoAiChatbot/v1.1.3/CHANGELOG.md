@@ -1,0 +1,25 @@
+# Seekmodo AI Chatbot for Zen Cart — changelog
+
+## v1.1.2 — 2026-12-14
+
+### Zen Cart Plugins Library remediation
+
+- Encapsulated chat, inbox-api, and portal-token endpoints inside `zc_plugins` through Zen Cart's init system; direct plugin-file web execution returns 403.
+- Removed installer writes to catalog root, admin includes, sibling `admin*` directories, e-mail template directories, and `admin/index_dashboard.php`; upgrades/uninstall clean marker-verified legacy copies without touching merchant replacements or unrelated sites.
+- Removed mutation/disablement of the unrelated legacy OpenaiGptChatbot plugin.
+- Added complete uninstall cleanup for plugin configuration, admin pages, transcript/dedupe tables, chat session caches, rate-limit state, KB caches, and uploaded widget icons.
+- Hardened the public chat endpoint with bounded JSON, action allowlists, session ownership rotation, per-IP/session/global rate limits, and Retry-After responses.
+- Covered inbox HMAC signatures with timestamps and replay protection.
+- Fixed Markdown/HTML escaping in admin chat consoles so shopper messages cannot execute script in an admin browser.
+- Added a storefront privacy notice before chat content is sent to the configured AI/provider and removed Google Fonts / passive third-party asset loads.
+- Minimised product-search telemetry and chat transcript mirroring: no raw customer id in mirror payloads; e-mail is included only after shopper verification; IP/user-agent/session values are pseudonymous or coarse classes.
+- Removed hidden Numinix-host-only tools and brand-specific prompt behavior.
+- Restored PHP 7.4-compatible syntax and fixed installer method compatibility with supported Zen Cart cores.
+
+## v1.1.1 — 2026-11-21
+
+- Tickets admin page sends the action with every proxy call.
+- Proxy allows attachment_get, participants_add/remove, and macros_list.
+- Ticket-resolved FAQ learning and inbox open_from_session improvements.
+- Catalog-fit prompt improvements and store-context handling.
+- Widget agent icon, colors, live-agent inbox, ticket mail, and Shopify-style launcher behavior from earlier releases.
