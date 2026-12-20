@@ -1,0 +1,66 @@
+# zctest contract for the Seekmodo AI Chatbot plugin (Numinix Zen Cart plugin testbed).
+# This repository ships two encapsulated plugins; each has its own contract.
+# Run with: zctest_cli.py run-matrix <repo> --contract zctest/SeekmodoAiChatbot.yaml ...
+schema: 1
+plugin:
+  key: SeekmodoAiChatbot
+  version: v1.1.3
+  package_root: zc_plugins
+package:
+  include:
+    - zc_plugins/**
+    - README*
+    - LICENSE*
+    - license*
+    - CHANGELOG*
+  exclude:
+    - '**/.git/**'
+    - '**/__pycache__/**'
+    - zctest/**
+repository:
+  sibling_plugins: [Seekmodo]
+modules: []
+pages:
+  storefront:
+    - name: home
+      path: /index.php?main_page=index
+    - name: page_2
+      path: /index.php?main_page=page_2
+  admin:
+    - name: chatbot_settings
+      path: /index.php?cmd=seekmodo_ai_chatbot_settings
+    - name: chatbot_chats
+      path: /index.php?cmd=seekmodo_ai_chatbot_chats
+    - name: chatbot_tickets
+      path: /index.php?cmd=seekmodo_ai_chatbot_tickets
+    - name: chatbot_mail
+      path: /index.php?cmd=seekmodo_ai_chatbot_mail
+    - name: define_pages_editor
+      path: /index.php?cmd=define_pages_editor
+compatibility:
+  minimum_zc: '2.1.0'
+  zen_cart_versions: ['2.2.2', '2.2.1', '2.1.0']
+lifecycle:
+  installer_required: true
+  # Upgrade from the previous encapsulated chatbot release (pass --upgrade-artifact).
+  upgrade_required: true
+  uninstall_requires_zero_log_changes: true
+custom_tests:
+  # Knowledge refresh (v1.1.3): EZ-Page add/edit/status toggle/delete and a
+  # Define Pages save must each send one signed knowledge.refresh call with
+  # the page's storefront URL, and gateway 500/409/timeout must never break
+  # or slow the admin save.
+  - name: knowledge-refresh-setup
+    executor: remote_php
+    script: zctest/knowledge_refresh_setup.php
+    timeout_seconds: 120
+  - name: knowledge-refresh-admin-flow
+    script: zctest/knowledge_refresh_admin_flow.py
+    timeout_seconds: 420
+noise_allowlist:
+  - path_regex: '^(logs/myDEBUG-adm-[^/]+\.log|[^/]+/error_log|error_log)$'
+    contains: 'Seekmodo AI Chatbot: knowledge.refresh failed (HTTP 500) for 1 URL(s)'
+    reason: knowledge-refresh-admin-flow deliberately answers knowledge.refresh with HTTP 500 to prove the admin save is not blocked; the plugin logs exactly this line by design.
+  - path_regex: '^(logs/myDEBUG-adm-[^/]+\.log|[^/]+/error_log|error_log)$'
+    contains: 'Seekmodo AI Chatbot: knowledge.refresh failed (HTTP 0) for 1 URL(s)'
+    reason: knowledge-refresh-admin-flow deliberately makes the gateway sleep past the 8s client timeout; the plugin logs exactly this line by design.

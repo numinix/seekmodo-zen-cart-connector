@@ -926,7 +926,7 @@ class ScriptedInstaller extends ScriptedInstallBase
             $this->dbConn->Execute(
                 'INSERT INTO ' . TABLE_PLUGIN_CONTROL_VERSIONS
                 . " (unique_key, author, version, zc_versions, infs)"
-                . " VALUES ('Seekmodo', 'Numinix', '" . $this->dbConn->prepare_input($version) . "', '[\"v157\", \"v158\", \"v200\"]', 1)"
+                . " VALUES ('Seekmodo', 'Numinix', '" . $this->dbConn->prepare_input($version) . "', '[\"v210\", \"v221\", \"v222\"]', 1)"
                 . ' ON DUPLICATE KEY UPDATE infs = 1'
             );
         }

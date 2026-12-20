@@ -1,0 +1,41 @@
+# zctest contract for the Seekmodo search connector plugin (Numinix Zen Cart plugin testbed).
+# This repository ships two encapsulated plugins; each has its own contract.
+# Run with: zctest_cli.py run-matrix <repo> --contract zctest/Seekmodo.yaml ...
+schema: 1
+plugin:
+  key: Seekmodo
+  version: v1.3.116
+  package_root: zc_plugins
+package:
+  include:
+    - zc_plugins/**
+    - README*
+    - LICENSE*
+    - license*
+    - CHANGELOG*
+  exclude:
+    - '**/.git/**'
+    - '**/__pycache__/**'
+    - zctest/**
+repository:
+  sibling_plugins: [SeekmodoAiChatbot]
+modules: []
+pages:
+  storefront:
+    - name: home
+      path: /index.php?main_page=index
+    - name: search_results
+      path: /index.php?main_page=search_result&keyword=test
+    - name: advanced_search
+      path: /index.php?main_page=search
+  admin:
+    - name: connect_to_seekmodo
+      path: /index.php?cmd=numinix_seekmodo_connect
+compatibility:
+  minimum_zc: '2.1.0'
+  zen_cart_versions: ['2.2.2', '2.2.1', '2.1.0']
+lifecycle:
+  installer_required: true
+  # Upgrade from the previous encapsulated release (pass --upgrade-artifact).
+  upgrade_required: true
+  uninstall_requires_zero_log_changes: true

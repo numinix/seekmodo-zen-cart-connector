@@ -4,7 +4,7 @@
 [![Download](https://img.shields.io/badge/download-seekmodo.com%2Fplugins%2Fzen--cart-22c55e)](https://seekmodo.com/plugins/zen-cart)
 [![Docs](https://img.shields.io/badge/docs-INSTALL%20%C2%B7%20CONFIG%20%C2%B7%20UPGRADE-64748b)](docs/)
 
-The official **Seekmodo** connector for **Zen Cart 1.5.7, 1.5.8, and 2.0.x**. It provides cloud-assisted product search, typeahead, recommendations, catalog indexing, click attribution, and analytics while keeping native Zen Cart search available as the fallback. The same package includes **Seekmodo AI Chatbot v1.1.3** for optional shopper chat, live-agent takeover, and ticket mail on Zen Cart 1.5.8/2.0.x.
+The official **Seekmodo** connector for **Zen Cart 2.1.0, 2.2.1, and 2.2.2**. It provides cloud-assisted product search, typeahead, recommendations, catalog indexing, click attribution, and analytics while keeping native Zen Cart search available as the fallback. The same package includes **Seekmodo AI Chatbot v1.1.3** for optional shopper chat, live-agent takeover, and ticket mail.
 
 > Looking for the SaaS product? Visit **<https://seekmodo.com>**.
 
@@ -26,12 +26,12 @@ Seekmodo is a service connector: after explicit merchant pairing, product catalo
 
 | Component | Supported versions |
 |---|---|
-| Seekmodo search connector | Zen Cart 1.5.7, 1.5.8, and 2.0.x; PHP 7.4+ within the range supported by the Zen Cart core |
-| Seekmodo AI Chatbot | Zen Cart 1.5.8 and 2.0.x; PHP 7.4+ within the range supported by the Zen Cart core |
+| Seekmodo search connector | Zen Cart 2.1.0 (PHP 8.0–8.3), 2.2.1 and 2.2.2 (PHP 8.2–8.5) |
+| Seekmodo AI Chatbot | Zen Cart 2.1.0 (PHP 8.0–8.3), 2.2.1 and 2.2.2 (PHP 8.2–8.5) |
 | PHP extensions | `curl`, `openssl`, `mysqli`, `sodium`; APCu/OPcache recommended |
 | Service | A paired Seekmodo tenant; cloud features require an active service plan |
 
-Zen Cart 1.5.7 does not emit the later `NOTIFY_SEARCH_RESULTS` hook. The connector uses stock `NOTIFY_SEARCH_ORDERBY_STRING` there and rewrites the listing query before pagination; 1.5.8/2.0.x use `NOTIFY_SEARCH_RESULTS` directly. Regression coverage: `tests/test_notifier_core_compatibility.php`.
+The declared versions are the ones each release passes on the Numinix Zen Cart plugin testbed (contracts in [`zctest/`](zctest/)); the manifests' `zcVersions` list exactly those. The code still carries its earlier compatibility paths: Zen Cart 1.5.7 does not emit the later `NOTIFY_SEARCH_RESULTS` hook, so the connector uses stock `NOTIFY_SEARCH_ORDERBY_STRING` there and rewrites the listing query before pagination (regression coverage: `tests/test_notifier_core_compatibility.php`). Zen Cart 1.5.7, 1.5.8, and 2.0.x are no longer declared because the testbed does not cover them.
 
 ## Install
 

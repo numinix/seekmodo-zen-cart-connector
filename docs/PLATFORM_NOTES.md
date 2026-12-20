@@ -6,11 +6,13 @@ each storefront platform we plan to support. The integration contract
 itself — four swap-points, filter registry, surface-tagged events — is
 identical on every platform; only the wiring location moves.
 
-## Zen Cart 1.5.7 (supported since connector v1.3.19)
+## Zen Cart 1.5.7 (compatibility code since connector v1.3.19; not declared since v1.3.116)
 
 **Compatibility**
 
-- Manifest declares `v157` alongside `v158` and `v200`.
+- Since connector v1.3.116 the manifest declares only the versions the
+  Numinix plugin testbed covers (`v210`, `v221`, `v222`). The 1.5.7 code
+  paths below are kept but 1.5.7 is no longer declared or tested.
 - PHP **7.4+** (PHP 8.x recommended; tested on 8.3).
 - Stock 1.5.7 does not emit `NOTIFY_SEARCH_RESULTS`. The connector
   therefore uses the earlier stock `NOTIFY_SEARCH_ORDERBY_STRING` hook on

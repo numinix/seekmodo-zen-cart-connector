@@ -4,6 +4,7 @@
 
 - Chat knowledge refresh: EZ-Page add, edit, delete, and status toggle, and Define Pages Editor saves, send the page's storefront URL to Seekmodo's `knowledge.refresh` tool so chat sees the change without waiting for the nightly crawl. EZ-Page saves use Zen Cart's `NOTIFY_ADMIN_EZPAGES_UPDATE_LANG_INSERT` / `_UPDATE` notifiers; deletes, status toggles, and define-page saves have no core notifier and are recognised from the admin POST. URLs come from `zen_catalog_href_link()` (SEO-URL modules apply). The call runs after the save and redirect; failures go to the PHP error log, and HTTP 409 (chat knowledge crawl not active) is silent.
 - Fixed: installing the chatbot logged two PHP warnings on Zen Cart 2.2.2 (`Constant FILENAME_SEEKMODO_AI_CHATBOT_SETTINGS already defined`, and the same for `..._CHATS`), because the plugin's admin `extra_datafiles` defines those constants before the plugin's root `filenames.php` defines them again. `filenames.php` now guards every define. Found by the Numinix Zen Cart plugin testbed.
+- Manifest `zcVersions` now declare Zen Cart 2.1.0, 2.2.1, and 2.2.2 (`v210`, `v221`, `v222`), the versions this release passes on the Numinix Zen Cart plugin testbed; 1.5.8 and 2.0.x are no longer declared.
 
 ## v1.1.2 — 2026-12-14
 

@@ -2,7 +2,7 @@ platform:
   id: zen-cart
   name: Zen Cart
   title: Seekmodo for Zen Cart
-  subtitle: AI search, typeahead, AI chatbot, live chat, and ticketing for Zen Cart 1.5.7-2.0.x
+  subtitle: AI search, typeahead, AI chatbot, live chat, and ticketing for Zen Cart 2.1.0-2.2.2
   page_description: Installation, upgrade, uninstall, and usage guide for the Seekmodo Zen Cart connector and bundled Seekmodo AI Chatbot.
 
 support_links:
@@ -53,12 +53,12 @@ sections:
       - type: table
         headers: ["Component", "Supported versions"]
         rows:
-          - [Seekmodo search connector, "Zen Cart 1.5.7, 1.5.8, and 2.0.x; PHP 7.4+ within the PHP range supported by the Zen Cart core (PHP 8.1+ recommended)"]
-          - [Seekmodo AI Chatbot, "Zen Cart 1.5.8 and 2.0.x; PHP 7.4+ within the PHP range supported by the Zen Cart core"]
+          - [Seekmodo search connector, "Zen Cart 2.1.0 (PHP 8.0-8.3), 2.2.1 and 2.2.2 (PHP 8.2-8.5)"]
+          - [Seekmodo AI Chatbot, "Zen Cart 2.1.0 (PHP 8.0-8.3), 2.2.1 and 2.2.2 (PHP 8.2-8.5)"]
           - [Seekmodo service, "A paired Seekmodo tenant. Cloud search, analytics, recommendations, and hosted chat features require an active service plan."]
           - [PHP extensions, "curl, openssl, mysqli, and sodium. APCu and OPcache are strongly recommended but not required."]
       - type: paragraph
-        text: "<strong>Zen Cart 1.5.7 compatibility note:</strong> stock 1.5.7 does not emit the later <code>NOTIFY_SEARCH_RESULTS</code> hook. The connector uses the stock <code>NOTIFY_SEARCH_ORDERBY_STRING</code> hook there and rewrites the listing query before Zen Cart pagination is constructed. Zen Cart 1.5.8 and 2.0.x use <code>NOTIFY_SEARCH_RESULTS</code> directly."
+        text: "These are the Zen Cart versions each release is tested on with the Numinix plugin testbed. Zen Cart 1.5.7, 1.5.8, and 2.0.x are no longer listed because that testbed does not cover them; the connector still contains its earlier compatibility code for those cores."
       - type: heading
         level: 3
         text: Privacy and data processing

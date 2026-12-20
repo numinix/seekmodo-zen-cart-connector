@@ -3,8 +3,9 @@
 This is the operator-facing install guide. It assumes:
 
 - You have a Seekmodo subscription at <https://seekmodo.com>.
-- Your storefront is on **Zen Cart 1.5.7+** (1.5.7 supported since
-  connector **v1.3.19**; see [`PLATFORM_NOTES.md`](PLATFORM_NOTES.md)).
+- Your storefront is on **Zen Cart 2.1.0, 2.2.1, or 2.2.2**, the
+  versions the connector is tested and declared for (see
+  [`PLATFORM_NOTES.md`](PLATFORM_NOTES.md) for older cores).
 - You have admin access to your Zen Cart store.
 
 If you're upgrading from an existing install, skip to
@@ -159,9 +160,9 @@ Seekmodo-scheduled trigger endpoint, which needs no cron at all).
 
 ### When this section applies
 
-- **Every supported Zen Cart core** (1.5.7, 1.5.8, and 2.0.x). All three
-  load active plugins from `zc_plugins`; the 1.5.7 search-hook difference
-  is handled inside the observer (see [`PLATFORM_NOTES.md`](PLATFORM_NOTES.md)).
+- **Every supported Zen Cart core** (2.1.0, 2.2.1, and 2.2.2). All of them
+  load active plugins from `zc_plugins`; older cores' search-hook
+  differences are handled inside the observer (see [`PLATFORM_NOTES.md`](PLATFORM_NOTES.md)).
 - You copied `zc_plugins/Seekmodo/` by **FTP, git, or rsync** instead
   of using Plugin Manager end-to-end — Plugin Manager's **Install**
   click is still required to register the plugin row and seed
