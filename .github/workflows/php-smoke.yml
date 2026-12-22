@@ -171,6 +171,7 @@ jobs:
           php tests/test_chatbot_knowledge_refresh.php
           php tests/test_chatbot_admin_language_loading.php
           php tests/test_release_manifest.php
+          php tests/test_admin_portal_base.php
       - name: Run release packaging invariants
         run: python3 tests/test_build_release_packaging.py
 
