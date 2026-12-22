@@ -4,6 +4,24 @@
  */
 
 
+if (!function_exists('_numinix_seekmodo_stable_listing_order_sql')) {
+    /**
+     * Standalone fallback for direct Enhanced Native tests / includes. The
+     * canonical implementation lives in numinix_seekmodo_search_lib.php and
+     * is loaded first in normal storefront boot.
+     */
+    function _numinix_seekmodo_stable_listing_order_sql(string $orderSql): string
+    {
+        if (!preg_match('/^\s*ORDER\s+BY\b/i', $orderSql)) {
+            return $orderSql;
+        }
+        if (preg_match('/\b(?:p\.)?products_id\b/i', $orderSql)) {
+            return rtrim($orderSql);
+        }
+        return rtrim($orderSql) . ', p.products_id ASC';
+    }
+}
+
 if (!function_exists('numinix_seekmodo_href_link_raw')) {
     /**
      * zen_href_link() emits HTML-safe &amp; for template use. JSON / Location
@@ -103,6 +121,9 @@ if (!function_exists('numinix_seekmodo_enhanced_native_order_sql')) {
             }
         }
         $parts[] = 'p.products_date_added DESC';
+        // Unique final tie-breaker: popularity/date ties must not move
+        // across page boundaries between queries.
+        $parts[] = 'p.products_id ASC';
         $cached = implode(', ', $parts);
 
         return $cached;
@@ -231,20 +252,20 @@ if (!function_exists('numinix_seekmodo_enhanced_native_listing_order_sql')) {
         if (isset($_GET['sortby']) && (string) $_GET['sortby'] !== '') {
             switch ((int) $_GET['sortby']) {
                 case 1:
-                    return ' ORDER BY p.products_date_added DESC, pd.products_name ASC';
+                    return _numinix_seekmodo_stable_listing_order_sql(' ORDER BY p.products_date_added DESC, pd.products_name ASC');
                 case 2:
-                    return ' ORDER BY ' . $inStockFirst . ', p.products_ordered DESC, pd.products_name ASC';
+                    return _numinix_seekmodo_stable_listing_order_sql(' ORDER BY ' . $inStockFirst . ', p.products_ordered DESC, pd.products_name ASC');
                 case 3:
-                    return ' ORDER BY p.products_price_sorter DESC, pd.products_name ASC';
+                    return _numinix_seekmodo_stable_listing_order_sql(' ORDER BY p.products_price_sorter DESC, pd.products_name ASC');
                 case 4:
-                    return ' ORDER BY p.products_price_sorter ASC, pd.products_name ASC';
+                    return _numinix_seekmodo_stable_listing_order_sql(' ORDER BY p.products_price_sorter ASC, pd.products_name ASC');
                 case 5:
-                    return ' ORDER BY pd.products_name ASC';
+                    return _numinix_seekmodo_stable_listing_order_sql(' ORDER BY pd.products_name ASC');
                 case 6:
-                    return ' ORDER BY pd.products_name DESC';
+                    return _numinix_seekmodo_stable_listing_order_sql(' ORDER BY pd.products_name DESC');
                 case 8:
                 case 0:
-                    return ' ORDER BY p.products_sort_order ASC, pd.products_name ASC';
+                    return _numinix_seekmodo_stable_listing_order_sql(' ORDER BY p.products_sort_order ASC, pd.products_name ASC');
             }
         }
         // Zen Cart / custom-theme sort=Xd (Cannapot Winchester, stock ZC).
@@ -255,14 +276,17 @@ if (!function_exists('numinix_seekmodo_enhanced_native_listing_order_sql')) {
             if (!_numinix_seekmodo_is_relevance_sort_value($requested) && is_string($requested)) {
                 if (function_exists('_numinix_seekmodo_get_native_listing_order')) {
                     $native = _numinix_seekmodo_get_native_listing_order();
-                    if ($native !== null) {
-                        return $native;
+                    if ($native !== null
+                        && function_exists('_numinix_seekmodo_order_uses_field_products_id')
+                        && !_numinix_seekmodo_order_uses_field_products_id($native)
+                    ) {
+                        return _numinix_seekmodo_stable_listing_order_sql($native);
                     }
                 }
                 if (function_exists('_numinix_seekmodo_map_zc_sort_param')) {
                     $mapped = _numinix_seekmodo_map_zc_sort_param($requested);
                     if ($mapped !== null) {
-                        return $mapped;
+                        return _numinix_seekmodo_stable_listing_order_sql($mapped);
                     }
                 }
             }

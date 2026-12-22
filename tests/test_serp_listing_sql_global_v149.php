@@ -53,10 +53,19 @@ if (!defined('MAX_DISPLAY_PRODUCTS_LISTING')) {
     define('MAX_DISPLAY_PRODUCTS_LISTING', 24);
 }
 
-require_once __DIR__ . '/../zc_plugins/Seekmodo/v1.3.49/catalog/includes/classes/observers/NuminixSeekmodoObserver.php';
+$seekmodoTrees = glob(__DIR__ . '/../zc_plugins/Seekmodo/v*', GLOB_ONLYDIR) ?: [];
+usort($seekmodoTrees, static function (string $a, string $b): int {
+    return version_compare(ltrim(basename($a), 'v'), ltrim(basename($b), 'v'));
+});
+$seekmodoTree = end($seekmodoTrees);
+if (!is_string($seekmodoTree) || $seekmodoTree === '') {
+    fwrite(STDERR, "FAIL: no Seekmodo plugin tree found\n");
+    exit(1);
+}
+require_once $seekmodoTree . '/catalog/includes/classes/observers/NuminixSeekmodoObserver.php';
 
 $src = file_get_contents(
-    __DIR__ . '/../zc_plugins/Seekmodo/v1.3.49/catalog/includes/classes/observers/NuminixSeekmodoObserver.php'
+    $seekmodoTree . '/catalog/includes/classes/observers/NuminixSeekmodoObserver.php'
 );
 assertTruthy(
     'source_sets_listing_sql_global',

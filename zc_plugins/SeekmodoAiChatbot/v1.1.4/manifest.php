@@ -13,7 +13,7 @@ return [
     'pluginDescription' => 'AI chatbot with live agent takeover, ticketing/inbox, multi-provider merchant-controlled LLM access (OpenAI, Claude, or Deepseek), catalog search, and optional store MCP tools. Ships in the Seekmodo connector package and requires merchant configuration before use.',
     'pluginAuthor' => 'Numinix / Seekmodo',
     'pluginId' => 0, // Bundled component; no separate zen-cart.com listing.
-    'zcVersions' => ['v210', 'v221', 'v222'],
+    'zcVersions' => ['v210', 'v211', 'v221', 'v222', 'v223'],
     'changelog' => 'v1.1.4 (2026-12-20): Define Pages Editor saves of a file that is one part of a larger page (for example define_about_us_team.php shown on About Us) now refresh the page that shows it. Files no storefront page shows are left to the nightly crawl.',
     'github_repo' => 'https://github.com/numinix/seekmodo-zen-cart-connector',
     'pluginGroups' => [],

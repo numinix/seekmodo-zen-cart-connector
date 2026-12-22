@@ -4,7 +4,7 @@
 schema: 1
 plugin:
   key: Seekmodo
-  version: v1.3.117
+  version: v1.3.118
   package_root: zc_plugins
 package:
   include:
@@ -33,7 +33,7 @@ pages:
       path: /index.php?cmd=numinix_seekmodo_connect
 compatibility:
   minimum_zc: '2.1.0'
-  zen_cart_versions: ['2.2.2', '2.2.1', '2.1.0']
+  zen_cart_versions: ['2.2.3', '2.2.2', '2.2.1', '2.1.1', '2.1.0']
 lifecycle:
   installer_required: true
   # Upgrade from the previous encapsulated release (pass --upgrade-artifact).
