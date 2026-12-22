@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+## v1.3.118 — 2026-12-22
+
+Bundles **Seekmodo AI Chatbot v1.1.4**.
+
+### Fixed
+
+- **Search pagination keeps local eligibility and counts together.** On stores whose search integration applies local exclusions before building an ordered `products_id IN (...)` query, the observer now treats that storefront SQL as authoritative instead of rebuilding the page from the raw gateway envelope. Discontinued, hidden, category-filtered, and attribute-filtered products can no longer inflate the result count or repeat or shift rows on later pages, and an intentional empty local intersection stays empty.
+- **Relevance survives Zen Cart's default-sort injection.** A `FIELD(p.products_id, ...)` ordering captured from a hand-integrated search is recognized as relevance rather than as a shopper column sort, newly generated SERP links carry `sort=relevance` when no shopper sort was chosen, and legacy Redline `sort=20a` pagination remains relevance.
+- **Explicit sorts are deterministic.** Shopper-selected column and custom sorts still reorder only the eligible result set, and price, name, date, and popularity ordering now ends in a unique `p.products_id` tie-breaker in both gateway and Enhanced Native paths.
+
+### Changed
+
+- **Declared Zen Cart versions include the 2026-12-20 security releases.** The contracts and manifests now declare Zen Cart 2.2.3, 2.2.2, 2.2.1, 2.1.1, and 2.1.0, matching the current plugin-testbed support axis.
+
 ## v1.3.117 — 2026-12-20
 
 Bundles **Seekmodo AI Chatbot v1.1.4**.

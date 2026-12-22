@@ -501,6 +501,26 @@ class NuminixSeekmodoObserver extends \base
         if ($kw === '') {
             return;
         }
+
+        // Hand-patched integrations (notably Redline's class.search.php)
+        // already run the Seekmodo search, apply storefront-specific
+        // eligibility rules, and express the final ordered result as a
+        // numeric `p.products_id IN (...)` list in the listing SQL. Do
+        // not rebuild that set from the raw gateway envelope: doing so
+        // drops discontinued/category/title exclusions and makes the
+        // observer total disagree with the rows SQL can actually return.
+        // Preserve the local SQL/count as authoritative; only replace its
+        // ORDER BY when the shopper deliberately chose a column sort.
+        if (function_exists('_numinix_seekmodo_extract_listing_product_ids')) {
+            $localListingIds = _numinix_seekmodo_extract_listing_product_ids((string) $listingSql);
+            if (function_exists('_numinix_seekmodo_local_listing_sql_is_authoritative')
+                && _numinix_seekmodo_local_listing_sql_is_authoritative((string) $listingSql, $localListingIds)
+            ) {
+                $this->adoptLocalIdListingSql($result, (string) $listingSql, $localListingIds);
+                return;
+            }
+        }
+
         $params = [
             'keyword'                => $kw,
             'search_in_description'  => isset($_GET['search_in_description'])
@@ -652,6 +672,14 @@ class NuminixSeekmodoObserver extends \base
      */
     private function onSerpRendered($keywords): void
     {
+        // HEADER_END is after Zen Cart's PRODUCT_LISTING_DEFAULT_SORT_ORDER
+        // injection. Marking relevance here means pagination, language, and
+        // currency links built by the templates carry sort=relevance instead
+        // of reintroducing a system-injected column sort on page 2+.
+        if (function_exists('_numinix_seekmodo_mark_serp_relevance_sort')) {
+            _numinix_seekmodo_mark_serp_relevance_sort();
+        }
+
         // Competitor-rendered SERPs (Klevu) never populate the session
         // position-map in shadow mode, but shoppers still click through.
         // Inject the JS beacon here (header phase) so it is present even
@@ -1251,6 +1279,79 @@ class NuminixSeekmodoObserver extends \base
     }
 
     /**
+     * Adopt a hand-patched storefront's numeric-ID listing SQL instead of
+     * rebuilding the result from the raw gateway envelope.
+     *
+     * The incoming SQL is the authoritative local result set: stores that
+     * integrate Seekmodo inside class.search.php have already applied their
+     * legacy eligibility rules (discontinued products/categories, hidden or
+     * empty categories, title-match supplements, attribute intersections)
+     * before constructing `p.products_id IN (...)`. Rebuilding from the
+     * gateway envelope loses those rules and can make the observer total
+     * larger than the rows the DB is eligible to return, which reshuffles
+     * or repeats page boundaries.
+     *
+     * Relevance leaves both SQL and count untouched. A deliberate shopper
+     * column sort only replaces the trailing ORDER BY, preserving every
+     * JOIN/WHERE constraint and the splitPageResults count that was
+     * calculated from that same SQL.
+     *
+     * @param int[] $productIds Ordered candidate ids from the local IN list.
+     */
+    private function adoptLocalIdListingSql($result, string $listingSql, array $productIds): void
+    {
+        $this->stashPositionMap($productIds);
+        if (isset($result->number_of_rows) && is_numeric($result->number_of_rows)) {
+            $this->syncLegacyEsSerpTotal((int) $result->number_of_rows, $productIds, true);
+        }
+        if ($productIds === []) {
+            // A never-matching local filter intersection is authoritative;
+            // no sort rewrite or gateway refill is needed.
+            return;
+        }
+
+        if (!function_exists('_numinix_seekmodo_query_sort_value')
+            || !function_exists('_numinix_seekmodo_is_relevance_sort_value')
+            || !function_exists('_numinix_seekmodo_listing_order_sql')
+            || !function_exists('_numinix_seekmodo_replace_listing_order_clause')
+        ) {
+            return;
+        }
+
+        $requested = _numinix_seekmodo_query_sort_value();
+        if (_numinix_seekmodo_is_relevance_sort_value($requested)) {
+            if (function_exists('_numinix_seekmodo_mark_serp_relevance_sort')) {
+                _numinix_seekmodo_mark_serp_relevance_sort();
+            }
+            return;
+        }
+
+        $orderSql = _numinix_seekmodo_listing_order_sql($productIds);
+        if ($orderSql === ''
+            || (function_exists('_numinix_seekmodo_order_uses_field_products_id')
+                && _numinix_seekmodo_order_uses_field_products_id($orderSql))
+        ) {
+            // The source query is already relevance ordered; an unmapped or
+            // invalid sort falls back to that ordering rather than breaking
+            // the locally eligible set.
+            return;
+        }
+
+        $rewritten = _numinix_seekmodo_replace_listing_order_clause($listingSql, $orderSql);
+        if ($rewritten === null || $rewritten === $listingSql) {
+            return;
+        }
+        // product_listing.php re-splits from this global. The split object
+        // keeps its original number_of_rows / number_of_pages because ORDER
+        // BY cannot change the cardinality of the preserved WHERE set.
+        $GLOBALS['listing_sql'] = $rewritten;
+        if (isset($result->sql_query)) {
+            $resultSql = _numinix_seekmodo_replace_listing_order_clause((string) $result->sql_query, $orderSql);
+            $result->sql_query = $resultSql !== null ? $resultSql : $rewritten;
+        }
+    }
+
+    /**
      * Build a `SELECT ... FROM products p ... WHERE p.products_id IN (...)
      * ORDER BY FIELD(p.products_id, ...)` clause that mirrors the column
      * shape Zen Cart's stock listing template expects.
@@ -1371,7 +1472,7 @@ class NuminixSeekmodoObserver extends \base
      *
      * @param int[] $productIds
      */
-    private function syncLegacyEsSerpTotal(int $total, array $productIds): void
+    private function syncLegacyEsSerpTotal(int $total, array $productIds, bool $syncEmptyProducts = false): void
     {
         global $es_products_id_2;
         $bags = [];
@@ -1383,7 +1484,7 @@ class NuminixSeekmodoObserver extends \base
         }
         foreach ($bags as &$bag) {
             $bag['total'] = $total;
-            if ($productIds !== []) {
+            if ($productIds !== [] || $syncEmptyProducts) {
                 $bag['products'] = $productIds;
             }
         }

@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 /**
  * Regression coverage for Zen Cart core notifier compatibility in the
- * shipping v1.3.117/v1.1.4 trees.
+ * shipping v1.3.118/v1.1.4 trees.
  *
  * Stock cores use NOTIFIER_CART_ADD_CART_END (not the NOTIFY_* spelling),
  * stock templates fire NOTIFY_FOOTER_END (not NOTIFY_FOOTER_SCRIPTS), and
@@ -87,7 +87,7 @@ function numinix_seekmodo_mirror_add_to_cart(int $productsId, array $opts = []):
     ];
 }
 
-require_once __DIR__ . '/../zc_plugins/Seekmodo/v1.3.117/catalog/includes/classes/observers/NuminixSeekmodoObserver.php';
+require_once __DIR__ . '/../zc_plugins/Seekmodo/v1.3.118/catalog/includes/classes/observers/NuminixSeekmodoObserver.php';
 
 if (session_status() === PHP_SESSION_NONE) {
     @session_start();
@@ -206,7 +206,7 @@ $forbiddenHooks = [
     'NOTIFY_NEW_PLUGIN_RELEASE',
 ];
 $forbiddenHits = [];
-foreach (['zc_plugins/Seekmodo/v1.3.117', 'zc_plugins/SeekmodoAiChatbot/v1.1.4'] as $root) {
+foreach (['zc_plugins/Seekmodo/v1.3.118', 'zc_plugins/SeekmodoAiChatbot/v1.1.4'] as $root) {
     $it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root, FilesystemIterator::SKIP_DOTS));
     foreach ($it as $file) {
         if (!$file->isFile() || strtolower($file->getExtension()) !== 'php') {

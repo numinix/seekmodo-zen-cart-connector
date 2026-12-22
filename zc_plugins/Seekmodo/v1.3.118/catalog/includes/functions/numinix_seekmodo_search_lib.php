@@ -2620,6 +2620,178 @@ if (!function_exists('_numinix_seekmodo_extract_order_by_clause')) {
     }
 }
 
+if (!function_exists('_numinix_seekmodo_order_uses_field_products_id')) {
+    /**
+     * True when an ORDER BY clause is already a products_id FIELD() ranking.
+     * Such a clause is a relevance ordering captured from a hand-patched
+     * integration, not evidence of the shopper's chosen column sort.
+     */
+    function _numinix_seekmodo_order_uses_field_products_id(string $orderSql): bool
+    {
+        return preg_match('/\bFIELD\s*\(\s*(?:p\.)?products_id\b/i', $orderSql) === 1;
+    }
+}
+
+if (!function_exists('_numinix_seekmodo_stable_listing_order_sql')) {
+    /**
+     * Add a unique final tie-breaker to a non-relevance ORDER BY. Ties in
+     * price/name/date otherwise have no deterministic page boundary.
+     */
+    function _numinix_seekmodo_stable_listing_order_sql(string $orderSql): string
+    {
+        if (!preg_match('/^\s*ORDER\s+BY\b/i', $orderSql)) {
+            return $orderSql;
+        }
+        if (preg_match('/\b(?:p\.)?products_id\b/i', $orderSql)) {
+            return rtrim($orderSql);
+        }
+        return rtrim($orderSql) . ', p.products_id ASC';
+    }
+}
+
+if (!function_exists('_numinix_seekmodo_extract_listing_product_ids')) {
+    /**
+     * Extract the ordered numeric products_id list from a hand-patched
+     * storefront listing query (`p.products_id IN (1,2,3)`). The list is
+     * the storefront's ordered candidate set. The complete SQL remains
+     * authoritative because custom integrations may express visibility,
+     * category, attribute, and legacy exclusion rules in additional WHERE
+     * predicates rather than removing those ids from the IN list.
+     *
+     * Subquery forms such as `IN (SELECT ...)` and negated `NOT IN`
+     * predicates deliberately do not match.
+     *
+     * @return int[]
+     */
+    function _numinix_seekmodo_extract_listing_product_ids(string $sql): array
+    {
+        if ($sql === ''
+            || !preg_match(
+                '/\bp\.products_id\s+IN\s*\(\s*([0-9\s,]+)\)/i',
+                $sql,
+                $m,
+                PREG_OFFSET_CAPTURE
+            )
+        ) {
+            return [];
+        }
+        $start = (int) $m[0][1];
+        $before = substr($sql, max(0, $start - 20), min(20, $start));
+        if (preg_match('/\bNOT\s+$/i', $before)) {
+            return [];
+        }
+        if (!preg_match_all('/\d+/', (string) $m[1][0], $idMatches)) {
+            return [];
+        }
+        $ids = [];
+        $seen = [];
+        foreach ($idMatches[0] as $raw) {
+            $id = (int) $raw;
+            if ($id <= 0 || isset($seen[$id])) {
+                continue;
+            }
+            $seen[$id] = true;
+            $ids[] = $id;
+            if (count($ids) >= 12500) {
+                break;
+            }
+        }
+        return $ids;
+    }
+}
+
+if (!function_exists('_numinix_seekmodo_listing_sql_is_empty_result')) {
+    /**
+     * True for a hand-built never-matching listing query (`WHERE 1=0`).
+     * Custom integrations use this when a locally applied filter intersects
+     * the gateway result to zero; the observer must not refill it with the
+     * unfiltered gateway set.
+     */
+    function _numinix_seekmodo_listing_sql_is_empty_result(string $sql): bool
+    {
+        return preg_match('/\bWHERE\s+1\s*=\s*0\b/i', $sql) === 1;
+    }
+}
+
+if (!function_exists('_numinix_seekmodo_local_listing_sql_is_authoritative')) {
+    /**
+     * Conservative contract for adopting a storefront-built ID listing.
+     *
+     * A literal numeric IN list is not enough by itself: custom filters can
+     * use that shape as one predicate inside an otherwise native search.
+     * Auto-adopt only when the query is also products_id FIELD()-ranked
+     * (the shape hand-picked search integrations use for gateway relevance)
+     * or carries the explicit `numinix_seekmodo_local_listing` marker.
+     * Integrations may also set `$GLOBALS['numinix_seekmodo_local_listing_sql_authoritative']`.
+     * A statically empty query is always authoritative because it cannot
+     * return rows regardless of which integration built it.
+     *
+     * @param int[] $productIds
+     */
+    function _numinix_seekmodo_local_listing_sql_is_authoritative(string $sql, array $productIds): bool
+    {
+        if (_numinix_seekmodo_listing_sql_is_empty_result($sql)) {
+            return true;
+        }
+        if ($productIds === []) {
+            return false;
+        }
+        if (!empty($GLOBALS['numinix_seekmodo_local_listing_sql_authoritative'])) {
+            return true;
+        }
+        if (stripos($sql, '/* numinix_seekmodo_local_listing */') !== false) {
+            return true;
+        }
+        $orderSql = function_exists('_numinix_seekmodo_extract_order_by_clause')
+            ? (string) _numinix_seekmodo_extract_order_by_clause($sql)
+            : '';
+        return $orderSql !== '' && _numinix_seekmodo_order_uses_field_products_id($orderSql);
+    }
+}
+
+if (!function_exists('_numinix_seekmodo_replace_listing_order_clause')) {
+    /**
+     * Replace the trailing ORDER BY in a listing query while preserving a
+     * trailing LIMIT when one is present. When the query has no ORDER BY,
+     * append the clause (still before any trailing LIMIT).
+     */
+    function _numinix_seekmodo_replace_listing_order_clause(string $sql, string $orderSql): ?string
+    {
+        if (!preg_match('/^\s*ORDER\s+BY\s+(.+)$/is', trim($orderSql), $orderMatch)) {
+            return null;
+        }
+        $orderBody = trim((string) $orderMatch[1]);
+        if ($orderBody === '') {
+            return null;
+        }
+        $order = ' ORDER BY ' . $orderBody;
+        $base = rtrim($sql);
+        if ($base === '') {
+            return null;
+        }
+        if (substr($base, -1) === ';') {
+            $base = rtrim(substr($base, 0, -1));
+        }
+
+        $suffix = '';
+        $orderPos = strripos($base, 'order by');
+        if ($orderPos === false) {
+            if (preg_match('/(\s+LIMIT\s+\d+(?:\s*,\s*\d+)?\s*)$/i', $base, $limitMatch, PREG_OFFSET_CAPTURE)) {
+                $suffix = (string) $limitMatch[1][0];
+                $base = substr($base, 0, (int) $limitMatch[1][1]);
+            }
+            return rtrim($base) . $order . $suffix;
+        }
+
+        $afterOrder = substr($base, (int) $orderPos);
+        if (preg_match('/(\s+LIMIT\s+\d+(?:\s*,\s*\d+)?\s*)$/i', $afterOrder, $limitMatch)) {
+            $suffix = (string) $limitMatch[1];
+        }
+        $prefix = substr($base, 0, (int) $orderPos);
+        return rtrim($prefix) . $order . $suffix;
+    }
+}
+
 if (!function_exists('_numinix_seekmodo_capture_native_listing_order')) {
     /**
      * Stash the pre-Seekmodo listing ORDER BY from NOTIFY_SEARCH_RESULTS.
@@ -2675,7 +2847,11 @@ if (!function_exists('_numinix_seekmodo_is_relevance_sort_value')) {
             return true;
         }
         $s = strtolower(trim((string) $sort));
-        return $s === '' || $s === 'relevance' || $s === 'sm' || $s === 'seekmodo';
+        // Redline's legacy custom SERP emits `sort=20a` on paginated
+        // relevance links. It is outside Zen Cart's single-digit column
+        // sort grammar, so treating it as a relevance sentinel cannot
+        // steal a valid shopper-selected column sort.
+        return $s === '' || $s === 'relevance' || $s === 'sm' || $s === 'seekmodo' || $s === '20a';
     }
 }
 
@@ -2739,26 +2915,26 @@ if (!function_exists('_numinix_seekmodo_map_zc_sort_param')) {
                     return null;
                 }
                 if ($expr === 'pd.products_name') {
-                    return ' ORDER BY pd.products_name ' . $dir;
+                    return _numinix_seekmodo_stable_listing_order_sql(' ORDER BY pd.products_name ' . $dir);
                 }
-                return ' ORDER BY ' . $expr . ' ' . $dir . ', pd.products_name ASC';
+                return _numinix_seekmodo_stable_listing_order_sql(' ORDER BY ' . $expr . ' ' . $dir . ', pd.products_name ASC');
             }
         }
 
         // Classic stock Zen Cart column indices (no PRODUCT_LIST_* available).
         switch ($colNum) {
             case 1:
-                return ' ORDER BY p.products_model ' . $dir . ', pd.products_name ASC';
+                return _numinix_seekmodo_stable_listing_order_sql(' ORDER BY p.products_model ' . $dir . ', pd.products_name ASC');
             case 2:
-                return ' ORDER BY pd.products_name ' . $dir;
+                return _numinix_seekmodo_stable_listing_order_sql(' ORDER BY pd.products_name ' . $dir);
             case 3:
-                return ' ORDER BY m.manufacturers_name ' . $dir . ', pd.products_name ASC';
+                return _numinix_seekmodo_stable_listing_order_sql(' ORDER BY m.manufacturers_name ' . $dir . ', pd.products_name ASC');
             case 4:
-                return ' ORDER BY p.products_quantity ' . $dir . ', pd.products_name ASC';
+                return _numinix_seekmodo_stable_listing_order_sql(' ORDER BY p.products_quantity ' . $dir . ', pd.products_name ASC');
             case 5:
-                return ' ORDER BY p.products_weight ' . $dir . ', pd.products_name ASC';
+                return _numinix_seekmodo_stable_listing_order_sql(' ORDER BY p.products_weight ' . $dir . ', pd.products_name ASC');
             case 6:
-                return ' ORDER BY p.products_price_sorter ' . $dir . ', pd.products_name ASC';
+                return _numinix_seekmodo_stable_listing_order_sql(' ORDER BY p.products_price_sorter ' . $dir . ', pd.products_name ASC');
         }
         return null;
     }
@@ -2793,34 +2969,34 @@ if (!function_exists('_numinix_seekmodo_listing_order_sql')) {
             }
             switch ((int) $_GET['sortby']) {
                 case 1:
-                    return ' ORDER BY p.products_date_added DESC, pd.products_name ASC';
+                    return _numinix_seekmodo_stable_listing_order_sql(' ORDER BY p.products_date_added DESC, pd.products_name ASC');
                 case 2:
-                    return ' ORDER BY p.products_ordered DESC, pd.products_name ASC';
+                    return _numinix_seekmodo_stable_listing_order_sql(' ORDER BY p.products_ordered DESC, pd.products_name ASC');
                 case 3:
                     // Numinix Reloaded / SBM: price high -> low
-                    return ' ORDER BY p.products_price_sorter DESC, pd.products_name ASC';
+                    return _numinix_seekmodo_stable_listing_order_sql(' ORDER BY p.products_price_sorter DESC, pd.products_name ASC');
                 case 4:
                     // Numinix Reloaded / SBM: price low -> high
-                    return ' ORDER BY p.products_price_sorter ASC, pd.products_name ASC';
+                    return _numinix_seekmodo_stable_listing_order_sql(' ORDER BY p.products_price_sorter ASC, pd.products_name ASC');
                 case 5:
-                    return ' ORDER BY pd.products_name ASC';
+                    return _numinix_seekmodo_stable_listing_order_sql(' ORDER BY pd.products_name ASC');
                 case 6:
-                    return ' ORDER BY pd.products_name DESC';
+                    return _numinix_seekmodo_stable_listing_order_sql(' ORDER BY pd.products_name DESC');
                 case 8:
                 case 0:
-                    return ' ORDER BY p.products_sort_order ASC, pd.products_name ASC';
+                    return _numinix_seekmodo_stable_listing_order_sql(' ORDER BY p.products_sort_order ASC, pd.products_name ASC');
             }
         }
 
         $requested = _numinix_seekmodo_query_sort_value();
         if (!_numinix_seekmodo_is_relevance_sort_value($requested) && is_string($requested)) {
             $native = _numinix_seekmodo_get_native_listing_order();
-            if ($native !== null) {
-                return $native;
+            if ($native !== null && !_numinix_seekmodo_order_uses_field_products_id($native)) {
+                return _numinix_seekmodo_stable_listing_order_sql($native);
             }
             $mapped = _numinix_seekmodo_map_zc_sort_param($requested);
             if ($mapped !== null) {
-                return $mapped;
+                return _numinix_seekmodo_stable_listing_order_sql($mapped);
             }
         }
         $idCsv = implode(',', array_map('intval', $productIds));

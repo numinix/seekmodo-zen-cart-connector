@@ -10,7 +10,16 @@
 declare(strict_types=1);
 
 $root = dirname(__DIR__);
-require_once $root . '/zc_plugins/Seekmodo/v1.3.89/catalog/includes/functions/numinix_seekmodo_search_lib.php';
+$seekmodoTrees = glob($root . '/zc_plugins/Seekmodo/v*', GLOB_ONLYDIR) ?: [];
+usort($seekmodoTrees, static function (string $a, string $b): int {
+    return version_compare(ltrim(basename($a), 'v'), ltrim(basename($b), 'v'));
+});
+$seekmodoTree = end($seekmodoTrees);
+if (!is_string($seekmodoTree) || $seekmodoTree === '') {
+    fwrite(STDERR, "FAIL: no Seekmodo plugin tree found\n");
+    exit(1);
+}
+require_once $seekmodoTree . '/catalog/includes/functions/numinix_seekmodo_search_lib.php';
 
 $ids = [42, 17, 88];
 $failures = 0;

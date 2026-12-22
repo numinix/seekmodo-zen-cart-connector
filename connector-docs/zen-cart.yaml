@@ -2,7 +2,7 @@ platform:
   id: zen-cart
   name: Zen Cart
   title: Seekmodo for Zen Cart
-  subtitle: AI search, typeahead, AI chatbot, live chat, and ticketing for Zen Cart 2.1.0-2.2.2
+  subtitle: AI search, typeahead, AI chatbot, live chat, and ticketing for Zen Cart 2.1.0-2.2.3
   page_description: Installation, upgrade, uninstall, and usage guide for the Seekmodo Zen Cart connector and bundled Seekmodo AI Chatbot.
 
 support_links:
@@ -53,8 +53,8 @@ sections:
       - type: table
         headers: ["Component", "Supported versions"]
         rows:
-          - [Seekmodo search connector, "Zen Cart 2.1.0 (PHP 8.0-8.3), 2.2.1 and 2.2.2 (PHP 8.2-8.5)"]
-          - [Seekmodo AI Chatbot, "Zen Cart 2.1.0 (PHP 8.0-8.3), 2.2.1 and 2.2.2 (PHP 8.2-8.5)"]
+          - [Seekmodo search connector, "Zen Cart 2.1.0 and 2.1.1 (PHP 8.2-8.3), 2.2.1 and 2.2.2 (PHP 8.2-8.5), 2.2.3 (PHP 8.2-8.6)"]
+          - [Seekmodo AI Chatbot, "Zen Cart 2.1.0 and 2.1.1 (PHP 8.2-8.3), 2.2.1 and 2.2.2 (PHP 8.2-8.5), 2.2.3 (PHP 8.2-8.6)"]
           - [Seekmodo service, "A paired Seekmodo tenant. Cloud search, analytics, recommendations, and hosted chat features require an active service plan."]
           - [PHP extensions, "curl, openssl, mysqli, and sodium. APCu and OPcache are strongly recommended but not required."]
       - type: paragraph
