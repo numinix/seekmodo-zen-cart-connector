@@ -70,7 +70,7 @@ $action = isset($_POST['action']) ? trim((string)$_POST['action']) : '';
 $gatewayBase = defined('NUMINIX_SEEKMODO_URL') ? (string)NUMINIX_SEEKMODO_URL : 'https://mcp.seekmodo.com';
 $marketingBase = preg_replace('~^https?://(?:mcp\.|admin\.)?~i', 'https://', rtrim($gatewayBase, '/'));
 $marketingBase = preg_replace('~/v1.*$~', '', (string)$marketingBase);
-$portalBase = preg_replace('~^https?://~i', 'https://admin.', ltrim((string)preg_replace('~^https?://(?:www\.)?~i', '', (string)$marketingBase), '/'));
+$portalBase = preg_replace('~^https?://(?:www\.)?~i', 'https://admin.', (string)$marketingBase);
 
 $messages = [];
 
