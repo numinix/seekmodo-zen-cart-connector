@@ -1319,7 +1319,9 @@ class NuminixSeekmodoObserver extends \base
         }
 
         $requested = _numinix_seekmodo_query_sort_value();
-        if (_numinix_seekmodo_is_relevance_sort_value($requested)) {
+        $explicitSortby = function_exists('_numinix_seekmodo_explicit_sortby_order_requested')
+            && _numinix_seekmodo_explicit_sortby_order_requested();
+        if (!$explicitSortby && _numinix_seekmodo_is_relevance_sort_value($requested)) {
             if (function_exists('_numinix_seekmodo_mark_serp_relevance_sort')) {
                 _numinix_seekmodo_mark_serp_relevance_sort();
             }

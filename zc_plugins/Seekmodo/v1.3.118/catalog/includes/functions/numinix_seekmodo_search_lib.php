@@ -2855,6 +2855,22 @@ if (!function_exists('_numinix_seekmodo_is_relevance_sort_value')) {
     }
 }
 
+if (!function_exists('_numinix_seekmodo_explicit_sortby_order_requested')) {
+    /**
+     * True when the shopper supplied a non-relevance `sortby` dropdown
+     * choice. This parameter is separate from Zen Cart's `sort` column-link
+     * parameter and takes precedence in `_numinix_seekmodo_listing_order_sql()`.
+     */
+    function _numinix_seekmodo_explicit_sortby_order_requested(): bool
+    {
+        if (!isset($_GET['sortby']) || $_GET['sortby'] === '' || !is_scalar($_GET['sortby'])) {
+            return false;
+        }
+        $sortbyRaw = strtolower(trim((string) $_GET['sortby']));
+        return !in_array($sortbyRaw, ['relevance', 'sm', 'seekmodo'], true);
+    }
+}
+
 if (!function_exists('_numinix_seekmodo_mark_serp_relevance_sort')) {
     /**
      * When the SERP is relevance-ranked, expose sort=relevance in $_GET

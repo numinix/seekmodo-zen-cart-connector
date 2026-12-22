@@ -249,6 +249,53 @@ assertTruthy(
     preg_match('/products_id ASC\s+LIMIT 20, 20$/i', (string) $result->sql_query) === 1
 );
 
+// --- sortby dropdown selection wins over the relevance early return -------
+resetSortState();
+$_SERVER['QUERY_STRING'] = 'keyword=repp70&sortby=4';
+$_SERVER['REQUEST_URI'] = '/index.php?keyword=repp70&sortby=4';
+$_GET = ['keyword' => 'repp70', 'sortby' => '4'];
+_numinix_seekmodo_remember_shopper_sort_from_request(true);
+_numinix_seekmodo_capture_native_listing_order($localSql);
+$GLOBALS['listing_sql'] = $localSql;
+$result = new stdClass();
+$result->sql_query = $localSql . ' LIMIT 0, 20';
+$result->number_of_rows = 34;
+$adopt->invoke($observer, $result, $localSql, [42, 17, 88]);
+assertTruthy(
+    'sortby price choice rewrites adopted relevance SQL',
+    preg_match('/ORDER BY p\.products_price_sorter ASC, pd\.products_name ASC, p\.products_id ASC/i', (string) $GLOBALS['listing_sql']) === 1
+);
+assertEq('sortby price choice preserves local count', 34, $result->number_of_rows);
+
+resetSortState();
+$_SERVER['QUERY_STRING'] = 'keyword=repp70&sort=relevance&sortby=4&page=2';
+$_SERVER['REQUEST_URI'] = '/index.php?keyword=repp70&sort=relevance&sortby=4&page=2';
+$_GET = ['keyword' => 'repp70', 'sort' => 'relevance', 'sortby' => '4', 'page' => '2'];
+_numinix_seekmodo_remember_shopper_sort_from_request(true);
+_numinix_seekmodo_capture_native_listing_order($localSql);
+$GLOBALS['listing_sql'] = $localSql;
+$result = new stdClass();
+$result->sql_query = $localSql . ' LIMIT 20, 20';
+$result->number_of_rows = 34;
+$adopt->invoke($observer, $result, $localSql, [42, 17, 88]);
+assertTruthy(
+    'sortby beats paginated relevance sentinel',
+    stripos((string) $GLOBALS['listing_sql'], 'p.products_price_sorter ASC') !== false
+);
+
+resetSortState();
+$_SERVER['QUERY_STRING'] = 'keyword=repp70&sortby=relevance';
+$_SERVER['REQUEST_URI'] = '/index.php?keyword=repp70&sortby=relevance';
+$_GET = ['keyword' => 'repp70', 'sortby' => 'relevance'];
+_numinix_seekmodo_remember_shopper_sort_from_request(true);
+_numinix_seekmodo_capture_native_listing_order($localSql);
+$GLOBALS['listing_sql'] = $localSql;
+$result = new stdClass();
+$result->sql_query = $localSql . ' LIMIT 0, 20';
+$result->number_of_rows = 34;
+$adopt->invoke($observer, $result, $localSql, [42, 17, 88]);
+assertEq('sortby relevance keeps local relevance sql', $localSql, $GLOBALS['listing_sql']);
+
 // --- Full NOTIFY_SEARCH_RESULTS path adopts the local SQL before gateway ---
 resetSortState();
 $_SERVER['QUERY_STRING'] = 'keyword=repp70&sort=20a&page=2';
