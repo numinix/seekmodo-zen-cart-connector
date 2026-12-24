@@ -146,6 +146,7 @@ jobs:
       - name: Run trust-boundary and endpoint hardening regressions
         run: |
           php tests/test_plugin_library_trust_boundary.php
+          php tests/test_apcu_installation_scope.php
           php tests/test_plugins_library_rejection_regressions.php
           php tests/test_public_endpoint_hardening.php
           php tests/test_encapsulated_endpoint_bootstrap_order.php

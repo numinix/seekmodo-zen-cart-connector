@@ -272,7 +272,7 @@ final class PromotionStore
             if (!is_writable($dir)) {
                 continue;
             }
-            return $dir . '/.' . str_replace('.', '_', $key);
+            return $dir . '/.' . str_replace('.', '_', InstallationScope::key($key));
         }
 
         return '';

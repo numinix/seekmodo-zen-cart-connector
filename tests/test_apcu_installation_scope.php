@@ -116,6 +116,7 @@ $promotion = (string) file_get_contents($tree . '/catalog/includes/library/Numin
 scopeCheck(strpos($promotion, 'apcu_inc($this->apcuKey(self::KEY_OBSERVED)') !== false, 'promotion observed counter is installation-scoped');
 scopeCheck(strpos($promotion, 'apcu_fetch($this->apcuKey(self::KEY_ERRORS)') !== false, 'promotion error counter is installation-scoped');
 scopeCheck(strpos($promotion, 'apcu_fetch(self::KEY_OBSERVED)') === false, 'promotion counters no longer read fixed global APCu keys');
+scopeCheck(strpos($promotion, 'InstallationScope::key($key)') !== false, 'APCu-less promotion fallback filenames are installation-scoped');
 
 $pairing = (string) file_get_contents($tree . '/catalog/includes/library/Numinix/Seekmodo/Pairing.php');
 scopeCheck(strpos($pairing, 'apcu_fetch(self::firstPushThrottleKey()') !== false, 'first-push throttle reads are installation-scoped');
