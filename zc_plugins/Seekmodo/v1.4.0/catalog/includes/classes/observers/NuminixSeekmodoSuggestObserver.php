@@ -2,6 +2,13 @@
 
 declare(strict_types=1);
 
+if (!class_exists('Numinix\Seekmodo\InstallationScope')) {
+    $scopeFile = __DIR__ . '/../../library/Numinix/Seekmodo/InstallationScope.php';
+    if (is_file($scopeFile)) {
+        require_once $scopeFile;
+    }
+}
+
 /**
  * v1.0.21 (SM-606) — universal suggest-widget enqueue.
  * v1.0.22 (2026-06-14, fix-pack #4) — autoboot now wires a
@@ -640,6 +647,9 @@ final class NuminixSeekmodoSuggestObserver extends base
             // to ~1 mint / 4 min. Same posture as the WP connector's
             // BrowserToken transient cache.
             $cacheKey = 'seekmodo:browser_token:' . $this->tenantId();
+            if (class_exists('Numinix\Seekmodo\InstallationScope')) {
+                $cacheKey = \Numinix\Seekmodo\InstallationScope::key($cacheKey);
+            }
             $now = time();
             if (function_exists('apcu_fetch')) {
                 $ok = false;

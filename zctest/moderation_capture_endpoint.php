@@ -207,6 +207,7 @@ if (isset($_GET['token'])) {
             'numinix.seekmodo.promotion.window_at' => time(),
             'numinix.seekmodo.rerank_reindex_check' => time(),
             'numinix.seekmodo.indexer_push_at' => time(),
+            'seekmodo:browser_token:zctest-sm' => ['token' => 'zctest-poisoned-token', 'expires_at' => time() + 300],
         ];
         if ($available) {
             foreach ($legacyValues as $legacyKey => $legacyValue) {

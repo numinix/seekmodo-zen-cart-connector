@@ -131,6 +131,10 @@ $chatbotReplay = (string) file_get_contents($root . '/zc_plugins/SeekmodoAiChatb
 scopeCheck(strpos($chatbotReplay, "seekmodo_ai_chatbot_installation_cache_key('sm_ai_inbox_replay_'") !== false, 'chatbot inbox replay claims are installation-scoped');
 scopeCheck(strpos($chatbotReplay, "\$cacheKey = 'sm_ai_inbox_replay_'") === false, 'chatbot inbox replay no longer uses the fixed global key');
 
+$suggestObserver = (string) file_get_contents($tree . '/catalog/includes/classes/observers/NuminixSeekmodoSuggestObserver.php');
+scopeCheck(strpos($suggestObserver, 'InstallationScope::key($cacheKey)') !== false, 'browser-token cache is installation-scoped');
+scopeCheck(strpos($suggestObserver, 'apcu_fetch($cacheKey') !== false && strpos($suggestObserver, 'apcu_store($cacheKey') !== false, 'browser-token cache uses the scoped key variable');
+
 $proceduralExpectations = [
     'numinix_seekmodo_indexer_lib.php' => ['numinix.seekmodo.rerank_reindex_check', 'numinix.seekmodo.indexer_push_at'],
     'numinix_seekmodo_category_redirect_lib.php' => ['numinix_seekmodo_catredir:', 'numinix_seekmodo_catlist:'],
