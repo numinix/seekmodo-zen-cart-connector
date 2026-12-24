@@ -8,7 +8,7 @@ declare(strict_types=1);
 
 $root = dirname(__DIR__);
 $versions = [];
-foreach (glob($root . '/zc_plugins/Seekmodo/v1.3.*', GLOB_ONLYDIR) ?: [] as $dir) {
+foreach (glob($root . '/zc_plugins/Seekmodo/v*', GLOB_ONLYDIR) ?: [] as $dir) {
     $versions[] = basename($dir);
 }
 usort($versions, 'version_compare');

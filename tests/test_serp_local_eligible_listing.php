@@ -331,22 +331,30 @@ assertEq('empty local result syncs legacy products', [], $GLOBALS['es_products_i
 unset($GLOBALS['es_products_id_2']);
 
 // --- End-of-header hook marks relevance after Zen Cart's injection ---------
+// The beacon itself is footer output: header hooks run before the doctype.
 $observerSource = file_get_contents($tree . '/catalog/includes/classes/observers/NuminixSeekmodoObserver.php');
 $serpRenderedPos = is_string($observerSource)
     ? strpos($observerSource, 'private function onSerpRendered')
     : false;
-$markAfterSerpRendered = is_string($observerSource) && $serpRenderedPos !== false
-    ? strpos($observerSource, '_numinix_seekmodo_mark_serp_relevance_sort();', $serpRenderedPos)
+$serpRenderedBody = is_string($observerSource) && $serpRenderedPos !== false
+    ? substr($observerSource, $serpRenderedPos, 1800)
+    : '';
+$footerCasePos = is_string($observerSource)
+    ? strpos($observerSource, "case 'NOTIFY_FOOTER_END':")
     : false;
-$beaconAfterSerpRendered = is_string($observerSource) && $serpRenderedPos !== false
-    ? strpos($observerSource, '$this->emitSerpClickBeacon();', $serpRenderedPos)
-    : false;
+$footerCaseBody = is_string($observerSource) && $footerCasePos !== false
+    ? substr($observerSource, $footerCasePos, 180)
+    : '';
 assertTruthy(
-    'HEADER_END handler marks relevance before emitting beacon',
+    'HEADER_END handler marks relevance without printing the beacon',
     $serpRenderedPos !== false
-        && $markAfterSerpRendered !== false
-        && $beaconAfterSerpRendered !== false
-        && $markAfterSerpRendered < $beaconAfterSerpRendered
+        && strpos($serpRenderedBody, '_numinix_seekmodo_mark_serp_relevance_sort();') !== false
+        && strpos($serpRenderedBody, '$this->emitSerpClickBeacon();') === false
+);
+assertTruthy(
+    'FOOTER_END handler emits the beacon after the template head',
+    $footerCasePos !== false
+        && strpos($footerCaseBody, '$this->emitSerpClickBeacon();') !== false
 );
 
 echo "\n";

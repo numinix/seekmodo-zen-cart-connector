@@ -119,7 +119,7 @@ $repoRoot = dirname(__DIR__);
 $base = $repoRoot . DIRECTORY_SEPARATOR . 'zc_plugins' . DIRECTORY_SEPARATOR . 'Seekmodo';
 $best = null;
 $bestParts = [-1, -1, -1];
-foreach (glob($base . DIRECTORY_SEPARATOR . 'v1.3.*', GLOB_ONLYDIR) ?: [] as $dir) {
+foreach (glob($base . DIRECTORY_SEPARATOR . 'v*', GLOB_ONLYDIR) ?: [] as $dir) {
     $name = basename($dir);
     if (!preg_match('/^v(\d+)\.(\d+)\.(\d+)$/', $name, $m)) {
         continue;
@@ -131,7 +131,7 @@ foreach (glob($base . DIRECTORY_SEPARATOR . 'v1.3.*', GLOB_ONLYDIR) ?: [] as $di
     }
 }
 if (!is_string($best)) {
-    fwrite(STDERR, "FAIL: no zc_plugins/Seekmodo/v1.3.* tree\n");
+    fwrite(STDERR, "FAIL: no zc_plugins/Seekmodo/v* tree\n");
     exit(1);
 }
 

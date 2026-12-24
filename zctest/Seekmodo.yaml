@@ -4,7 +4,7 @@
 schema: 1
 plugin:
   key: Seekmodo
-  version: v1.3.118
+  version: v1.4.0
   package_root: zc_plugins
 package:
   include:
@@ -39,3 +39,26 @@ lifecycle:
   # Upgrade from the previous encapsulated release (pass --upgrade-artifact).
   upgrade_required: true
   uninstall_requires_zero_log_changes: true
+custom_tests:
+  - name: moderation-gateway-setup
+    script: zctest/moderation_gateway_setup.php
+    executor: remote_php
+    classification: plugin_defect
+    timeout_seconds: 180
+  - name: moderation-cli-push-checks
+    script: zctest/moderation_cli_push_checks.php
+    executor: remote_php
+    classification: plugin_defect
+    timeout_seconds: 720
+  - name: moderation-storefront-flow
+    script: zctest/moderation_storefront_flow.py
+    executor: local
+    classification: plugin_defect
+    timeout_seconds: 420
+noise_allowlist:
+  - path_regex: '^logs/numinix_seekmodo\.log$'
+    contains: '"msg":"transport_failure","tenant":"zctest-sm","mode":"enforce"'
+    reason: moderation-storefront-flow deliberately answers /v1/search with HTTP 500 once to prove native fallback; the connector records that expected transport failure in its operational log.
+  - path_regex: '^logs/numinix_seekmodo\.log$'
+    contains: '"msg":"indexer_batch","mode":"enforce","collection":"t_zctest-sm_products"'
+    reason: moderation-cli-push-checks intentionally runs the connector catalog/delta indexers; indexer_batch is the connector's deliberate per-batch operational observation row, not a PHP warning or visitor-written log entry.

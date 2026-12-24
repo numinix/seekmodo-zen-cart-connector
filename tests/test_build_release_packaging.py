@@ -2,12 +2,25 @@
 from __future__ import annotations
 
 import importlib.util
+import json
 import tempfile
 import unittest
+import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 BUILD = (ROOT / "tools" / "build_release.py").read_text(encoding="utf-8")
+
+
+def load_build_module():
+    spec = importlib.util.spec_from_file_location(
+        "build_release", ROOT / "tools" / "build_release.py"
+    )
+    if spec is None or spec.loader is None:
+        raise AssertionError("cannot load tools/build_release.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
 
 
 class BuildReleasePackagingTest(unittest.TestCase):
@@ -32,7 +45,7 @@ class BuildReleasePackagingTest(unittest.TestCase):
             ROOT
             / "zc_plugins"
             / "Seekmodo"
-            / "v1.3.118"
+            / "v1.4.0"
             / "catalog"
             / "includes"
             / "library"
@@ -44,13 +57,7 @@ class BuildReleasePackagingTest(unittest.TestCase):
         self.assertTrue(shipped.is_file(), "MeasurementNormalizer subset must be committed")
 
     def test_packaged_readme_strips_external_font_links(self) -> None:
-        spec = importlib.util.spec_from_file_location(
-            "build_release", ROOT / "tools" / "build_release.py"
-        )
-        self.assertIsNotNone(spec)
-        module = importlib.util.module_from_spec(spec)
-        assert spec is not None and spec.loader is not None
-        spec.loader.exec_module(module)
+        module = load_build_module()
         sample = """<head>
   <link rel=\"preconnect\" href=\"https://fonts.googleapis.com\">
   <link rel=\"preconnect\" href=\"https://fonts.gstatic.com\" crossorigin>
@@ -71,6 +78,111 @@ class BuildReleasePackagingTest(unittest.TestCase):
         self.assertNotIn("All rights reserved", rendered)
         self.assertIn("Distributed under GPL v2", rendered)
         self.assertIn("license.txt", rendered)
+
+    def test_packaged_readme_substitutes_version_placeholders(self) -> None:
+        module = load_build_module()
+        with tempfile.TemporaryDirectory() as tmp:
+            readme = Path(tmp) / "README.html"
+            readme.write_text(
+                "<pre><code>curl -fLO https://seekmodo.com/plugins/seekmodo-zen-cart-{{VERSION}}.zip</code></pre>",
+                encoding="utf-8",
+            )
+            module.substitute_version_placeholders(readme, "v1.4.0")
+            rendered = readme.read_text(encoding="utf-8")
+        self.assertIn("seekmodo-zen-cart-v1.4.0.zip", rendered)
+        self.assertNotIn("{{VERSION}}", rendered)
+
+    def test_release_build_fails_closed_without_bundled_chatbot(self) -> None:
+        self.assertNotIn("zip is search-only", BUILD)
+        self.assertIn("must not be", BUILD)
+        self.assertIn("published as a search-only zip", BUILD)
+        self.assertIn("validate_release_zip(zip_path, version_str", BUILD)
+
+    def test_release_package_manifest_matches_repository_bundle(self) -> None:
+        module = load_build_module()
+        self.assertEqual(
+            module.validate_release_package_manifest(),
+            ["Seekmodo", "SeekmodoAiChatbot"],
+        )
+        self.assertIn("validate_release_package_manifest()", BUILD)
+
+    def test_release_package_manifest_rejects_undeclared_plugin_root(self) -> None:
+        module = load_build_module()
+        original_root = module.ZC_PLUGINS_ROOT
+        original_json = module.RELEASE_PACKAGE_JSON
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for key in ("Seekmodo", "OtherPlugin"):
+                versioned = root / "zc_plugins" / key / "v1.0.0"
+                versioned.mkdir(parents=True)
+                (versioned / "manifest.php").write_text("<?php return [];")
+            declaration = root / "release-package.json"
+            declaration.write_text(json.dumps({
+                "schema": 1,
+                "zenCartBundle": {
+                    "primaryPlugin": "Seekmodo",
+                    "plugins": ["Seekmodo"],
+                },
+            }), encoding="utf-8")
+            module.ZC_PLUGINS_ROOT = root / "zc_plugins"
+            module.RELEASE_PACKAGE_JSON = declaration
+            try:
+                with self.assertRaises(RuntimeError) as raised:
+                    module.validate_release_package_manifest()
+            finally:
+                module.ZC_PLUGINS_ROOT = original_root
+                module.RELEASE_PACKAGE_JSON = original_json
+        self.assertIn("does not match zc_plugins roots", str(raised.exception))
+
+    def write_contract_zip(self, zip_path: Path, *, include_chatbot: bool, placeholder: bool = False) -> None:
+        version = "{{VERSION}}" if placeholder else "v1.4.0"
+        with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as zf:
+            zf.writestr("zc_plugins/Seekmodo/v1.4.0/manifest.php", "<?php return [];")
+            if include_chatbot:
+                zf.writestr("zc_plugins/SeekmodoAiChatbot/v1.1.5/manifest.php", "<?php return [];")
+            zf.writestr("README.html", f"<pre>seekmodo-zen-cart-{version}.zip</pre>")
+            zf.writestr("license.txt", "GPL v2")
+
+    def test_validate_release_zip_rejects_missing_chatbot(self) -> None:
+        module = load_build_module()
+        with tempfile.TemporaryDirectory() as tmp:
+            zip_path = Path(tmp) / "release.zip"
+            self.write_contract_zip(zip_path, include_chatbot=False)
+            with self.assertRaises(RuntimeError) as raised:
+                module.validate_release_zip(
+                    zip_path,
+                    "v1.4.0",
+                    chatbot_version="v1.1.5",
+                    require_docs=True,
+                )
+        self.assertIn("zc_plugins/SeekmodoAiChatbot/v1.1.5/manifest.php", str(raised.exception))
+
+    def test_validate_release_zip_rejects_unrendered_placeholders(self) -> None:
+        module = load_build_module()
+        with tempfile.TemporaryDirectory() as tmp:
+            zip_path = Path(tmp) / "release.zip"
+            self.write_contract_zip(zip_path, include_chatbot=True, placeholder=True)
+            with self.assertRaises(RuntimeError) as raised:
+                module.validate_release_zip(
+                    zip_path,
+                    "v1.4.0",
+                    chatbot_version="v1.1.5",
+                    require_docs=True,
+                )
+        self.assertIn("unrendered template placeholder", str(raised.exception))
+        self.assertIn("{{VERSION}}", str(raised.exception))
+
+    def test_validate_release_zip_accepts_complete_rendered_package(self) -> None:
+        module = load_build_module()
+        with tempfile.TemporaryDirectory() as tmp:
+            zip_path = Path(tmp) / "release.zip"
+            self.write_contract_zip(zip_path, include_chatbot=True, placeholder=False)
+            module.validate_release_zip(
+                zip_path,
+                "v1.4.0",
+                chatbot_version="v1.1.5",
+                require_docs=True,
+            )
 
     def test_monorepo_resolution_does_not_assume_checkout_depth(self) -> None:
         self.assertIn("def _find_seekmodo_monorepo_root", BUILD)

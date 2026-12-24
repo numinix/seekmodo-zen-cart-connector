@@ -11,22 +11,27 @@ each version directory's `CHANGELOG.md`.
 
 ---
 
-## Routine path: Plugin Manager Upload + Scripted Installer
+## Routine path: copy the complete package + Scripted Installer
 
-**The supported update path on every claimed Zen Cart version is
-Plugin Manager → Upload New Plugin.** As of v1.3.115 the in-plugin
-auto-updater is removed from the Plugins Library build: the plugin
-does not poll a release manifest, does not download replacement code,
-and does not verify or apply self-updates. Upgrades are always
-merchant-initiated through Zen Cart's own Plugin Manager.
+**The supported update path on every claimed Zen Cart version is to
+copy the complete package into `zc_plugins` and then use
+Modules → Plugin Manager.** Zen Cart 2.x Plugin Manager has no upload
+button. As of v1.3.115 the in-plugin auto-updater is removed from the
+Plugins Library build: the plugin does not poll a release manifest,
+does not download replacement code, and does not verify or apply
+self-updates. Upgrades are always merchant-initiated through Zen
+Cart's own Plugin Manager after the new files are copied onto the
+store.
 
 1. **Download** the new zip + sha256 sidecar from
    `seekmodo.com/plugins/` (or the Zen Cart Plugins Library listing).
    Verify with `sha256sum -c`.
-2. **Plugin Manager → Upload New Plugin** with the new zip. Zen Cart
-   stages the new version directory (`zc_plugins/Seekmodo/v<X.Y.Z>/`)
-   alongside the old one.
-3. The plugin row now shows **Update** as an action. Click it.
+2. Unzip the package and copy the new version directory
+   (`zc_plugins/Seekmodo/v<X.Y.Z>/`, plus the new
+   `zc_plugins/SeekmodoAiChatbot/` version when chat is installed)
+   into the store's `zc_plugins/` directory alongside the old one.
+3. Open **Modules → Plugin Manager**. The plugin row now shows
+   **Update** as an action. Click it.
 4. The Scripted Installer:
    - Reads the existing `NUMINIX_SEEKMODO_*` rows and preserves their
      values.

@@ -2,7 +2,7 @@ platform:
   id: zen-cart
   name: Zen Cart
   title: Seekmodo for Zen Cart
-  subtitle: AI search, typeahead, AI chatbot, live chat, and ticketing for Zen Cart 2.1.0-2.2.3
+  subtitle: AI search, typeahead, AI chatbot, live chat, and ticketing for Zen Cart 2.1.0/2.1.1 and 2.2.1-2.2.3
   page_description: Installation, upgrade, uninstall, and usage guide for the Seekmodo Zen Cart connector and bundled Seekmodo AI Chatbot.
 
 support_links:
@@ -15,6 +15,9 @@ support_links:
   - label: Documentation hub
     url: https://seekmodo.com/docs
     display: seekmodo.com/docs
+  - label: Zen Cart support thread
+    url: https://www.zen-cart.com/threads/207211
+    display: zen-cart.com/threads/207211
   - label: Connector downloads
     url: https://seekmodo.com/plugins
     display: seekmodo.com/plugins
@@ -72,7 +75,7 @@ sections:
     nav_label: Installation
     blocks:
       - type: paragraph
-        text: "Install or upgrade the complete package through Zen Cart Plugin Manager. You may use the Zen Cart Plugins Library package or the signed release from seekmodo.com; both are complete packages."
+        text: "Copy the complete package into the store's <code>zc_plugins</code> directory first, then install or upgrade it through Zen Cart Plugin Manager. You may use the Zen Cart Plugins Library package or the signed release from seekmodo.com; both are complete packages."
       - type: heading
         level: 3
         text: Optional signature verification for seekmodo.com downloads
@@ -90,14 +93,16 @@ sections:
         steps:
           - title: Back up the store
             body: "Take a file and database backup before installing or upgrading, as with any plugin change."
-          - title: Upload the package
-            body: "In Zen Cart admin, open <strong>Tools → Plugin Manager</strong>, choose <strong>Upload New Plugin</strong>, and upload the zip. One zip contains both Seekmodo and Seekmodo AI Chatbot."
+          - title: Copy the package files onto the store
+            body: "Unzip the package locally or in a temporary server directory, then copy its <code>zc_plugins/Seekmodo</code> and <code>zc_plugins/SeekmodoAiChatbot</code> directories into the store's <code>zc_plugins</code> directory. Preserve the versioned directory names. Zen Cart's Plugin Manager has no upload button."
+          - title: Open Plugin Manager
+            body: "In Zen Cart admin, open <strong>Modules → Plugin Manager</strong> (not Tools). The copied plugin versions should appear in the list."
           - title: Install Seekmodo
             body: "Find <strong>Seekmodo</strong> and click <strong>Install</strong>. The installer creates local configuration rows with <code>NUMINIX_SEEKMODO_MODE=off</code>. It does not copy files outside <code>zc_plugins</code>."
           - title: Install Seekmodo AI Chatbot (optional)
             body: "Find <strong>Seekmodo AI Chatbot</strong> and click <strong>Install</strong> if you plan to use shopper chat or ticket mail. It creates plugin-local tables and configuration only."
           - title: Confirm installation
-            body: "Plugin Manager should show Seekmodo {{VERSION}} and Seekmodo AI Chatbot v1.1.4 as installed. Open <strong>Tools → Connect to Seekmodo</strong> and confirm the installation checks are green."
+            body: "Plugin Manager should show Seekmodo {{VERSION}} and Seekmodo AI Chatbot v1.1.5 as installed. Open <strong>Tools → Connect to Seekmodo</strong> and confirm the installation checks are green."
       - type: heading
         level: 3
         text: Pair with Seekmodo
@@ -151,9 +156,9 @@ sections:
       - type: table
         headers: ["Mode", "Storefront behavior"]
         rows:
-          - ["<code>off</code>", "Bypass Seekmodo and use native Zen Cart search."]
+          - ["<code>off</code>", "Bypass Seekmodo cloud search and use native Zen Cart search. The optional Enhanced native replacement is off by default; enabling it is an explicit choice to use plugin-ranked database results instead."]
           - ["<code>active</code>", "Connector-managed mode: begin in shadow, promote to enforce when healthy, and demote on sustained failures."]
-          - ["<code>shadow</code>", "Call the service for observation but always show native results."]
+          - ["<code>shadow</code>", "Call the service for observation; stock native results remain unless Enhanced native has been explicitly enabled."]
           - ["<code>enforce</code>", "Use Seekmodo as primary with native fallback when the service is unavailable or returns no usable response."]
       - type: heading
         level: 3
@@ -197,7 +202,7 @@ sections:
           - "Enable the widget only after pairing and configuring an LLM provider or hosted-chat entitlement."
           - "The widget displays a privacy notice before the shopper's first message."
           - "Chat transcripts are stored in the store database for merchant administration. Hosted mirror/analysis features are optional service behavior and are disabled or fail closed when the store is unpaired/unentitled."
-          - "Optional maintenance commands are plugin-local CLI scripts under <code>zc_plugins/SeekmodoAiChatbot/v1.1.4/tools/</code>; they refuse direct web execution."
+          - "Optional maintenance commands are plugin-local CLI scripts under <code>zc_plugins/SeekmodoAiChatbot/v1.1.5/tools/</code>; they refuse direct web execution."
 
   upgrade:
     title: Upgrade and uninstall
@@ -210,8 +215,8 @@ sections:
         steps:
           - title: Download the complete new package
             body: "Use the new Zen Cart Plugins Library release or the signed seekmodo.com release. The plugin does not update itself in the background."
-          - title: Upload through Plugin Manager
-            body: "Open <strong>Tools → Plugin Manager</strong>, upload the zip, and use the normal upgrade action for Seekmodo and then Seekmodo AI Chatbot when both are installed."
+          - title: Copy the new version onto the store
+            body: "Unzip the package and copy the new versioned directories into the store's <code>zc_plugins</code> directory, then open <strong>Modules → Plugin Manager</strong> and use the normal upgrade action for Seekmodo and then Seekmodo AI Chatbot when both are installed."
           - title: Let legacy cleanup run
             body: "Upgrades from pre-v1.3.115 remove marker-verified legacy endpoint copies, email-template copies, dashboard core edits, cron files, and .well-known artifacts created by old installers. Merchant-replaced or unknown files are left untouched."
           - title: Review local settings and cron
@@ -228,7 +233,7 @@ sections:
           - title: Uninstall Seekmodo
             body: "Uninstall the main <strong>Seekmodo</strong> plugin. Its uninstaller removes connector configuration keys and groups, admin pages, runtime cache/log artifacts, and marker-verified legacy root endpoints, .well-known files, and old per-tenant cron files."
           - title: Remove package files
-            body: "After both uninstall actions complete, remove <code>zc_plugins/Seekmodo/</code> and <code>zc_plugins/SeekmodoAiChatbot/</code> from the server if you do not intend to reinstall. Zen Cart's Plugin Manager does not delete the uploaded package tree itself."
+            body: "After both uninstall actions complete, remove <code>zc_plugins/Seekmodo/</code> and <code>zc_plugins/SeekmodoAiChatbot/</code> from the server if you do not intend to reinstall. Zen Cart's Plugin Manager does not delete the copied package tree itself."
           - title: Remove operator-created integrations
             body: "Manually remove any cron entries, web-server rewrite rules for <code>/.well-known/mcp.json</code>, firewall rules, or external Seekmodo/MCP settings that you created yourself. The plugin cannot distinguish those operator-created changes from unrelated server configuration."
       - type: callout

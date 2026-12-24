@@ -2,6 +2,30 @@
 
 ## Unreleased
 
+## v1.4.0 — 2026-12-24
+
+Bundles **Seekmodo AI Chatbot v1.1.5**.
+
+### Fixed
+
+- **Zen Cart 2.2.3 catalog pushes complete.** The catalog push, delta indexer, and restock push no longer assign `null` to Zen Cart 2.2.3's typed query-result resource after freeing a result, so the first page of products no longer ends in a fatal error.
+- **Search pages start with the doctype again.** The click-reporting beacon is emitted only at the footer instead of header hooks that run before template output, avoiding quirks-mode rendering and `headers already sent` warnings on paired stores.
+- **Public array probes cannot force log writes.** Request, JSON, and cookie values read by the connector and bundled chatbot are converted only after scalar checks. Invalid pair-callback probes are refused without writing attacker-triggered entries to the store error log.
+- **Mode `off` uses stock native search by default.** Enhanced Native is now off in the shipped default configuration, upgrades from pre-v1.4.0 reset the old seeded-on value once, and the Connect page explains that explicitly enabling it chooses plugin-ranked database results.
+- **Zen Cart 2.2 search sorting responds to the shopper.** Non-default `disp_order` choices from the 2.2.x Sort by menu reuse the ORDER BY Zen Cart built for that choice in both gateway and Enhanced Native result sets; the default/reset choice keeps relevance ranking.
+- **Relevance links stay within connector-supplied results.** `sort=relevance` is exposed only when the plugin actually replaced the search results, so stock native pages no longer change ordering between page 1 and page 2 on stores with legacy two-character default-sort settings.
+- **Admin menu translations can load.** The Tools menu registration no longer predefines the English `Connect to Seekmodo` label before Zen Cart's language phase, allowing the packaged German, French, and Spanish labels to appear.
+- **Release packaging fails closed on an incomplete zip.** The build validates that the bundled chatbot, rendered README, license, and substituted documentation version are present before checksums or signatures are produced.
+- **Category redirects preserve the storefront origin.** Redirects keep a nonstandard port and use a raw `cPath` query string instead of a double-encoded `&amp;` entity.
+- **Shopper-facing chat failures are generic.** The chat endpoint no longer exposes exception context or internal exception text in JSON responses.
+- **Admin hardening matches the encapsulated build.** Connect-page AJAX and billing dismissal require valid security tokens, the unreachable self-upgrade form is removed, and the admin JavaScript reads the boot object and root element the page actually emits.
+
+### Changed
+
+- **Version numbering moves to v1.4.0.** This keeps update notices ahead of every published v1.3.x release on Zen Cart versions whose Plugin Manager compares versions as text.
+- **Supported Zen Cart versions include the security releases.** Manifests now declare Zen Cart 2.1.0, 2.1.1, 2.2.1, 2.2.2, and 2.2.3.
+- **Install documentation matches Zen Cart 2.x.** The readme and packaged merchant documentation instruct merchants to copy `zc_plugins` onto the store and open **Modules → Plugin Manager**, rather than naming a nonexistent upload button or the Tools menu. The readme now links the chosen Zen Cart support thread, omits internal development/release instructions, and enumerates the supported versions explicitly instead of implying unsupported Zen Cart 2.2.0.
+
 ## v1.3.118 — 2026-12-22
 
 Bundles **Seekmodo AI Chatbot v1.1.4**.

@@ -15,7 +15,7 @@ function portalBaseCheck(bool $ok, string $label): void
     echo "FAIL: {$label}\n";
 }
 
-$connectFile = 'zc_plugins/Seekmodo/v1.3.118/admin/numinix_seekmodo_connect.php';
+$connectFile = 'zc_plugins/Seekmodo/v1.4.0/admin/numinix_seekmodo_connect.php';
 $source = (string)file_get_contents($connectFile);
 $expectedLine = "\$portalBase = preg_replace('~^https?://(?:www\\.)?~i', 'https://admin.', (string)\$marketingBase);";
 portalBaseCheck(strpos($source, $expectedLine) !== false, 'admin portal base rewrites the scheme-aware marketing host');

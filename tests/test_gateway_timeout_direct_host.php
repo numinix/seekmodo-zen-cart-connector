@@ -11,7 +11,7 @@
  *      the Cloudflare-proxied mcp.seekmodo.com. Only that exact host is
  *      rewritten; browser, discovery and CSP URLs keep the public host.
  *
- * Checks the highest zc_plugins/Seekmodo/v1.3.x tree. The timeout case
+ * Checks the highest zc_plugins/Seekmodo/versioned tree. The timeout case
  * makes a real cURL call to a local socket that never answers.
  *
  *     php tests/test_gateway_timeout_direct_host.php
@@ -21,7 +21,7 @@ declare(strict_types=1);
 $base = dirname(__DIR__) . '/zc_plugins/Seekmodo';
 $best = null;
 $bestKey = [-1, -1, -1];
-foreach (glob($base . '/v1.3.*', GLOB_ONLYDIR) ?: [] as $dir) {
+foreach (glob($base . '/v*', GLOB_ONLYDIR) ?: [] as $dir) {
     if (!preg_match('/^v(\d+)\.(\d+)\.(\d+)$/', basename($dir), $m)) {
         continue;
     }
@@ -32,7 +32,7 @@ foreach (glob($base . '/v1.3.*', GLOB_ONLYDIR) ?: [] as $dir) {
     }
 }
 if ($best === null) {
-    fwrite(STDERR, "No zc_plugins/Seekmodo/v1.3.* directory found\n");
+    fwrite(STDERR, "No zc_plugins/Seekmodo/v* directory found\n");
     exit(1);
 }
 
