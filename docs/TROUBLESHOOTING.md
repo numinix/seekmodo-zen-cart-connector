@@ -217,6 +217,18 @@ Zen Cart stages the new version directory alongside the old one but doesn't
 auto-promote. Click the **Update** action on the Seekmodo row, then
 reload the Plugin Manager page.
 
+On a managed git/rsync deployment where the operator has explicitly set
+`NUMINIX_SEEKMODO_AUTO_ACTIVATE=true`, storefront traffic should activate
+the already-local new tree automatically. If that does not happen, check
+the PHP error log for `automatic activation` failures and confirm the
+setting is `true`; merchant zip installs intentionally default it to
+`false`. The first v1.4.1 rollout is the exception: v1.4.0 and older do
+not contain the activator, so v1.4.1 itself must be activated once via
+Plugin Manager before it can manage later deployments. Also confirm the
+deployment did not delete the currently active version tree when adding
+the new one; Zen Cart cannot load the activator from a missing active
+tree, so the previous tree must remain until activation completes.
+
 If the Update action is missing, you've hit the Plugin Manager's
 "two installed versions" condition: uninstall the old version first,
 then install the new one.

@@ -22,7 +22,7 @@ function rejectionCheck(bool $ok, string $label): void
     echo "FAIL: {$label}\n";
 }
 
-$connectorRoot = 'zc_plugins/Seekmodo/v1.4.0';
+$connectorRoot = 'zc_plugins/Seekmodo/v1.4.1';
 $chatbotRoot = 'zc_plugins/SeekmodoAiChatbot/v1.1.5';
 
 // 1. Zen Cart 2.2.3 types queryFactoryResult::$resource as mysqli_result|bool.
@@ -204,12 +204,12 @@ $chatbotChangelog = (string) file_get_contents($chatbotRoot . '/CHANGELOG.md');
 $connectorManifest = (string) file_get_contents($connectorRoot . '/manifest.php');
 $chatbotManifest = (string) file_get_contents($chatbotRoot . '/manifest.php');
 $releaseDate = '';
-if (preg_match('/^## v1\.4\.0 — (\d{4}-\d{2}-\d{2})\r?$/m', $topChangelog, $dateMatch) === 1) {
+if (preg_match('/^## v1\.4\.1 — (\d{4}-\d{2}-\d{2})\r?$/m', $topChangelog, $dateMatch) === 1) {
     $releaseDate = $dateMatch[1];
 }
-rejectionCheck($releaseDate !== '', 'top-level changelog carries a dated v1.4.0 release entry');
-rejectionCheck($releaseDate !== '' && strpos($versionedChangelog, '## v1.4.0 — ' . $releaseDate) !== false, 'versioned connector changelog uses the top-level v1.4.0 release date');
-rejectionCheck($releaseDate !== '' && strpos($connectorManifest, 'v1.4.0 (' . $releaseDate . '):') !== false, 'connector manifest uses the top-level v1.4.0 release date');
+rejectionCheck($releaseDate !== '', 'top-level changelog carries a dated v1.4.1 release entry');
+rejectionCheck($releaseDate !== '' && strpos($versionedChangelog, '## v1.4.1 — ' . $releaseDate) !== false, 'versioned connector changelog uses the top-level v1.4.1 release date');
+rejectionCheck($releaseDate !== '' && strpos($connectorManifest, 'v1.4.1 (' . $releaseDate . '):') !== false, 'connector manifest uses the top-level v1.4.1 release date');
 rejectionCheck($releaseDate !== '' && strpos($chatbotChangelog, '## v1.1.5 — ' . $releaseDate) !== false, 'bundled chatbot changelog uses the connector release date');
 rejectionCheck($releaseDate !== '' && strpos($chatbotManifest, 'v1.1.5 (' . $releaseDate . '):') !== false, 'bundled chatbot manifest uses the connector release date');
 

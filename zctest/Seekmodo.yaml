@@ -4,7 +4,7 @@
 schema: 1
 plugin:
   key: Seekmodo
-  version: v1.4.0
+  version: v1.4.1
   package_root: zc_plugins
 package:
   include:
@@ -55,6 +55,11 @@ custom_tests:
     executor: local
     classification: plugin_defect
     timeout_seconds: 420
+  - name: auto-activation-flow
+    script: zctest/auto_activation_flow.php
+    executor: remote_php
+    classification: plugin_defect
+    timeout_seconds: 240
 noise_allowlist:
   - path_regex: '^logs/numinix_seekmodo\.log$'
     contains: '"msg":"transport_failure","tenant":"zctest-sm","mode":"enforce"'
