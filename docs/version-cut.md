@@ -1,10 +1,10 @@
 # Version-cut checklist (Zen Cart connector)
 
-Short practical gates before copying `zc_plugins/Seekmodo/v1.3.(n)` → `v1.3.(n+1)` or tagging a release.
+Short practical gates before copying `zc_plugins/Seekmodo/vX.Y.Z` → the next patch/minor version or tagging a release.
 
 ## Do not ship while a behavioral fix is open
 
-- Do **not** cut / publish `v1.3.(n+1)` while a behavioral fix PR for the current latest tree is still open or unmerged.
+- Do **not** cut / publish the next version while a behavioral fix PR for the current latest tree is still open or unmerged.
 - Land the fix on the latest tree first (or cut the new version **from** the fixed tree after merge).
 
 ## Diff critical suggest paths
@@ -24,7 +24,7 @@ php tests/test_suggest_dirslash_htaccess.php
 php tests/test_endpoints_no_request_method_mutation.php
 ```
 
-The smokes discover the highest `zc_plugins/Seekmodo/v1.3.*` tree automatically. Run them before tagging / releasing. The DirectorySlash htaccess smoke guards the proxy-first `/v1/suggest` POST path (empty dropdown when Apache 301s away the body).
+The smokes discover the highest `zc_plugins/Seekmodo/v*` tree automatically. Run them before tagging / releasing. The DirectorySlash htaccess smoke guards the proxy-first `/v1/suggest` POST path (empty dropdown when Apache 301s away the body).
 
 ## Fix belongs in connector main
 

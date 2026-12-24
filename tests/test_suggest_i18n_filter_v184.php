@@ -12,7 +12,7 @@ $repoRoot = dirname(__DIR__);
 $base = $repoRoot . DIRECTORY_SEPARATOR . 'zc_plugins' . DIRECTORY_SEPARATOR . 'Seekmodo';
 $best = null;
 $bestParts = [-1, -1, -1];
-foreach (glob($base . DIRECTORY_SEPARATOR . 'v1.3.*', GLOB_ONLYDIR) ?: [] as $dir) {
+foreach (glob($base . DIRECTORY_SEPARATOR . 'v*', GLOB_ONLYDIR) ?: [] as $dir) {
     $name = basename($dir);
     if (!preg_match('/^v(\d+)\.(\d+)\.(\d+)$/', $name, $m)) {
         continue;
@@ -32,7 +32,7 @@ function i18n184_assert(bool $ok, string $msg): void
     }
 }
 
-i18n184_assert(is_string($best) && is_dir($best), 'found a v1.3.x tree');
+i18n184_assert(is_string($best) && is_dir($best), 'found a versioned tree');
 $ver = basename((string) $best);
 i18n184_assert(
     version_compare(ltrim($ver, 'v'), '1.3.84', '>='),

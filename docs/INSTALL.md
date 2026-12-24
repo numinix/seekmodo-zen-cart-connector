@@ -3,8 +3,8 @@
 This is the operator-facing install guide. It assumes:
 
 - You have a Seekmodo subscription at <https://seekmodo.com>.
-- Your storefront is on **Zen Cart 2.1.0 through 2.2.3**, the
-  versions the connector is tested and declared for (see
+- Your storefront is on **Zen Cart 2.1.0, 2.1.1, 2.2.1, 2.2.2, or
+  2.2.3**, the versions the connector is tested and declared for (see
   [`PLATFORM_NOTES.md`](PLATFORM_NOTES.md) for older cores).
 - You have admin access to your Zen Cart store.
 
@@ -102,30 +102,40 @@ sha256sum -c "seekmodo-zen-cart-v${VERSION}.zip.sha256"
 > is unverified. Prefer the Seekmodo.com download when the two
 > disagree.
 
-## 2. Install through Zen Cart's Plugin Manager
+## 2. Copy the files and install through Zen Cart's Plugin Manager
 
-1. Log in to your Zen Cart admin (`/admin` or your renamed admin path).
-2. Go to **Tools → Plugin Manager**.
-3. Click **Upload New Plugin** and select the downloaded zip.
-4. Find the row labelled **Seekmodo** in the listing and click
-   **Install**.
-5. Approve the install confirmation. The Scripted Installer will:
+Zen Cart's Plugin Manager does **not** upload zip files. Copy the
+plugin tree onto the store first, then use Plugin Manager to register
+it.
+
+1. Unzip the downloaded package locally or in a temporary directory on
+   the server.
+2. Copy the package's `zc_plugins/Seekmodo/` and
+   `zc_plugins/SeekmodoAiChatbot/` directories into the store's
+   `zc_plugins/` directory. Preserve the versioned directory names
+   (`zc_plugins/Seekmodo/v<X.Y.Z>/` and
+   `zc_plugins/SeekmodoAiChatbot/v<chatbot-version>/`).
+3. Log in to your Zen Cart admin (`/admin` or your renamed admin path).
+4. Go to **Modules → Plugin Manager** (not **Tools**). There is no
+   **Upload New Plugin** button; the copied plugin versions should
+   already appear in the list.
+5. Find the row labelled **Seekmodo** and click **Install**.
+6. Approve the install confirmation. The Scripted Installer will:
    - Create the `Seekmodo Search` configuration group.
-   - Seed 13 `NUMINIX_SEEKMODO_*` configuration rows with safe
-     defaults (`MODE=off`, `AUTO_PROMOTE=true`, `TIMEOUT_MS=250`,
-     etc.).
+   - Seed `NUMINIX_SEEKMODO_*` configuration rows with safe defaults,
+     including `MODE=off` and Enhanced native disabled.
    - Hide the configuration group from the admin sidebar by default
      — once paired, merchandising settings live on `admin.seekmodo.com`
      while connector mode stays a Zen Cart configuration value.
+7. If you plan to use chat or ticket mail, install **Seekmodo AI
+   Chatbot** from the same Plugin Manager list.
 
 After install, the row should read `Seekmodo v<latest> — Installed`
-(for example `Seekmodo v1.3.29 — Installed`).
+(for example `Seekmodo v1.4.0 — Installed`).
 
-> **Upload alone is not enough.** Zen Cart stages the zip when you
-> click **Upload New Plugin**, but the plugin's storefront endpoints
+> **Copying alone is not enough.** The plugin's storefront endpoints
 > are not active until you click **Install** (first time) or
-> **Update / Upgrade** (existing row). A Plugin Manager message of
-> "Successful" on upload does **not** mean pairing will work yet.
+> **Update / Upgrade** (existing row) in Plugin Manager.
 
 ## 2a. Encapsulated endpoints, supported cores, and subdirectory catalogs
 
@@ -160,9 +170,10 @@ Seekmodo-scheduled trigger endpoint, which needs no cron at all).
 
 ### When this section applies
 
-- **Every supported Zen Cart core** (2.1.0 through 2.2.3). All of them
-  load active plugins from `zc_plugins`; older cores' search-hook
-  differences are handled inside the observer (see [`PLATFORM_NOTES.md`](PLATFORM_NOTES.md)).
+- **Every supported Zen Cart core** (2.1.0, 2.1.1, 2.2.1, 2.2.2, and
+  2.2.3). All of them load active plugins from `zc_plugins`; older
+  cores' search-hook differences are handled inside the observer (see
+  [`PLATFORM_NOTES.md`](PLATFORM_NOTES.md)).
 - You copied `zc_plugins/Seekmodo/` by **FTP, git, or rsync** instead
   of using Plugin Manager end-to-end — Plugin Manager's **Install**
   click is still required to register the plugin row and seed
@@ -178,10 +189,11 @@ Seekmodo-scheduled trigger endpoint, which needs no cron at all).
 If the plugin row is missing or inactive:
 
 1. Download the latest signed zip from `seekmodo.com/plugins`.
-2. **Tools → Plugin Manager → Upload New Plugin** (even if files are
-   already on disk).
-3. On the **Seekmodo** row, click **Install** (new) or **Update /
-   Upgrade** (existing).
+2. Unzip it and copy the new `zc_plugins/Seekmodo/v<X.Y.Z>/` directory
+   (and `zc_plugins/SeekmodoAiChatbot/` when using chat) into the
+   store's `zc_plugins/` directory.
+3. Open **Modules → Plugin Manager**. On the **Seekmodo** row, click
+   **Install** (new) or **Update / Upgrade** (existing).
 4. Run the verification curl below — it must return **JSON**, not
    your storefront homepage HTML.
 5. Go to **Tools → Connect to Seekmodo** and pair again.
@@ -256,8 +268,8 @@ Library build does not accept remote mode changes.
 
 | Zen Cart value | Meaning | What it does |
 |---|---|---|
-| `off` | Disabled | Bypass — native Zen Cart search only; no gateway calls. |
-| `shadow` | Learning | Safe soak: Seekmodo runs in the background for telemetry / comparison, but **shoppers still see native Zen Cart results**. Use this while you tune synonyms, pins, and catalog coverage. |
+| `off` | Disabled | Bypass — stock native Zen Cart search only; no gateway calls. The optional Enhanced native replacement is off by default; explicitly enabling it chooses plugin-ranked database results instead. |
+| `shadow` | Learning | Safe soak: Seekmodo runs in the background for telemetry / comparison, but **shoppers still see stock native Zen Cart results** unless Enhanced native has been explicitly enabled. Use this while you tune synonyms, pins, and catalog coverage. |
 | `active` | Active (recommended) | Seekmodo powers storefront search. Auto-promotes shadow → enforce based on observed gateway health; auto-demotes on sustained failures. |
 
 **If you are on Learning / shadow and search "looks wrong":** that is
@@ -350,8 +362,9 @@ Because the path is versioned, update the version segment in your cron
 line after each plugin upgrade.
 
 When a new release ships, you'll receive an email from
-`releases@seekmodo.com`. Re-run the **Upload New Plugin** flow with
-the new zip — the Scripted Installer detects the existing version and
-upgrades cleanly, preserving config rows. Prefer
+`releases@seekmodo.com`. Copy the new versioned plugin directories
+into `zc_plugins` and use **Modules → Plugin Manager** to upgrade —
+the Scripted Installer detects the existing version and upgrades
+cleanly, preserving config rows. Prefer
 <https://seekmodo.com/plugins/zen-cart> for the signed package.
 Detail in [`UPGRADE.md`](UPGRADE.md).

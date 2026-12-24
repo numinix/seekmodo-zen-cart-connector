@@ -3,7 +3,7 @@
  * Regression: Zen no_picture must not win over catalog products_image
  * for suggest thumbs.
  *
- * Discovers the highest zc_plugins/Seekmodo/v1.3.x tree and exercises the
+ * Discovers the highest zc_plugins/Seekmodo/versioned tree and exercises the
  * pure helpers (no Zen Cart bootstrap required).
  *
  *     php tests/test_no_picture_suggest_thumbs.php
@@ -45,7 +45,7 @@ function seekmodo_latest_typeahead_lib(string $repoRoot): array
     $base = $repoRoot . DIRECTORY_SEPARATOR . 'zc_plugins' . DIRECTORY_SEPARATOR . 'Seekmodo';
     $best = null;
     $bestParts = [-1, -1, -1];
-    foreach (glob($base . DIRECTORY_SEPARATOR . 'v1.3.*', GLOB_ONLYDIR) ?: [] as $dir) {
+    foreach (glob($base . DIRECTORY_SEPARATOR . 'v*', GLOB_ONLYDIR) ?: [] as $dir) {
         $name = basename($dir);
         if (!preg_match('/^v(\d+)\.(\d+)\.(\d+)$/', $name, $m)) {
             continue;
@@ -57,7 +57,7 @@ function seekmodo_latest_typeahead_lib(string $repoRoot): array
         }
     }
     if ($best === null) {
-        throw new RuntimeException('No zc_plugins/Seekmodo/v1.3.* directory found');
+        throw new RuntimeException('No zc_plugins/Seekmodo/v* directory found');
     }
     $lib = $best . '/catalog/includes/functions/numinix_seekmodo_typeahead_lib.php';
     if (!is_file($lib)) {

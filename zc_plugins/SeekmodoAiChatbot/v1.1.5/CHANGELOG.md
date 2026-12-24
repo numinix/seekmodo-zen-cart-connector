@@ -1,0 +1,44 @@
+# Seekmodo AI Chatbot for Zen Cart — changelog
+
+## v1.1.5 — 2026-12-22
+
+- Fixed: hostile array values in public chat endpoint JSON, widget routing input, inbox API action parsing, and admin page request input are treated as empty or invalid instead of causing PHP array-to-string warnings. Settings, Chats, Tickets, and Mail admin forms now use scalar-only request helpers.
+- Fixed: the chat endpoint no longer returns exception context or internal exception text to shoppers; failures use stable public error codes.
+- Fixed: cloud inbox payload parsing uses scalar-only conversion before ticket actions, so malformed payloads cannot create PHP warnings in ticket dispatch.
+
+## v1.1.4 — 2026-12-20
+
+- Fixed: saving a define page that is one part of a larger page refreshed a storefront URL that does not exist, so the real page's chat knowledge waited for the nightly crawl. `define_<x>.php` was always sent as `main_page=<x>`, but stores split pages into several define files (numinix.com's About Us loads `define_about_us_about_numinix.php`, `define_about_us_meet_our_team.php`, and `define_about_us_why_choose_us.php`). The refresh now uses the page named after the file when it exists; otherwise the page whose module or `tpl_<page>_default.php` template names the file, directly or through a `FILENAME_` constant; otherwise the longest page name the file name starts with. Pages from encapsulated plugins count. A file no storefront page shows is not sent, and the nightly crawl covers it. Found by Codex review of the numinix.com v1.1.3 upgrade.
+
+## v1.1.3 — 2026-12-20
+
+- Chat knowledge refresh: EZ-Page add, edit, delete, and status toggle, and Define Pages Editor saves, send the page's storefront URL to Seekmodo's `knowledge.refresh` tool so chat sees the change without waiting for the nightly crawl. EZ-Page saves use Zen Cart's `NOTIFY_ADMIN_EZPAGES_UPDATE_LANG_INSERT` / `_UPDATE` notifiers; deletes, status toggles, and define-page saves have no core notifier and are recognised from the admin POST. URLs come from `zen_catalog_href_link()` (SEO-URL modules apply). The call runs after the save, once the admin redirect has been sent and the connection closed (`fastcgi_finish_request()` on PHP-FPM, `litespeed_finish_request()` on LiteSpeed, `Connection: close` with `Content-Length` on mod_php and other SAPIs), so a slow gateway never delays the save; failures go to the PHP error log, and HTTP 409 (chat knowledge crawl not active) is silent.
+- Fixed: installing the chatbot logged two PHP warnings on Zen Cart 2.2.2 (`Constant FILENAME_SEEKMODO_AI_CHATBOT_SETTINGS already defined`, and the same for `..._CHATS`), because the plugin's admin `extra_datafiles` defines those constants before the plugin's root `filenames.php` defines them again. `filenames.php` now guards every define. Found by the Numinix Zen Cart plugin testbed.
+- Fixed: on Zen Cart 2.2 the chatbot settings page stopped with a PHP fatal error (`Undefined constant "BOX_TOOLS_SEEKMODO_AI_CHATBOT_SETTINGS"`) and the Tools menu showed raw constant names, because Zen Cart 2.2 does not load an encapsulated plugin's legacy `define()` language files. The settings page now requires its language file like the chats, mail, and tickets pages, and `admin/includes/languages/english/extra_definitions/lang.seekmodo_ai_chatbot.php` carries the menu labels. Found by the Numinix Zen Cart plugin testbed.
+- Fixed: the Settings, Chat, Tickets, and Mail admin pages logged Zen Cart 2.2's "This page requires updates for the next Zen Cart version" deprecation because they built their own HTML head; they now load core `admin_html_head.php`.
+- Fixed: every chatbot HTTP call (LLM adapters, MCP client, Seekmodo search, tickets, and knowledge refresh) logged PHP 8.5's `curl_close()` deprecation; it is now called only on PHP 7.x.
+- Manifest `zcVersions` now declare Zen Cart 2.1.0, 2.2.1, and 2.2.2 (`v210`, `v221`, `v222`), the versions this release passes on the Numinix Zen Cart plugin testbed; 1.5.8 and 2.0.x are no longer declared.
+
+## v1.1.2 — 2026-12-14
+
+### Zen Cart Plugins Library remediation
+
+- Encapsulated chat, inbox-api, and portal-token endpoints inside `zc_plugins` through Zen Cart's init system; direct plugin-file web execution returns 403.
+- Removed installer writes to catalog root, admin includes, sibling `admin*` directories, e-mail template directories, and `admin/index_dashboard.php`; upgrades/uninstall clean marker-verified legacy copies without touching merchant replacements or unrelated sites.
+- Removed mutation/disablement of the unrelated legacy OpenaiGptChatbot plugin.
+- Added complete uninstall cleanup for plugin configuration, admin pages, transcript/dedupe tables, chat session caches, rate-limit state, KB caches, and uploaded widget icons.
+- Hardened the public chat endpoint with bounded JSON, action allowlists, session ownership rotation, per-IP/session/global rate limits, and Retry-After responses.
+- Covered inbox HMAC signatures with timestamps and replay protection.
+- Fixed Markdown/HTML escaping in admin chat consoles so shopper messages cannot execute script in an admin browser.
+- Added a storefront privacy notice before chat content is sent to the configured AI/provider and removed Google Fonts / passive third-party asset loads.
+- Minimised product-search telemetry and chat transcript mirroring: no raw customer id in mirror payloads; e-mail is included only after shopper verification; IP/user-agent/session values are pseudonymous or coarse classes.
+- Removed hidden Numinix-host-only tools and brand-specific prompt behavior.
+- Restored PHP 7.4-compatible syntax and fixed installer method compatibility with supported Zen Cart cores.
+
+## v1.1.1 — 2026-11-21
+
+- Tickets admin page sends the action with every proxy call.
+- Proxy allows attachment_get, participants_add/remove, and macros_list.
+- Ticket-resolved FAQ learning and inbox open_from_session improvements.
+- Catalog-fit prompt improvements and store-context handling.
+- Widget agent icon, colors, live-agent inbox, ticket mail, and Shopify-style launcher behavior from earlier releases.

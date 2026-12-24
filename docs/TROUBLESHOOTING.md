@@ -207,22 +207,21 @@ Set `MODE=shadow` while you investigate — that returns native results
 to shoppers immediately while still letting you compare gateway
 behaviour.
 
-## "Plugin Manager shows v1.0.3 but I uploaded v1.0.4"
+## "Plugin Manager shows the old version after I copied the new package"
 
-Zen Cart stages the new version dir alongside the old one but doesn't
+Zen Cart stages the new version directory alongside the old one but doesn't
 auto-promote. Click the **Update** action on the Seekmodo row, then
 reload the Plugin Manager page.
 
 If the Update action is missing, you've hit the Plugin Manager's
-"two installed versions" condition: uninstall v1.0.3 first, then
-install v1.0.4.
+"two installed versions" condition: uninstall the old version first,
+then install the new one.
 
 ## "The indexer cron isn't running"
 
-The plugin doesn't ship a cron entry by default — your Zen Cart cron
-job (whatever invokes `transfer_products.php`) drives indexing. The
-plugin's swap-point inside `numinix_typesense_indexer_bulk_upsert()`
-just intercepts what would have been a direct Typesense call.
+The plugin doesn't write system cron entries. By default Seekmodo invokes
+the signed encapsulated index trigger on the tenant schedule; a manual
+cron is optional.
 
 If you rely on the Seekmodo-scheduled indexer (default), verify the
 encapsulated trigger answers:

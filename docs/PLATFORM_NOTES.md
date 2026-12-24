@@ -26,7 +26,8 @@ identical on every platform; only the wiring location moves.
 
 **Install path**
 
-Use **Plugin Manager → Upload New Plugin → Install/Upgrade** (see
+Copy the package's versioned `zc_plugins` directories onto the
+store, then use **Modules → Plugin Manager → Install/Upgrade** (see
 [`INSTALL.md`](INSTALL.md) §2 and §2a). Copying only the
 `zc_plugins/Seekmodo/` tree by FTP leaves the plugin unregistered —
 the Plugin Manager **Install** click is still required, but no files
@@ -35,9 +36,10 @@ are ever copied into the catalog root (all endpoints dispatch through
 
 **Upgrade path**
 
-Always use **Plugin Manager → Update** when moving between releases —
-the in-plugin auto-updater was removed in v1.3.115, and upgrading via
-Plugin Manager is the only supported path on every claimed core.
+Always copy the complete new package and use **Plugin Manager →
+Update** when moving between releases — the in-plugin auto-updater
+was removed in v1.3.115, and upgrading through Plugin Manager after
+copying the files is the only supported path on every claimed core.
 
 **Subdirectory catalogs**
 

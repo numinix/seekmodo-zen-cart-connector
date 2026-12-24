@@ -16,7 +16,7 @@ if (!defined('NUMINIX_SEEKMODO_SHARED_SECRET')) {
     define('NUMINIX_SEEKMODO_SHARED_SECRET', 'privacy-test-shared-secret');
 }
 
-require_once __DIR__ . '/../zc_plugins/SeekmodoAiChatbot/v1.1.4/catalog/includes/library/SeekmodoAiChatbot/SeekmodoProductSearch.php';
+require_once __DIR__ . '/../zc_plugins/SeekmodoAiChatbot/v1.1.5/catalog/includes/library/SeekmodoAiChatbot/SeekmodoProductSearch.php';
 
 $errors = 0;
 $passed = 0;
@@ -62,12 +62,12 @@ $referer = (string) $invoke('privacyReferer', ['https://www.example.com/index.ph
 checkPrivacy($referer === 'https://www.example.com/index.php', 'referer query and fragment stripped');
 checkPrivacy((string) $invoke('privacyReferer', ['javascript:alert(1)']) === '', 'non-http referer suppressed');
 
-$searchSrc = file_get_contents(__DIR__ . '/../zc_plugins/SeekmodoAiChatbot/v1.1.4/catalog/includes/library/SeekmodoAiChatbot/SeekmodoProductSearch.php');
+$searchSrc = file_get_contents(__DIR__ . '/../zc_plugins/SeekmodoAiChatbot/v1.1.5/catalog/includes/library/SeekmodoAiChatbot/SeekmodoProductSearch.php');
 checkPrivacy(is_string($searchSrc) && substr_count($searchSrc, 'privacyUserAgent(') >= 4, 'all chat search/suggest UA payloads use privacy classifier');
 checkPrivacy(is_string($searchSrc) && preg_match('~ua.{0,80}substr.{0,80}\$_SERVER~s', $searchSrc) !== 1, 'no raw user-agent payload assignment remains');
 checkPrivacy(is_string($searchSrc) && preg_match('~referer.{0,80}substr.{0,80}\$_SERVER~s', $searchSrc) !== 1, 'no raw referer payload assignment remains');
 
-$archiveSrc = file_get_contents(__DIR__ . '/../zc_plugins/SeekmodoAiChatbot/v1.1.4/catalog/includes/library/SeekmodoAiChatbot/ChatArchive.php');
+$archiveSrc = file_get_contents(__DIR__ . '/../zc_plugins/SeekmodoAiChatbot/v1.1.5/catalog/includes/library/SeekmodoAiChatbot/ChatArchive.php');
 checkPrivacy(is_string($archiveSrc) && strpos($archiveSrc, "'customers_id' => 0,") !== false, 'chat mirror never exports sequential customer id');
 checkPrivacy(is_string($archiveSrc) && strpos($archiveSrc, "\$emailVerified ? \$email : '',") !== false, 'chat mirror exports email only after verification');
 

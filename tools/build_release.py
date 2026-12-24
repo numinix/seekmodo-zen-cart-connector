@@ -114,8 +114,10 @@ except Exception:  # pragma: no cover — exercised on slim CI runners
         _NaclSigningKey = None  # type: ignore[assignment]
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-PLUGIN_ROOT = REPO_ROOT / "zc_plugins" / "Seekmodo"
-CHATBOT_PLUGIN_ROOT = REPO_ROOT / "zc_plugins" / "SeekmodoAiChatbot"
+ZC_PLUGINS_ROOT = REPO_ROOT / "zc_plugins"
+PLUGIN_ROOT = ZC_PLUGINS_ROOT / "Seekmodo"
+CHATBOT_PLUGIN_ROOT = ZC_PLUGINS_ROOT / "SeekmodoAiChatbot"
+RELEASE_PACKAGE_JSON = REPO_ROOT / "release-package.json"
 MANIFEST_RE = re.compile(r"'pluginVersion'\s*=>\s*'v(\d+)\.(\d+)\.(\d+)'")
 DIST_DIR = REPO_ROOT / "dist"
 CONNECTOR_DOCS_YAML = REPO_ROOT / "connector-docs" / "zen-cart.yaml"
@@ -369,6 +371,82 @@ def discover_chatbot_version() -> tuple[Path, str] | None:
     return best[1], best[1].name
 
 
+def discover_versioned_plugin_keys() -> list[str]:
+    """Plugin keys with at least one versioned manifest below zc_plugins/."""
+    keys: list[str] = []
+    if not ZC_PLUGINS_ROOT.is_dir():
+        return keys
+    for plugin_dir in sorted(ZC_PLUGINS_ROOT.iterdir(), key=lambda path: path.name):
+        if not plugin_dir.is_dir():
+            continue
+        for version_dir in plugin_dir.iterdir():
+            if version_dir.is_dir() and (version_dir / "manifest.php").is_file():
+                keys.append(plugin_dir.name)
+                break
+    return keys
+
+
+def validate_release_package_manifest() -> list[str]:
+    """Fail closed when the repository bundle declaration drifts.
+
+    Numinix.com repackages the raw git archive server-side. The raw archive
+    needs one machine-readable declaration so that automation does not have
+    to guess whether sibling zc_plugins roots belong in the merchant zip.
+    """
+    errors: list[str] = []
+    data: Any = None
+    if not RELEASE_PACKAGE_JSON.is_file():
+        errors.append(f"missing {RELEASE_PACKAGE_JSON.relative_to(REPO_ROOT)}")
+    else:
+        try:
+            data = json.loads(RELEASE_PACKAGE_JSON.read_text(encoding="utf-8"))
+        except Exception as exc:
+            errors.append(f"release-package.json is not valid JSON: {exc}")
+
+    plugins: list[str] = []
+    primary = ""
+    if not errors:
+        if not isinstance(data, dict) or data.get("schema") != 1:
+            errors.append("release-package.json schema must be 1")
+        bundle = data.get("zenCartBundle") if isinstance(data, dict) else None
+        if not isinstance(bundle, dict):
+            errors.append("release-package.json lacks zenCartBundle")
+            bundle = {}
+        primary = str(bundle.get("primaryPlugin") or "")
+        raw_plugins = bundle.get("plugins")
+        if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,80}", primary):
+            errors.append("zenCartBundle.primaryPlugin is missing or invalid")
+        if not isinstance(raw_plugins, list) or not raw_plugins:
+            errors.append("zenCartBundle.plugins must be a non-empty list")
+            raw_plugins = []
+        for item in raw_plugins:
+            if not isinstance(item, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,80}", item):
+                errors.append("zenCartBundle.plugins contains an invalid plugin key")
+                continue
+            if item in plugins:
+                errors.append(f"duplicate zenCartBundle plugin {item}")
+                continue
+            plugins.append(item)
+        if primary and primary not in plugins:
+            errors.append("zenCartBundle.primaryPlugin must also appear in plugins")
+
+    actual = discover_versioned_plugin_keys()
+    if not actual:
+        errors.append("no versioned plugin roots found below zc_plugins/")
+    if plugins and actual and sorted(plugins) != actual:
+        errors.append(
+            "zenCartBundle.plugins does not match zc_plugins roots: "
+            f"declared={sorted(plugins)} actual={actual}"
+        )
+    if primary != "Seekmodo":
+        errors.append("zenCartBundle.primaryPlugin must be Seekmodo for this connector repository")
+
+    if errors:
+        raise RuntimeError("release package declaration invalid: " + "; ".join(errors))
+    print(f"  validated release-package.json bundle: {', '.join(plugins)}")
+    return plugins
+
+
 def build_zip(version_dir: Path, version: str) -> Path:
     DIST_DIR.mkdir(parents=True, exist_ok=True)
     out = DIST_DIR / f"seekmodo-zen-cart-{version}.zip"
@@ -387,9 +465,10 @@ def build_zip(version_dir: Path, version: str) -> Path:
 
         chatbot = discover_chatbot_version()
         if chatbot is None:
-            print(
-                "  WARN: zc_plugins/SeekmodoAiChatbot missing — zip is search-only",
-                file=sys.stderr,
+            raise RuntimeError(
+                "zc_plugins/SeekmodoAiChatbot missing or unreadable; the release "
+                "package contract includes Seekmodo AI Chatbot and must not be "
+                "published as a search-only zip"
             )
         else:
             chat_dir, chat_ver = chatbot
@@ -447,6 +526,7 @@ def render_connector_docs(version: str) -> Path:
         raise RuntimeError(f"docs render did not produce README.html in {out_dir}")
     strip_external_font_links(readme)
     normalize_packaged_readme_license(readme)
+    substitute_version_placeholders(readme, version)
     return out_dir
 
 
@@ -470,6 +550,22 @@ def strip_external_font_links(readme_path: Path) -> None:
     if count:
         readme_path.write_text(stripped, encoding="utf-8", newline="\n")
         print(f"  stripped {count} external font link(s) from README.html")
+
+
+def substitute_version_placeholders(readme_path: Path, version: str) -> None:
+    """Replace documentation template version placeholders everywhere.
+
+    The shared renderer substitutes {{VERSION}} in prose but historically not
+    inside code blocks (download checksums and cron examples). The packaged
+    README must never ship those braces to merchants, so the connector build
+    performs a final substitution and validation regardless of renderer
+    behavior.
+    """
+    html = readme_path.read_text(encoding="utf-8")
+    rendered = html.replace("{{VERSION}}", version)
+    if rendered != html:
+        readme_path.write_text(rendered, encoding="utf-8", newline="\n")
+        print("  substituted README.html version placeholders")
 
 
 def normalize_packaged_readme_license(readme_path: Path) -> None:
@@ -506,6 +602,58 @@ def inject_docs_into_zip(zip_path: Path, doc_root: Path) -> int:
                 written += 1
     print(f"  injected {written} doc file(s) at zip root")
     return written
+
+
+def validate_release_zip(
+    zip_path: Path,
+    connector_version: str,
+    chatbot_version: str | None = None,
+    require_docs: bool = True,
+) -> None:
+    """Fail the build unless the final zip matches the public package contract.
+
+    The v1.3.117 Plugins Library rejection was partly a packaging failure: the
+    submitted zip omitted SeekmodoAiChatbot even though the readme/changelog/
+    manifest said it was included. Validation therefore runs after all docs are
+    injected and before the sha256/signature sidecars are computed.
+    """
+    errors: list[str] = []
+    with zipfile.ZipFile(zip_path, "r") as zf:
+        names = set(zf.namelist())
+        connector_manifest = f"zc_plugins/Seekmodo/{connector_version}/manifest.php"
+        if connector_manifest not in names:
+            errors.append(f"missing {connector_manifest}")
+
+        if chatbot_version is None:
+            discovered = discover_chatbot_version()
+            chatbot_version = discovered[1] if discovered is not None else None
+        if not chatbot_version:
+            errors.append("no SeekmodoAiChatbot version tree discovered")
+        else:
+            chatbot_manifest = f"zc_plugins/SeekmodoAiChatbot/{chatbot_version}/manifest.php"
+            if chatbot_manifest not in names:
+                errors.append(f"missing {chatbot_manifest}")
+
+        if "release-package.json" in names:
+            errors.append("release-package.json must not be included in the merchant zip")
+
+        if require_docs:
+            if "README.html" not in names:
+                errors.append("missing README.html")
+            else:
+                readme = zf.read("README.html").decode("utf-8", errors="replace")
+                placeholders = sorted(set(re.findall(r"\{\{\s*[A-Z][A-Z0-9_]*\s*\}\}", readme)))
+                if placeholders:
+                    errors.append(
+                        "README.html contains unrendered template placeholder(s): "
+                        + ", ".join(placeholders)
+                    )
+            if "license.txt" not in names:
+                errors.append("missing license.txt")
+
+    if errors:
+        raise RuntimeError("release zip validation failed: " + "; ".join(errors))
+    print(f"  validated package contract ({len(names)} zip entries)")
 
 
 def write_sha256_sidecar(zip_path: Path) -> tuple[Path, str]:
@@ -984,6 +1132,8 @@ def main() -> int:
     print(f"  dist dir:    {DIST_DIR.relative_to(REPO_ROOT)}")
     print()
 
+    validate_release_package_manifest()
+
     version_dir, triple = discover_current_version()
     print(f"-- current version: v{triple[0]}.{triple[1]}.{triple[2]} ({version_dir.relative_to(REPO_ROOT)})")
 
@@ -1034,6 +1184,8 @@ def main() -> int:
             inject_docs_into_zip(zip_path, doc_root)
         finally:
             shutil.rmtree(doc_root, ignore_errors=True)
+
+    validate_release_zip(zip_path, version_str, require_docs=not args.skip_docs)
 
     print()
     print(f"-- sha256 sidecar")
