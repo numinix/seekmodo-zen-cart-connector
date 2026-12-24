@@ -247,16 +247,29 @@ final class PromotionStore
 
     private function fileFallbackPath(string $key): string
     {
-        $dir = '';
-        if (defined('DIR_FS_LOGS')) {
-            $dir = rtrim(DIR_FS_LOGS, '/\\');
-        } elseif (defined('DIR_FS_CATALOG')) {
-            $dir = rtrim(DIR_FS_CATALOG, '/\\') . '/logs';
+        $dirs = [];
+        if (defined('DIR_FS_CATALOG')) {
+            $dirs[] = rtrim(DIR_FS_CATALOG, '/\\') . '/cache/numinix_seekmodo';
         }
-        if ($dir === '' || !is_dir($dir)) {
-            return '';
+        if (defined('DIR_FS_SQL_CACHE')) {
+            $dirs[] = rtrim(DIR_FS_SQL_CACHE, '/\\') . '/numinix_seekmodo';
         }
-        return $dir . '/.' . str_replace('.', '_', $key);
+        $dirs[] = rtrim(sys_get_temp_dir(), '/\\') . '/numinix_seekmodo';
+
+        foreach (array_unique($dirs) as $dir) {
+            if ($dir === '') {
+                continue;
+            }
+            if (!is_dir($dir) && !@mkdir($dir, 0775, true)) {
+                continue;
+            }
+            if (!is_writable($dir)) {
+                continue;
+            }
+            return $dir . '/.' . str_replace('.', '_', $key);
+        }
+
+        return '';
     }
 
     private function fileFallbackInc(string $key): void
