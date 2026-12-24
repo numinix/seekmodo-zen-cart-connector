@@ -37,7 +37,6 @@ if (!function_exists('numinix_seekmodo_installation_cache_key')) {
         // the key local to this catalog/database rather than global to the pool.
         $catalog = defined('DIR_FS_CATALOG') ? (string) constant('DIR_FS_CATALOG') : __DIR__;
         $identity = $catalog . '|'
-            . (defined('DB_SERVER') ? (string) constant('DB_SERVER') : '') . '|'
             . (defined('DB_DATABASE') ? (string) constant('DB_DATABASE') : '') . '|'
             . (defined('DB_PREFIX') ? (string) constant('DB_PREFIX') : '');
         return $base . '.' . substr(hash('sha256', $identity), 0, 32);

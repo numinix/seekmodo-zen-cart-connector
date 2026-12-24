@@ -15,7 +15,7 @@ namespace Numinix\Seekmodo;
  * data (for example a JWKS document keyed by URL).
  *
  * The scope intentionally uses stable installation facts: the catalog
- * filesystem path plus the database host/name/prefix. It does not use the
+ * filesystem path plus the database name/prefix. It does not use the
  * tenant id or gateway URL because those values change during initial
  * pairing; a throttle or replay key must still resolve to the same slot in
  * the pairing request that writes it. Only a hash is exposed in the final
@@ -48,7 +48,6 @@ final class InstallationScope
 
         return substr(hash('sha256', implode('|', [
             $catalog,
-            self::constantString('DB_SERVER'),
             self::constantString('DB_DATABASE'),
             self::constantString('DB_PREFIX'),
         ])), 0, 32);

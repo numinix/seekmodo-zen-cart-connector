@@ -41,7 +41,7 @@ scopeCheck(is_file($scopeFile), 'InstallationScope helper exists');
  *
  * @return array<string,string>|null
  */
-function scopedClientKeys(string $tenant, string $gateway, string $catalog, string $database = 'zctest_store_a', string $dbPrefix = 'zc_'): ?array
+function scopedClientKeys(string $tenant, string $gateway, string $catalog, string $database = 'zctest_store_a', string $dbPrefix = 'zc_', string $dbServer = 'localhost'): ?array
 {
     $tree = dirname(__DIR__) . '/zc_plugins/Seekmodo/v1.4.0';
     $script = sys_get_temp_dir() . '/sm-scope-' . bin2hex(random_bytes(6)) . '.php';
@@ -49,7 +49,7 @@ function scopedClientKeys(string $tenant, string $gateway, string $catalog, stri
         . "define('NUMINIX_SEEKMODO_TENANT_ID', " . var_export($tenant, true) . ");\n"
         . "define('NUMINIX_SEEKMODO_URL', " . var_export($gateway, true) . ");\n"
         . "define('DIR_FS_CATALOG', " . var_export($catalog, true) . ");\n"
-        . "define('DB_SERVER', 'localhost');\n"
+        . "define('DB_SERVER', " . var_export($dbServer, true) . ");\n"
         . "define('DB_DATABASE', " . var_export($database, true) . ");\n"
         . "define('DB_PREFIX', " . var_export($dbPrefix, true) . ");\n"
         . "require " . var_export($tree . '/catalog/includes/library/Numinix/Seekmodo/Client.php', true) . ";\n"
@@ -79,16 +79,18 @@ $baseA = scopedClientKeys('zctest-sm', 'https://zc211-php82.example.test/capture
 $baseARepeat = scopedClientKeys('zctest-sm', 'https://zc211-php82.example.test/capture.php', '/home/zctest/store-a');
 $otherPath = scopedClientKeys('zctest-sm', 'https://zc211-php82.example.test/capture.php', '/home/zctest/store-b');
 $otherDatabase = scopedClientKeys('zctest-sm', 'https://zc211-php82.example.test/capture.php', '/home/zctest/store-a', 'zctest_store_b');
+$otherDbServer = scopedClientKeys('zctest-sm', 'https://zc211-php82.example.test/capture.php', '/home/zctest/store-a', 'zctest_store_a', 'zc_', 'db-server-2');
 $otherPrefix = scopedClientKeys('zctest-sm', 'https://zc211-php82.example.test/capture.php', '/home/zctest/store-a', 'zctest_store_a', 'alt_');
 $afterPairTenant = scopedClientKeys('paired-tenant', 'https://zc211-php82.example.test/capture.php', '/home/zctest/store-a');
 $otherGateway = scopedClientKeys('zctest-sm', 'https://other-gateway.example.test/capture.php', '/home/zctest/store-a');
 
 scopeCheck(is_array($baseA) && isset($baseA['circuitKey']), 'client scope probe executes in a child PHP process');
-if (is_array($baseA) && is_array($baseARepeat) && is_array($otherPath) && is_array($otherDatabase) && is_array($otherPrefix) && is_array($afterPairTenant) && is_array($otherGateway)) {
+if (is_array($baseA) && is_array($baseARepeat) && is_array($otherPath) && is_array($otherDatabase) && is_array($otherDbServer) && is_array($otherPrefix) && is_array($afterPairTenant) && is_array($otherGateway)) {
     foreach (['circuitKey', 'outageKey', 'subscriptionKey', 'overQuotaKey', 'procedural'] as $keyName) {
         scopeCheck($baseA[$keyName] === $baseARepeat[$keyName], $keyName . ' is stable for the same installation');
         scopeCheck($baseA[$keyName] !== $otherPath[$keyName], $keyName . ' changes for a second catalog path on the same pool');
         scopeCheck($baseA[$keyName] !== $otherDatabase[$keyName], $keyName . ' changes for a second database using the same files');
+        scopeCheck($baseA[$keyName] === $otherDbServer[$keyName], $keyName . ' remains stable when the database host representation changes');
         scopeCheck($baseA[$keyName] !== $otherPrefix[$keyName], $keyName . ' changes for a second table prefix in the same database');
         scopeCheck($baseA[$keyName] === $afterPairTenant[$keyName], $keyName . ' remains stable when pairing fills in the tenant id');
         scopeCheck($baseA[$keyName] === $otherGateway[$keyName], $keyName . ' remains stable when the gateway URL setting changes');
