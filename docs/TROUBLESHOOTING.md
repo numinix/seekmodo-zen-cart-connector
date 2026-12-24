@@ -10,9 +10,11 @@ the `<docroot>/logs/numinix_seekmodo.log` excerpt and the output of
 
 ## "I installed the plugin but storefront search behaves the same"
 
-This is normal. The plugin defaults to `MODE=off`. Until you flip the
-mode (from <https://admin.seekmodo.com> after pairing) the swap-points
-are inert and you keep seeing native Zen Cart behaviour.
+This is normal. The plugin defaults to `MODE=off` with Enhanced native
+disabled. Until you change the merchant-local mode in Zen Cart (for
+example from **Tools → Connect to Seekmodo** after pairing), the
+gateway search swap-points are inert and you keep seeing stock native
+Zen Cart behaviour.
 
 Quick check:
 
@@ -22,17 +24,19 @@ FROM   configuration
 WHERE  configuration_key LIKE 'NUMINIX_SEEKMODO_%';
 ```
 
-You should see 13 rows, with `NUMINIX_SEEKMODO_MODE = 'off'` until
-you change it. If you see fewer than 13, the Scripted Installer
-didn't finish — re-run the install from Plugin Manager.
+You should see the connector's `NUMINIX_SEEKMODO_*` rows, with
+`NUMINIX_SEEKMODO_MODE = 'off'` until you change it. If those rows are
+missing, the Scripted Installer didn't finish — re-run the install from
+Plugin Manager.
 
 ## "I am on Learning / shadow and search still looks like Zen Cart"
 
 That is expected. **Learning** maps to internal mode `shadow`:
 Seekmodo still receives queries for telemetry and comparison, but the
-HTML results page stays native Zen Cart. Shoppers will not see
-Seekmodo ranking until you switch Mode to **Active** in
-<https://admin.seekmodo.com>.
+HTML results page stays stock native Zen Cart unless Enhanced native
+has been explicitly enabled. Shoppers will not see Seekmodo cloud
+ranking until you switch the merchant-local Mode to **Active** in Zen
+Cart.
 
 Before flipping to Active, complete the day-two checklist in
 [`INSTALL.md`](INSTALL.md#5-day-two-checklist-catalog-languages-tuning)
@@ -203,9 +207,9 @@ calls. Causes:
 - Gateway 5xx rate spike (check <https://status.seekmodo.com>).
 - Tenant rate limit exceeded (see admin.seekmodo.com → Billing).
 
-Set `MODE=shadow` while you investigate — that returns native results
-to shoppers immediately while still letting you compare gateway
-behaviour.
+Set `MODE=shadow` while you investigate — with Enhanced native disabled
+(the default), that returns stock native results to shoppers immediately
+while still letting you compare gateway behaviour.
 
 ## "Plugin Manager shows the old version after I copied the new package"
 

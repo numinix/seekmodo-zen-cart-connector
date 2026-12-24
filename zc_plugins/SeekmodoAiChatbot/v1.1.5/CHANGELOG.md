@@ -1,6 +1,6 @@
 # Seekmodo AI Chatbot for Zen Cart — changelog
 
-## v1.1.5 — 2026-12-22
+## v1.1.5 — 2026-12-24
 
 - Fixed: hostile array values in public chat endpoint JSON, widget routing input, inbox API action parsing, and admin page request input are treated as empty or invalid instead of causing PHP array-to-string warnings. Settings, Chats, Tickets, and Mail admin forms now use scalar-only request helpers.
 - Fixed: the chat endpoint no longer returns exception context or internal exception text to shoppers; failures use stable public error codes.

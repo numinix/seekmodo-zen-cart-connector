@@ -19,7 +19,7 @@ return [
     'pluginAuthor' => 'Numinix',
     'pluginId' => 2441, // zen-cart.com downloads.php?do=file&id=2441
     'zcVersions' => ['v210', 'v211', 'v221', 'v222', 'v223'],
-    'changelog' => 'v1.4.0 (2026-12-22): Zen Cart 2.2.3 catalog pushes complete, search pages no longer emit the click beacon before the doctype, public array probes cannot force warning log writes, mode off uses stock native search unless Enhanced Native is explicitly enabled, and install docs match Plugin Manager. Bundles Seekmodo AI Chatbot v1.1.5.',
+    'changelog' => 'v1.4.0 (2026-12-24): Zen Cart 2.2.3 catalog pushes complete, search pages no longer emit the click beacon before the doctype, public array probes cannot force warning log writes, mode off uses stock native search unless Enhanced Native is explicitly enabled, and install docs match Plugin Manager. Bundles Seekmodo AI Chatbot v1.1.5.',
     'github_repo' => 'https://github.com/numinix/seekmodo-zen-cart-connector',
     'pluginGroups' => [],
 ];

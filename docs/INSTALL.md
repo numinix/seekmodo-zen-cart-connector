@@ -273,9 +273,10 @@ Library build does not accept remote mode changes.
 | `active` | Active (recommended) | Seekmodo powers storefront search. Auto-promotes shadow → enforce based on observed gateway health; auto-demotes on sustained failures. |
 
 **If you are on Learning / shadow and search "looks wrong":** that is
-expected — the SERP is still native Zen Cart. Flip Mode to **Active**
-when you are ready for shoppers to see Seekmodo ranking. You can
-switch back to Learning any time without reinstalling.
+expected — unless Enhanced native has been explicitly enabled, the
+SERP is still stock native Zen Cart. Flip Mode to **Active** when you
+are ready for shoppers to see Seekmodo ranking. You can switch back to
+Learning any time without reinstalling.
 
 On a brand-new install, `Active` self-promotes from `shadow` to
 `enforce` after about 50 successful storefront searches with the
@@ -345,14 +346,15 @@ within ~5 seconds.
 
 ## 7. Recurring maintenance
 
-There isn't much. The plugin pulls policy from the gateway in real
-time, and the circuit breaker handles transient gateway issues
+There isn't much. Search ranking is evaluated by the service when a
+shopper searches, while connector mode and local settings remain in Zen
+Cart; the circuit breaker handles transient gateway issues
 automatically.
 
 You do not need a cron for indexing. Seekmodo calls the encapsulated
 index-trigger endpoint (`index.php?seekmodo_endpoint=index-trigger`)
-on your indexer schedule (set on admin.seekmodo.com) to run the full
-catalog push, and every 15 minutes to run the delta indexer. Admin →
+on your configured indexer schedule to run the full catalog push, and
+every 15 minutes to run the delta indexer. Admin →
 Tools → Connect to Seekmodo → **Catalog Sync Schedule** shows the last
 full push and the last trigger. If Seekmodo cannot reach the store for
 26 hours, that row turns yellow; the fallback is a cron entry that runs

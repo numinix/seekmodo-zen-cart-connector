@@ -104,7 +104,8 @@ $yaml = (string) file_get_contents('connector-docs/zen-cart.yaml');
 $install = (string) file_get_contents('docs/INSTALL.md');
 $upgrade = (string) file_get_contents('docs/UPGRADE.md');
 $platform = (string) file_get_contents('docs/PLATFORM_NOTES.md');
-$docsText = $readme . "\n" . $yaml . "\n" . $install . "\n" . $upgrade . "\n" . $platform;
+$troubleshooting = (string) file_get_contents('docs/TROUBLESHOOTING.md');
+$docsText = $readme . "\n" . $yaml . "\n" . $install . "\n" . $upgrade . "\n" . $platform . "\n" . $troubleshooting;
 rejectionCheck(strpos($docsText, 'Tools → Plugin Manager → Upload New Plugin') === false, 'docs no longer contain the impossible Tools/upload install path');
 rejectionCheck(strpos($docsText, 'choose <strong>Upload New Plugin</strong>') === false, 'packaged docs no longer tell merchants to choose an upload button');
 rejectionCheck(strpos($docsText, 'click **Upload New Plugin**') === false, 'markdown docs no longer tell merchants to click an upload button');
@@ -112,6 +113,15 @@ rejectionCheck(strpos($readme, 'Modules → Plugin Manager') !== false, 'README 
 rejectionCheck(strpos($yaml, '<strong>Modules → Plugin Manager</strong>') !== false, 'packaged README source uses the correct Modules → Plugin Manager menu');
 rejectionCheck(strpos($readme, 'zen-cart.com/threads/207211') !== false, 'README links the chosen Zen Cart support thread');
 rejectionCheck(strpos($readme, 'Development and verification') === false, 'store-owner README omits internal development instructions');
+rejectionCheck(strpos($yaml, 'stock native results remain unless Enhanced native') !== false, 'packaged docs caveat shadow-mode native results for explicit Enhanced Native');
+rejectionCheck(strpos($install, 'unless Enhanced native has been explicitly enabled') !== false, 'install guide caveats shadow-mode native results for explicit Enhanced Native');
+$troubleshootingNormalized = (string) preg_replace('/\s+/', ' ', $troubleshooting);
+rejectionCheck(
+    strpos($troubleshootingNormalized, 'mode (from <https://admin.seekmodo.com> after pairing)') === false
+        && strpos($troubleshootingNormalized, 'switch Mode to **Active** in <https://admin.seekmodo.com>') === false,
+    'troubleshooting does not send merchants to cloud admin to change local mode'
+);
+rejectionCheck(strpos($troubleshootingNormalized, 'merchant-local Mode to **Active** in Zen Cart') !== false, 'troubleshooting points mode changes at merchant-local Zen Cart configuration');
 
 // 6. Advisory regressions: redirect URL construction, updater residue, CSRF, and chat exception leakage.
 $categoryRedirect = (string) file_get_contents($connectorRoot . '/catalog/includes/functions/numinix_seekmodo_category_redirect_lib.php');
@@ -160,6 +170,21 @@ $bundle = is_array($bundleDeclaration) && isset($bundleDeclaration['zenCartBundl
 rejectionCheck(($bundleDeclaration['schema'] ?? null) === 1, 'release-package.json uses schema 1');
 rejectionCheck(($bundle['primaryPlugin'] ?? '') === 'Seekmodo', 'release-package.json names Seekmodo as the primary plugin');
 rejectionCheck(($bundle['plugins'] ?? null) === ['Seekmodo', 'SeekmodoAiChatbot'], 'release-package.json declares the exact connector plus chatbot bundle');
+
+$topChangelog = (string) file_get_contents('CHANGELOG.md');
+$versionedChangelog = (string) file_get_contents($connectorRoot . '/CHANGELOG.md');
+$chatbotChangelog = (string) file_get_contents($chatbotRoot . '/CHANGELOG.md');
+$connectorManifest = (string) file_get_contents($connectorRoot . '/manifest.php');
+$chatbotManifest = (string) file_get_contents($chatbotRoot . '/manifest.php');
+$releaseDate = '';
+if (preg_match('/^## v1\.4\.0 — (\d{4}-\d{2}-\d{2})$/m', $topChangelog, $dateMatch) === 1) {
+    $releaseDate = $dateMatch[1];
+}
+rejectionCheck($releaseDate !== '', 'top-level changelog carries a dated v1.4.0 release entry');
+rejectionCheck($releaseDate !== '' && strpos($versionedChangelog, '## v1.4.0 — ' . $releaseDate) !== false, 'versioned connector changelog uses the top-level v1.4.0 release date');
+rejectionCheck($releaseDate !== '' && strpos($connectorManifest, 'v1.4.0 (' . $releaseDate . '):') !== false, 'connector manifest uses the top-level v1.4.0 release date');
+rejectionCheck($releaseDate !== '' && strpos($chatbotChangelog, '## v1.1.5 — ' . $releaseDate) !== false, 'bundled chatbot changelog uses the connector release date');
+rejectionCheck($releaseDate !== '' && strpos($chatbotManifest, 'v1.1.5 (' . $releaseDate . '):') !== false, 'bundled chatbot manifest uses the connector release date');
 
 echo "\n{$passed} passed, {$errors} failed\n";
 exit($errors === 0 ? 0 : 1);

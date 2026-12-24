@@ -158,7 +158,7 @@ sections:
         rows:
           - ["<code>off</code>", "Bypass Seekmodo cloud search and use native Zen Cart search. The optional Enhanced native replacement is off by default; enabling it is an explicit choice to use plugin-ranked database results instead."]
           - ["<code>active</code>", "Connector-managed mode: begin in shadow, promote to enforce when healthy, and demote on sustained failures."]
-          - ["<code>shadow</code>", "Call the service for observation but always show native results."]
+          - ["<code>shadow</code>", "Call the service for observation; stock native results remain unless Enhanced native has been explicitly enabled."]
           - ["<code>enforce</code>", "Use Seekmodo as primary with native fallback when the service is unavailable or returns no usable response."]
       - type: heading
         level: 3

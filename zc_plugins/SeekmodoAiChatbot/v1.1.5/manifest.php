@@ -14,7 +14,7 @@ return [
     'pluginAuthor' => 'Numinix / Seekmodo',
     'pluginId' => 0, // Bundled component; no separate zen-cart.com listing.
     'zcVersions' => ['v210', 'v211', 'v221', 'v222', 'v223'],
-    'changelog' => 'v1.1.5 (2026-12-22): Public and admin input parsing is scalar-only so hostile array values cannot write PHP warnings, and shopper-facing chat failures no longer expose exception text or context.',
+    'changelog' => 'v1.1.5 (2026-12-24): Public and admin input parsing is scalar-only so hostile array values cannot write PHP warnings, and shopper-facing chat failures no longer expose exception text or context.',
     'github_repo' => 'https://github.com/numinix/seekmodo-zen-cart-connector',
     'pluginGroups' => [],
 ];
