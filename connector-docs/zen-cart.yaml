@@ -41,7 +41,7 @@ sections:
       - type: callout
         variant: info
         title: Plugins Library trust boundary
-        text: "This build keeps its runtime code inside <code>zc_plugins</code>. It makes no core-file edits, copies no endpoint files into the catalog/admin/email roots, writes no system cron or <code>.well-known</code> files, contains no self-updater, and does not pull remote settings into the store. Connector behavior is controlled by merchant-local Zen Cart configuration."
+        text: "This build keeps its runtime code inside <code>zc_plugins</code>. It makes no core-file edits, copies no endpoint files into the catalog/admin/email roots, writes no system cron or <code>.well-known</code> files, contains no self-updater that downloads replacement code, and does not pull remote settings into the store. Connector behavior is controlled by merchant-local Zen Cart configuration. An off-by-default managed-deployment setting can activate plugin versions already copied onto the server, but it never downloads or applies code by itself."
       - type: heading
         level: 3
         text: What the package contains
@@ -148,6 +148,7 @@ sections:
           - ["<code>NUMINIX_SEEKMODO_SHARED_SECRET</code>", "empty", "Per-store HMAC secret written by pairing. Treat as a secret."]
           - ["<code>NUMINIX_SEEKMODO_MODE</code>", "off", "off, active, shadow, or enforce. Local storefront routing mode."]
           - ["<code>NUMINIX_SEEKMODO_INDEXER_SCHEDULE</code>", "daily", "Local schedule label used for health display and optional merchant-managed cron."]
+          - ["<code>NUMINIX_SEEKMODO_AUTO_ACTIVATE</code>", "false", "Managed git/rsync deployments only: when explicitly true, activate connector/chatbot versions already copied onto the server through Zen Cart's scripted installer. Never downloads code."]
           - ["<code>NUMINIX_SEEKMODO_SEARCH_TIMEOUT_MS</code>", "1500", "Hot-path service timeout before native fallback."]
           - ["<code>NUMINIX_SEEKMODO_INDEX_TIMEOUT_MS</code>", "30000", "Bulk catalog index timeout."]
       - type: heading
@@ -216,7 +217,7 @@ sections:
           - title: Download the complete new package
             body: "Use the new Zen Cart Plugins Library release or the signed seekmodo.com release. The plugin does not update itself in the background."
           - title: Copy the new version onto the store
-            body: "Unzip the package and copy the new versioned directories into the store's <code>zc_plugins</code> directory, then open <strong>Modules → Plugin Manager</strong> and use the normal upgrade action for Seekmodo and then Seekmodo AI Chatbot when both are installed."
+            body: "Unzip the package and copy the new versioned directories into the store's <code>zc_plugins</code> directory, then open <strong>Modules → Plugin Manager</strong> and use the normal upgrade action for Seekmodo and then Seekmodo AI Chatbot when both are installed. Managed git/rsync deployments may instead explicitly enable <code>NUMINIX_SEEKMODO_AUTO_ACTIVATE</code>; then already-local versions are activated through the same scripted installer without any download or background self-update. The first v1.4.1 rollout still requires one manual Plugin Manager upgrade because older active versions do not contain the activator. Managed deploys must keep the currently active version tree alongside the new tree until activation completes."
           - title: Let legacy cleanup run
             body: "Upgrades from pre-v1.3.115 remove marker-verified legacy endpoint copies, email-template copies, dashboard core edits, cron files, and .well-known artifacts created by old installers. Merchant-replaced or unknown files are left untouched."
           - title: Review local settings and cron

@@ -23,6 +23,44 @@ self-updates. Upgrades are always merchant-initiated through Zen
 Cart's own Plugin Manager after the new files are copied onto the
 store.
 
+### Managed git-synced deployments (v1.4.1+)
+
+The default remains the merchant-initiated Plugin Manager path above.
+A host or agency that deploys the store itself with git/rsync can
+explicitly set `NUMINIX_SEEKMODO_AUTO_ACTIVATE=true` in the store's
+Zen Cart configuration. Only then, when a newer connector or bundled
+chatbot version is already present on disk, the connector activates it
+through the same scripted installer Plugin Manager uses. It does not
+download code, poll a release manifest, or activate anything that was
+not already deployed in `zc_plugins`; the file deploy remains the
+approval boundary. Merchants installing the Plugins Library zip should
+leave this setting `false`.
+
+**One-time bootstrap:** the activator runs from the currently active
+connector code, so a store upgrading from v1.4.0 or older cannot use it
+to activate v1.4.1 itself. Activate v1.4.1 once through Plugin Manager.
+Because the Seekmodo configuration group is hidden from the admin menu,
+the managed operator can then enable future managed activation directly
+in the store database:
+
+```sql
+UPDATE configuration
+   SET configuration_value = 'true'
+ WHERE configuration_key = 'NUMINIX_SEEKMODO_AUTO_ACTIVATE';
+```
+
+(Adjust the table name when the store uses a `DB_PREFIX`.)
+
+After that one-time bootstrap, copying a newer versioned tree into
+`zc_plugins` is sufficient; normal storefront traffic activates at most
+one due plugin per request (connector first, then the bundled chatbot).
+Managed deployments must add the new tree **alongside** the currently
+active tree. Do not let rsync/git delete the active version before
+activation: Zen Cart loads the activator from that active tree, so
+deleting it first recreates the same activation deadlock. Prune the
+previous version only after Plugin Manager or `plugin_control` shows
+the new version active.
+
 1. **Download** the new zip + sha256 sidecar from
    `seekmodo.com/plugins/` (or the Zen Cart Plugins Library listing).
    Verify with `sha256sum -c`.

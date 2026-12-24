@@ -25,13 +25,13 @@ function checkWebGuard(bool $ok, string $label): void
 }
 
 $connectorEndpoints = [
-    'zc_plugins/Seekmodo/v1.4.0/catalog/numinix_seekmodo_click.php',
-    'zc_plugins/Seekmodo/v1.4.0/catalog/numinix_seekmodo_forget_me.php',
-    'zc_plugins/Seekmodo/v1.4.0/catalog/numinix_seekmodo_index_trigger.php',
-    'zc_plugins/Seekmodo/v1.4.0/catalog/numinix_seekmodo_pair_callback.php',
-    'zc_plugins/Seekmodo/v1.4.0/catalog/numinix_seekmodo_recommend.php',
-    'zc_plugins/Seekmodo/v1.4.0/catalog/numinix_seekmodo_suggest.php',
-    'zc_plugins/Seekmodo/v1.4.0/catalog/v1/suggest.php',
+    'zc_plugins/Seekmodo/v1.4.1/catalog/numinix_seekmodo_click.php',
+    'zc_plugins/Seekmodo/v1.4.1/catalog/numinix_seekmodo_forget_me.php',
+    'zc_plugins/Seekmodo/v1.4.1/catalog/numinix_seekmodo_index_trigger.php',
+    'zc_plugins/Seekmodo/v1.4.1/catalog/numinix_seekmodo_pair_callback.php',
+    'zc_plugins/Seekmodo/v1.4.1/catalog/numinix_seekmodo_recommend.php',
+    'zc_plugins/Seekmodo/v1.4.1/catalog/numinix_seekmodo_suggest.php',
+    'zc_plugins/Seekmodo/v1.4.1/catalog/v1/suggest.php',
 ];
 $chatbotEndpoints = [
     'zc_plugins/SeekmodoAiChatbot/v1.1.5/catalog/seekmodo_ai_chat.php',
@@ -39,10 +39,10 @@ $chatbotEndpoints = [
     'zc_plugins/SeekmodoAiChatbot/v1.1.5/catalog/seekmodo_ai_chatbot_portal_token.php',
 ];
 $cliScripts = [
-    'zc_plugins/Seekmodo/v1.4.0/catalog/numinix_seekmodo_push_catalog.php',
-    'zc_plugins/Seekmodo/v1.4.0/catalog/numinix_seekmodo_push_restock.php',
-    'zc_plugins/Seekmodo/v1.4.0/catalog/numinix_seekmodo_index_delta.php',
-    'zc_plugins/Seekmodo/v1.4.0/catalog/tools/render_indexer_cron.php',
+    'zc_plugins/Seekmodo/v1.4.1/catalog/numinix_seekmodo_push_catalog.php',
+    'zc_plugins/Seekmodo/v1.4.1/catalog/numinix_seekmodo_push_restock.php',
+    'zc_plugins/Seekmodo/v1.4.1/catalog/numinix_seekmodo_index_delta.php',
+    'zc_plugins/Seekmodo/v1.4.1/catalog/tools/render_indexer_cron.php',
     'zc_plugins/SeekmodoAiChatbot/v1.1.5/tools/auto_archive_chats.php',
     'zc_plugins/SeekmodoAiChatbot/v1.1.5/tools/compile_kb.php',
     'zc_plugins/SeekmodoAiChatbot/v1.1.5/tools/poll_inbound_mail.php',

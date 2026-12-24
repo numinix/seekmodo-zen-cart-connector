@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+## v1.4.1 — 2026-12-24
+
+Bundles **Seekmodo AI Chatbot v1.1.5**.
+
+### Added
+
+- **Managed git-synced storefronts can opt into automatic activation of already-local plugin versions.** Zen Cart normally requires a Plugin Manager click before a newly copied `zc_plugins/Seekmodo/vX.Y.Z` tree becomes active. Merchant-uploaded installs keep that default; when `NUMINIX_SEEKMODO_AUTO_ACTIVATE` is explicitly enabled, the connector detects the newest connector or bundled-chatbot tree already present on disk and activates one due plugin per request through the same scripted-installer path Plugin Manager uses. Activation is serialized with a database lock, re-checks `plugin_control` after the lock, seeds Zen Cart 2.2 scan metadata, and throttles installer failures instead of retrying on every page load. This closes the durable gap for managed storefronts whose git/rsync deploy updates plugin files without an admin click. The first v1.4.1 rollout still requires one manual Plugin Manager upgrade because older active versions do not contain the activator; after that bootstrap, later managed deployments can activate automatically as long as the currently active version tree remains on disk until activation completes.
+
 ## v1.4.0 — 2026-12-24
 
 Bundles **Seekmodo AI Chatbot v1.1.5**.

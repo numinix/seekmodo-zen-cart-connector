@@ -112,7 +112,7 @@ jobs:
               php -l "$file" || true
               failures=$((failures + 1))
             fi
-          done < <(git ls-files 'zc_plugins/Seekmodo/v1.4.0/*.php' 'zc_plugins/SeekmodoAiChatbot/v1.1.5/*.php')
+          done < <(git ls-files 'zc_plugins/Seekmodo/v1.4.1/*.php' 'zc_plugins/SeekmodoAiChatbot/v1.1.5/*.php')
           echo "linted=$count failures=$failures"
           test "$count" -gt 0
           test "$failures" -eq 0
@@ -146,6 +146,7 @@ jobs:
       - name: Run trust-boundary and endpoint hardening regressions
         run: |
           php tests/test_plugin_library_trust_boundary.php
+          php tests/test_plugin_auto_activation.php
           php tests/test_apcu_installation_scope.php
           php tests/test_plugins_library_rejection_regressions.php
           php tests/test_public_endpoint_hardening.php
