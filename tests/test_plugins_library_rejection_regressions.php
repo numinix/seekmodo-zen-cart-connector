@@ -74,6 +74,33 @@ require_once $chatbotRoot . '/admin/includes/seekmodo_ai_chatbot_library.php';
 rejectionCheck(seekmodo_ai_chatbot_input_scalar(['probe' => ['array']], 'probe', 'fallback') === 'fallback', 'chatbot scalar helper treats array input as fallback');
 rejectionCheck(seekmodo_ai_chatbot_input_int(['probe' => ['array']], 'probe', 7) === 7, 'chatbot integer helper treats array input as fallback');
 
+// Visitor-driven promotion counters are runtime cache state, not log writes.
+$promotionTestRoot = sys_get_temp_dir() . '/sm237-promotion-' . bin2hex(random_bytes(4));
+if (!mkdir($promotionTestRoot, 0775, true) && !is_dir($promotionTestRoot)) {
+    rejectionCheck(false, 'promotion fallback test root can be created');
+} else {
+    define('DIR_FS_CATALOG', $promotionTestRoot);
+    require_once $connectorRoot . '/catalog/includes/library/Numinix/Seekmodo/PromotionStore.php';
+    $promotionStore = new \Numinix\Seekmodo\PromotionStore(false);
+    $promotionStore->recordObservation(true);
+    $promotionStore->recordObservation(false);
+    $promotionCounters = $promotionStore->counters();
+    $promotionCacheObserved = $promotionTestRoot . '/cache/numinix_seekmodo/.numinix_seekmodo_promotion_observed';
+    $promotionLogObserved = $promotionTestRoot . '/logs/.numinix_seekmodo_promotion_observed';
+    rejectionCheck(is_file($promotionCacheObserved), 'APCu-less promotion counters are written under connector cache');
+    rejectionCheck(!file_exists($promotionLogObserved), 'APCu-less promotion counters never write into Zen Cart logs');
+    rejectionCheck(strpos((string) file_get_contents($connectorRoot . '/catalog/includes/library/Numinix/Seekmodo/PromotionStore.php'), 'sys_get_temp_dir') === false, 'APCu-less promotion counters do not use shared system temp state');
+    rejectionCheck(($promotionCounters['observed'] ?? 0) === 2 && ($promotionCounters['errors'] ?? 0) === 1, 'APCu-less promotion counters still record observations and failures');
+    foreach (['/.numinix_seekmodo_promotion_observed', '/.numinix_seekmodo_promotion_errors'] as $suffix) {
+        if (is_file($promotionTestRoot . '/cache/numinix_seekmodo' . $suffix)) {
+            unlink($promotionTestRoot . '/cache/numinix_seekmodo' . $suffix);
+        }
+    }
+    @rmdir($promotionTestRoot . '/cache/numinix_seekmodo');
+    @rmdir($promotionTestRoot . '/cache');
+    @rmdir($promotionTestRoot);
+}
+
 $presanitize = (string) file_get_contents($connectorRoot . '/catalog/includes/init_includes/init_numinix_seekmodo_endpoint_presanitize.php');
 rejectionCheck(strpos($presanitize, 'is_scalar($___seekmodoEndpointRaw)') !== false, 'endpoint presanitize rejects array endpoint names before casting');
 $endpointInit = (string) file_get_contents($connectorRoot . '/catalog/includes/init_includes/init_numinix_seekmodo_endpoints.php');
@@ -177,7 +204,7 @@ $chatbotChangelog = (string) file_get_contents($chatbotRoot . '/CHANGELOG.md');
 $connectorManifest = (string) file_get_contents($connectorRoot . '/manifest.php');
 $chatbotManifest = (string) file_get_contents($chatbotRoot . '/manifest.php');
 $releaseDate = '';
-if (preg_match('/^## v1\.4\.0 — (\d{4}-\d{2}-\d{2})$/m', $topChangelog, $dateMatch) === 1) {
+if (preg_match('/^## v1\.4\.0 — (\d{4}-\d{2}-\d{2})\r?$/m', $topChangelog, $dateMatch) === 1) {
     $releaseDate = $dateMatch[1];
 }
 rejectionCheck($releaseDate !== '', 'top-level changelog carries a dated v1.4.0 release entry');
