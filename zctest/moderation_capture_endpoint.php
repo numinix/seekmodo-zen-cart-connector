@@ -174,10 +174,58 @@ if (isset($_GET['token'])) {
         $db->close();
     }
 
+    $apcuAction = null;
+    if (isset($_GET['poison_apcu']) || isset($_GET['unpoison_apcu'])) {
+        $poison = isset($_GET['poison_apcu']);
+        $available = function_exists('apcu_store')
+            && (bool) ini_get('apc.enabled')
+            && (!function_exists('apcu_enabled') || apcu_enabled());
+        $apcuAction = [
+            'available' => $available,
+            'action' => $poison ? 'poison' : 'unpoison',
+            'written' => [],
+            'deleted' => [],
+        ];
+        // These are the pre-v1.4.0 fixed global keys. Writing them in this
+        // fixture is indistinguishable from another storefront in the same
+        // PHP-FPM pool writing them. The shipping connector must ignore the
+        // unscoped slots and use installation-local keys instead.
+        $legacyValues = [
+            'numinix.seekmodo.gateway_outage' => 1,
+            'numinix.seekmodo.circuit' => [
+                'failures' => 99,
+                'opened_at' => time(),
+                'window_started_at' => time(),
+            ],
+            'numinix.seekmodo.subscription_state' => 'cancelled',
+            'numinix.seekmodo.over_quota' => '{"code":"trial_expired"}',
+            'numinix.seekmodo.first_push_at' => (string) time(),
+            'numinix.seekmodo.promotion.observed' => 9999,
+            'numinix.seekmodo.promotion.errors' => 9999,
+            'numinix.seekmodo.promotion.first_seen' => time(),
+            'numinix.seekmodo.promotion.window' => 9999,
+            'numinix.seekmodo.promotion.window_at' => time(),
+            'numinix.seekmodo.rerank_reindex_check' => time(),
+            'numinix.seekmodo.indexer_push_at' => time(),
+        ];
+        if ($available) {
+            foreach ($legacyValues as $legacyKey => $legacyValue) {
+                if ($poison) {
+                    if (@apcu_store($legacyKey, $legacyValue, 600)) {
+                        $apcuAction['written'][] = $legacyKey;
+                    }
+                } elseif (function_exists('apcu_delete') && @apcu_delete($legacyKey)) {
+                    $apcuAction['deleted'][] = $legacyKey;
+                }
+            }
+        }
+    }
+
     zctest_sm_json([
         'ok' => true,
         'mode' => trim((string) file_get_contents($stateDir . '/mode')),
         'config' => $config,
+        'apcu' => $apcuAction,
         'fixture' => zctest_sm_read_fixture_meta($stateDir),
         'captures' => zctest_sm_read_captures($stateDir),
         'logs' => isset($_GET['logs']) ? zctest_sm_scan_logs(__DIR__) : null,

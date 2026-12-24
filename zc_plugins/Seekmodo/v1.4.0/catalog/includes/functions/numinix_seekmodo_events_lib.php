@@ -293,17 +293,17 @@ if (!function_exists('_numinix_seekmodo_claim_add_to_cart_telemetry')) {
         if ($sessionId === '') {
             $sessionId = 'anon';
         }
-        $productKey = 'seekmodo_zc_atc_sp_' . md5($sessionId . ':' . $productsId);
+        $productKey = numinix_seekmodo_installation_cache_key('seekmodo_zc_atc_sp_' . md5($sessionId . ':' . $productsId));
         if (!_numinix_seekmodo_atc_rate_store($productKey, 900)) {
             return false;
         }
-        $sessionKey = 'seekmodo_zc_atc_sess_' . md5($sessionId);
+        $sessionKey = numinix_seekmodo_installation_cache_key('seekmodo_zc_atc_sess_' . md5($sessionId));
         if (!_numinix_seekmodo_atc_rate_increment($sessionKey, 86400, 30)) {
             return false;
         }
         $ip = trim($ip);
         if ($ip !== '') {
-            $ipKey = 'seekmodo_zc_atc_ip_' . md5($ip);
+            $ipKey = numinix_seekmodo_installation_cache_key('seekmodo_zc_atc_ip_' . md5($ip));
             if (!_numinix_seekmodo_atc_rate_increment($ipKey, 3600, 120)) {
                 return false;
             }

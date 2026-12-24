@@ -142,8 +142,8 @@ if (!function_exists('numinix_seekmodo_resolve_category_redirect')) {
 
         // Per-query memoization. Same query in two surfaces inside a
         // single request shouldn't hit the resolver twice.
-        $perQueryCacheKey = 'numinix_seekmodo_catredir:' . $tenantId
-            . ':' . $languageId . ':' . md5($normQ);
+        $perQueryCacheKey = numinix_seekmodo_installation_cache_key('numinix_seekmodo_catredir:' . $tenantId
+            . ':' . $languageId . ':' . md5($normQ));
         if (function_exists('apcu_fetch')) {
             $hit = false;
             $cached = apcu_fetch($perQueryCacheKey, $hit);
@@ -330,7 +330,7 @@ if (!function_exists('_numinix_seekmodo_load_active_categories')) {
      */
     function _numinix_seekmodo_load_active_categories(int $languageId, string $tenantId): array
     {
-        $cacheKey = 'numinix_seekmodo_catlist:' . $tenantId . ':' . $languageId;
+        $cacheKey = numinix_seekmodo_installation_cache_key('numinix_seekmodo_catlist:' . $tenantId . ':' . $languageId);
         if (function_exists('apcu_fetch')) {
             $hit = false;
             $cached = apcu_fetch($cacheKey, $hit);

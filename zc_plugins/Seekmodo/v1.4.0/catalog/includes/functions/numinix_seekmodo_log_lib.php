@@ -16,6 +16,34 @@
  *    shadow tenant cannot fill the disk again.
  */
 
+if (!function_exists('numinix_seekmodo_installation_cache_key')) {
+    /**
+     * Installation-local APCu/cache key. APCu memory can be shared by
+     * multiple vhosts in one PHP-FPM pool, so connector-owned runtime
+     * state must never use a fixed global key.
+     */
+    function numinix_seekmodo_installation_cache_key(string $base): string
+    {
+        if (!class_exists('Numinix\Seekmodo\InstallationScope')) {
+            $scopeFile = __DIR__ . '/../library/Numinix/Seekmodo/InstallationScope.php';
+            if (is_file($scopeFile)) {
+                require_once $scopeFile;
+            }
+        }
+        if (class_exists('Numinix\Seekmodo\InstallationScope')) {
+            return \Numinix\Seekmodo\InstallationScope::key($base);
+        }
+        // Defensive fallback for incomplete manual file copies: still keep
+        // the key local to this catalog/database rather than global to the pool.
+        $catalog = defined('DIR_FS_CATALOG') ? (string) constant('DIR_FS_CATALOG') : __DIR__;
+        $identity = $catalog . '|'
+            . (defined('DB_SERVER') ? (string) constant('DB_SERVER') : '') . '|'
+            . (defined('DB_DATABASE') ? (string) constant('DB_DATABASE') : '') . '|'
+            . (defined('DB_PREFIX') ? (string) constant('DB_PREFIX') : '');
+        return $base . '.' . substr(hash('sha256', $identity), 0, 32);
+    }
+}
+
 if (!function_exists('numinix_seekmodo_stderr')) {
     /**
      * Write to STDERR without assuming the constant exists (CGI-safe).

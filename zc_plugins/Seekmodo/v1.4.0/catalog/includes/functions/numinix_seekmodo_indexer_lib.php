@@ -205,7 +205,7 @@ if (!function_exists('_numinix_seekmodo_indexer_request_first_run_if_needed')) {
         if (!isset($db) || !is_object($db)) {
             return;
         }
-        $apcuKey = 'numinix.seekmodo.rerank_reindex_check';
+        $apcuKey = numinix_seekmodo_installation_cache_key('numinix.seekmodo.rerank_reindex_check');
         if (function_exists('apcu_fetch')) {
             $last = (int) apcu_fetch($apcuKey);
             // Once we've decided per FPM worker that the marker is
@@ -284,7 +284,7 @@ if (!function_exists('_numinix_seekmodo_indexer_push_snapshot')) {
      */
     function _numinix_seekmodo_indexer_push_snapshot(): void
     {
-        $key = 'numinix.seekmodo.indexer_push_at';
+        $key = numinix_seekmodo_installation_cache_key('numinix.seekmodo.indexer_push_at');
         if (function_exists('apcu_fetch')) {
             $last = (int) apcu_fetch($key);
             if ($last > 0 && (time() - $last) < 300) {

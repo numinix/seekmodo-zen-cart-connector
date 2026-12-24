@@ -2,6 +2,8 @@
 
 namespace Numinix\Seekmodo;
 
+require_once __DIR__ . '/InstallationScope.php';
+
 /**
  * Persistent + hot store for Seekmodo auto-promotion state.
  *
@@ -43,6 +45,11 @@ final class PromotionStore
 
     private bool $apcuAvailable;
 
+    private function apcuKey(string $base): string
+    {
+        return InstallationScope::key($base);
+    }
+
     public function __construct(?bool $apcuAvailable = null)
     {
         $this->apcuAvailable = $apcuAvailable ?? (function_exists('apcu_enabled') && apcu_enabled());
@@ -52,12 +59,12 @@ final class PromotionStore
     {
         $now = time();
         if ($this->apcuAvailable) {
-            apcu_inc(self::KEY_OBSERVED, 1);
-            if (apcu_fetch(self::KEY_FIRST_SEEN) === false) {
-                apcu_store(self::KEY_FIRST_SEEN, $now);
+            apcu_inc($this->apcuKey(self::KEY_OBSERVED), 1);
+            if (apcu_fetch($this->apcuKey(self::KEY_FIRST_SEEN)) === false) {
+                apcu_store($this->apcuKey(self::KEY_FIRST_SEEN), $now);
             }
             if (!$ok) {
-                apcu_inc(self::KEY_ERRORS, 1);
+                apcu_inc($this->apcuKey(self::KEY_ERRORS), 1);
                 $this->bumpWindow($now);
             }
             return;
@@ -84,16 +91,16 @@ final class PromotionStore
                 'first_seen_age_s' => 0,
             ];
         }
-        $observed = (int)(apcu_fetch(self::KEY_OBSERVED) ?: 0);
-        $errors = (int)(apcu_fetch(self::KEY_ERRORS) ?: 0);
-        $first = (int)(apcu_fetch(self::KEY_FIRST_SEEN) ?: 0);
-        $window = (int)(apcu_fetch(self::KEY_WINDOW) ?: 0);
-        $windowAt = (int)(apcu_fetch(self::KEY_WINDOW_AT) ?: 0);
+        $observed = (int)(apcu_fetch($this->apcuKey(self::KEY_OBSERVED)) ?: 0);
+        $errors = (int)(apcu_fetch($this->apcuKey(self::KEY_ERRORS)) ?: 0);
+        $first = (int)(apcu_fetch($this->apcuKey(self::KEY_FIRST_SEEN)) ?: 0);
+        $window = (int)(apcu_fetch($this->apcuKey(self::KEY_WINDOW)) ?: 0);
+        $windowAt = (int)(apcu_fetch($this->apcuKey(self::KEY_WINDOW_AT)) ?: 0);
         $now = time();
         // Roll the window if it's older than WINDOW_SECONDS.
         if ($windowAt > 0 && ($now - $windowAt) > self::WINDOW_SECONDS) {
-            apcu_store(self::KEY_WINDOW, 0);
-            apcu_store(self::KEY_WINDOW_AT, $now);
+            apcu_store($this->apcuKey(self::KEY_WINDOW), 0);
+            apcu_store($this->apcuKey(self::KEY_WINDOW_AT), $now);
             $window = 0;
         }
         return [
@@ -112,11 +119,11 @@ final class PromotionStore
     public function resetCounters(): void
     {
         if ($this->apcuAvailable) {
-            apcu_store(self::KEY_OBSERVED, 0);
-            apcu_store(self::KEY_ERRORS, 0);
-            apcu_store(self::KEY_WINDOW, 0);
-            apcu_store(self::KEY_WINDOW_AT, time());
-            apcu_store(self::KEY_FIRST_SEEN, time());
+            apcu_store($this->apcuKey(self::KEY_OBSERVED), 0);
+            apcu_store($this->apcuKey(self::KEY_ERRORS), 0);
+            apcu_store($this->apcuKey(self::KEY_WINDOW), 0);
+            apcu_store($this->apcuKey(self::KEY_WINDOW_AT), time());
+            apcu_store($this->apcuKey(self::KEY_FIRST_SEEN), time());
         } else {
             $this->fileFallbackReset(self::KEY_OBSERVED);
             $this->fileFallbackReset(self::KEY_ERRORS);
@@ -181,13 +188,13 @@ final class PromotionStore
 
     private function bumpWindow(int $now): void
     {
-        $windowAt = (int)(apcu_fetch(self::KEY_WINDOW_AT) ?: 0);
+        $windowAt = (int)(apcu_fetch($this->apcuKey(self::KEY_WINDOW_AT)) ?: 0);
         if ($windowAt === 0 || ($now - $windowAt) > self::WINDOW_SECONDS) {
-            apcu_store(self::KEY_WINDOW_AT, $now);
-            apcu_store(self::KEY_WINDOW, 1);
+            apcu_store($this->apcuKey(self::KEY_WINDOW_AT), $now);
+            apcu_store($this->apcuKey(self::KEY_WINDOW), 1);
             return;
         }
-        apcu_inc(self::KEY_WINDOW, 1);
+        apcu_inc($this->apcuKey(self::KEY_WINDOW), 1);
     }
 
     private function configValue(string $key): string

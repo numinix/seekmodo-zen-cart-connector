@@ -3,6 +3,8 @@ declare(strict_types=1);
 
 namespace Numinix\Seekmodo;
 
+require_once __DIR__ . '/InstallationScope.php';
+
 /**
  * M5 plugin pairing helper.
  *
@@ -45,6 +47,11 @@ final class Pairing
      */
     public const FIRST_PUSH_THROTTLE_KEY = 'numinix.seekmodo.first_push_at';
     public const FIRST_PUSH_THROTTLE_S = 21600; // 6h
+
+    private static function firstPushThrottleKey(): string
+    {
+        return InstallationScope::key(self::FIRST_PUSH_THROTTLE_KEY);
+    }
 
     /**
      * Generate and persist a fresh install_token. Returns the
@@ -249,7 +256,7 @@ final class Pairing
             return true;
         }
         $ok = false;
-        $stamp = @\apcu_fetch(self::FIRST_PUSH_THROTTLE_KEY, $ok);
+        $stamp = @\apcu_fetch(self::firstPushThrottleKey(), $ok);
         if ($ok && is_numeric($stamp) && (time() - (int) $stamp) < self::FIRST_PUSH_THROTTLE_S) {
             return false;
         }
@@ -269,7 +276,7 @@ final class Pairing
     public static function request_catalog_push(bool $force = false): array
     {
         if ($force && function_exists('apcu_delete')) {
-            @\apcu_delete(self::FIRST_PUSH_THROTTLE_KEY);
+            @\apcu_delete(self::firstPushThrottleKey());
         }
         if (!$force && !self::should_fork_initial_push()) {
             return [
@@ -309,7 +316,7 @@ final class Pairing
         $res = self::fork_cli_script('numinix_seekmodo_push_catalog.php', ['--ack-quota']);
         if ($res['forked'] && function_exists('apcu_store')) {
             // Stamp the throttle marker. Best-effort.
-            @\apcu_store(self::FIRST_PUSH_THROTTLE_KEY, (string) time(), self::FIRST_PUSH_THROTTLE_S);
+            @\apcu_store(self::firstPushThrottleKey(), (string) time(), self::FIRST_PUSH_THROTTLE_S);
         }
         return $res;
     }
