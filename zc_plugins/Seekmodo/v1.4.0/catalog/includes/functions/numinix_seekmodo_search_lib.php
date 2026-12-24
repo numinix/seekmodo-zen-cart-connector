@@ -794,7 +794,7 @@ if (!function_exists('numinix_seekmodo_run_search')) {
                     ? numinix_seekmodo_stock_policy_current()
                     : 'demote_unpurchasable',
             ];
-            $cacheKey = 'sm_search_v5:' . $tenant . ':' . sha1(json_encode($keyParts, JSON_UNESCAPED_UNICODE));
+            $cacheKey = numinix_seekmodo_installation_cache_key('sm_search_v5:' . $tenant . ':' . sha1(json_encode($keyParts, JSON_UNESCAPED_UNICODE)));
             if ($useCacheRead) {
                 $cached = _numinix_seekmodo_search_cache_get($cacheKey, $cacheTtlS, $cacheBackend);
                 if (is_array($cached) && isset($cached['result']) && is_array($cached['result'])) {

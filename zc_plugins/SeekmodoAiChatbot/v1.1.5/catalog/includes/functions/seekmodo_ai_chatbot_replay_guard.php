@@ -7,11 +7,30 @@
  * not accumulate indefinitely.
  */
 
+if (!function_exists('seekmodo_ai_chatbot_installation_cache_key')) {
+    /**
+     * Installation-local APCu/cache key. PHP-FPM pools can share APCu across
+     * storefront vhosts, so replay claims must not be fixed global keys. The
+     * tenant/shared secret is deliberately excluded: catalog path plus the
+     * database identity is stable through pairing and does not expose secrets.
+     */
+    function seekmodo_ai_chatbot_installation_cache_key(string $base): string
+    {
+        $catalog = defined('DIR_FS_CATALOG') && is_string(DIR_FS_CATALOG) && DIR_FS_CATALOG !== ''
+            ? rtrim(str_replace(chr(92), '/', (string) DIR_FS_CATALOG), '/')
+            : __FILE__;
+        $identity = $catalog . '|'
+            . (defined('DB_DATABASE') ? (string) constant('DB_DATABASE') : '') . '|'
+            . (defined('DB_PREFIX') ? (string) constant('DB_PREFIX') : '');
+        return $base . '.' . substr(hash('sha256', $identity), 0, 32);
+    }
+}
+
 if (!function_exists('seekmodo_ai_chatbot_replay_cache_file')) {
     function seekmodo_ai_chatbot_replay_cache_file(): string
     {
         $base = defined('DIR_FS_CATALOG') && is_string(DIR_FS_CATALOG) && DIR_FS_CATALOG !== ''
-            ? rtrim(str_replace('\\', '/', (string) DIR_FS_CATALOG), '/') . '/cache'
+            ? rtrim(str_replace(chr(92), '/', (string) DIR_FS_CATALOG), '/') . '/cache'
             : rtrim(str_replace('\\', '/', sys_get_temp_dir()), '/');
         return $base . '/seekmodo_ai_chatbot/inbox_replay.json';
     }
@@ -27,7 +46,7 @@ if (!function_exists('seekmodo_ai_chatbot_replay_claim')) {
         if ($key === '') {
             return false;
         }
-        $cacheKey = 'sm_ai_inbox_replay_' . hash('sha256', $key);
+        $cacheKey = seekmodo_ai_chatbot_installation_cache_key('sm_ai_inbox_replay_' . hash('sha256', $key));
         if (function_exists('apcu_enabled') && apcu_enabled() && function_exists('apcu_add')) {
             return (bool) apcu_add($cacheKey, 1, max(30, $ttlSeconds));
         }

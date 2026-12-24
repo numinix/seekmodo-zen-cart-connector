@@ -3,6 +3,8 @@ declare(strict_types=1);
 
 namespace Numinix\Seekmodo;
 
+require_once __DIR__ . '/InstallationScope.php';
+
 /**
  * v1.3.113 — Seekmodo-scheduled catalog pushes, so stores need no cron.
  *
@@ -171,7 +173,7 @@ final class IndexTrigger
         if ($key === '') {
             return 'error';
         }
-        $cacheKey = 'seekmodo_index_trigger_replay_' . hash('sha256', $key);
+        $cacheKey = InstallationScope::key('seekmodo_index_trigger_replay_' . hash('sha256', $key));
         if (function_exists('apcu_enabled') && apcu_enabled() && function_exists('apcu_add')) {
             if ((bool) apcu_add($cacheKey, 1, max(30, $ttlSeconds))) {
                 return 'claimed';
@@ -235,7 +237,7 @@ final class IndexTrigger
     /** Release a pre-fork claim when the fork itself could not start. */
     private static function releaseReplay(string $key): void
     {
-        $cacheKey = 'seekmodo_index_trigger_replay_' . hash('sha256', $key);
+        $cacheKey = InstallationScope::key('seekmodo_index_trigger_replay_' . hash('sha256', $key));
         if (function_exists('apcu_enabled') && apcu_enabled() && function_exists('apcu_delete')) {
             @apcu_delete($cacheKey);
             return;

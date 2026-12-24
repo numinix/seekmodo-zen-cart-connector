@@ -183,6 +183,19 @@ expected_native = list(fixture.get("native") or ["beta", "zeta", "alpha"])
 expected_relevance = list(fixture.get("relevance") or ["zeta", "alpha", "beta"])
 expected_disp = fixture.get("disp_order") or {}
 
+# --- Shared-php-fpm regression: legacy global APCu state must be ignored --
+# Another fixture/storefront in this same cPanel pool may have written the
+# pre-v1.4.0 fixed keys. Poison those exact slots for the whole flow. If the
+# connector still reads them, the next mode=off/enforce assertions lose all
+# gateway traffic just as the zc210 cells did after the zc211 HTTP-500 probe.
+poisoned = capture(poison_apcu="1").get("apcu") or {}
+if poisoned.get("available"):
+    written = set(poisoned.get("written") or [])
+    check("numinix.seekmodo.gateway_outage" in written, "shared APCu poison: legacy outage key written")
+    check("numinix.seekmodo.circuit" in written, "shared APCu poison: legacy circuit key written")
+else:
+    print("SKIP: APCu is unavailable in this PHP cell; legacy-key poison probe not applicable")
+
 # --- Defect 5: mode=off must leave native search untouched ----------------
 capture(set_mode="off", mode="ok", clear="1")
 response = serp(keyword)
@@ -293,7 +306,9 @@ check(after_logs == before_logs, "hostile paired inputs add no PHP log entries",
 
 # Leave the fixture in the moderator's off-state posture for any later
 # generic page sweeps; the cell is destroyed immediately after this stage.
-capture(set_mode="off", mode="ok")
+# Also remove the exact legacy poison keys so a broken future connector does
+# not turn this diagnostic into confusing cross-cell fallout.
+capture(set_mode="off", mode="ok", unpoison_apcu="1")
 
 print(f"\n{'OK' if failures == 0 else 'FAILED'}: {failures} failure(s)")
 sys.exit(1 if failures else 0)

@@ -1,4 +1,8 @@
 <?php
+
+if (!function_exists('numinix_seekmodo_installation_cache_key')) {
+    require_once __DIR__ . '/numinix_seekmodo_log_lib.php';
+}
 /**
  * Keyword merchandising redirect resolver for Zen Cart server 302 hooks.
  *
@@ -68,7 +72,7 @@ if (!function_exists('numinix_seekmodo_redirect_rules_cached')) {
      */
     function numinix_seekmodo_redirect_rules_cached(): array
     {
-        $cacheKey = 'sm_redirect_rules_v1';
+        $cacheKey = numinix_seekmodo_installation_cache_key('sm_redirect_rules_v1');
         if (function_exists('apcu_fetch') && ini_get('apc.enabled')) {
             $hit = apcu_fetch($cacheKey, $ok);
             if ($ok && is_array($hit)) {

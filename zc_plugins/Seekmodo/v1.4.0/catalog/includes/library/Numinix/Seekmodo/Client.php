@@ -14,6 +14,8 @@ if (!\function_exists('numinix_seekmodo_log_append')) {
 }
 
 
+require_once __DIR__ . '/InstallationScope.php';
+
 /**
  * Storefront client for the Seekmodo MCP gateway.
  *
@@ -102,6 +104,26 @@ class Client
     // 'over_quota' so the admin connect page can deep-link to billing.
     private const OVER_QUOTA_KEY = 'numinix.seekmodo.over_quota';
     private const OVER_QUOTA_TTL_S = 3600;
+
+    private static function circuitKey(): string
+    {
+        return InstallationScope::key(self::CIRCUIT_KEY);
+    }
+
+    private static function outageKey(): string
+    {
+        return InstallationScope::key(self::OUTAGE_KEY);
+    }
+
+    private static function subscriptionKey(): string
+    {
+        return InstallationScope::key(self::SUBSCRIPTION_KEY);
+    }
+
+    private static function overQuotaKey(): string
+    {
+        return InstallationScope::key(self::OVER_QUOTA_KEY);
+    }
 
     // Background settings/billing pulls are intentionally disabled in the
     // Plugins Library build; ordinary metered service responses clear or
@@ -309,23 +331,23 @@ class Client
         if ($this->isOriginOutage()) {
             return true;
         }
-        $state = $this->breaker->state(self::CIRCUIT_KEY, self::CIRCUIT_COOLDOWN_S);
+        $state = $this->breaker->state(self::circuitKey(), self::CIRCUIT_COOLDOWN_S);
         return !empty($state['open']);
     }
 
     public function markOriginOutage(): void
     {
         if (function_exists('apcu_store')) {
-            @apcu_store(self::OUTAGE_KEY, 1, self::OUTAGE_TTL_S);
+            @apcu_store(self::outageKey(), 1, self::OUTAGE_TTL_S);
         }
         // Also open the breaker so half-open probes stay coherent.
-        $this->breaker->record(self::CIRCUIT_KEY, false, 1, self::OUTAGE_TTL_S);
+        $this->breaker->record(self::circuitKey(), false, 1, self::OUTAGE_TTL_S);
     }
 
     public function clearOriginOutage(): void
     {
         if (function_exists('apcu_delete')) {
-            @apcu_delete(self::OUTAGE_KEY);
+            @apcu_delete(self::outageKey());
         }
     }
 
@@ -375,7 +397,7 @@ class Client
             return false;
         }
         $ok = false;
-        $v = @apcu_fetch(self::OUTAGE_KEY, $ok);
+        $v = @apcu_fetch(self::outageKey(), $ok);
         return $ok && (int) $v === 1;
     }
 
@@ -688,7 +710,7 @@ class Client
 
         $ch = curl_init($url);
         if ($ch === false) {
-            $this->breaker->record(self::CIRCUIT_KEY, false, self::CIRCUIT_THRESHOLD, self::CIRCUIT_COOLDOWN_S);
+            $this->breaker->record(self::circuitKey(), false, self::CIRCUIT_THRESHOLD, self::CIRCUIT_COOLDOWN_S);
             return null;
         }
         curl_setopt_array($ch, [
@@ -725,7 +747,7 @@ class Client
         // 4xx (except 429) is a caller error — bad payload, missing
         // tenant — we don't degrade the breaker for our own typo.
         if ($errNum !== 0 || $status === 0 || $status >= 500 || $status === 429) {
-            $this->breaker->record(self::CIRCUIT_KEY, false, self::CIRCUIT_THRESHOLD, self::CIRCUIT_COOLDOWN_S);
+            $this->breaker->record(self::circuitKey(), false, self::CIRCUIT_THRESHOLD, self::CIRCUIT_COOLDOWN_S);
             if (self::isOriginOutageFailure($errNum, $status)) {
                 $this->markOriginOutage();
             }
@@ -811,12 +833,12 @@ class Client
             return null;
         }
         if (!is_string($resp) || $resp === '') {
-            $this->breaker->record(self::CIRCUIT_KEY, false, self::CIRCUIT_THRESHOLD, self::CIRCUIT_COOLDOWN_S);
+            $this->breaker->record(self::circuitKey(), false, self::CIRCUIT_THRESHOLD, self::CIRCUIT_COOLDOWN_S);
             return null;
         }
         $decoded = json_decode($resp, true);
         if (!is_array($decoded)) {
-            $this->breaker->record(self::CIRCUIT_KEY, false, self::CIRCUIT_THRESHOLD, self::CIRCUIT_COOLDOWN_S);
+            $this->breaker->record(self::circuitKey(), false, self::CIRCUIT_THRESHOLD, self::CIRCUIT_COOLDOWN_S);
             return null;
         }
 
@@ -824,10 +846,10 @@ class Client
         // as failures for breaker purposes — the hot path budget
         // contract beats the HTTP status code.
         if ($elapsedMs > $timeoutMs * 2) {
-            $this->breaker->record(self::CIRCUIT_KEY, false, self::CIRCUIT_THRESHOLD, self::CIRCUIT_COOLDOWN_S);
+            $this->breaker->record(self::circuitKey(), false, self::CIRCUIT_THRESHOLD, self::CIRCUIT_COOLDOWN_S);
         } else {
             $this->clearOriginOutage();
-            $this->breaker->record(self::CIRCUIT_KEY, true, self::CIRCUIT_THRESHOLD, self::CIRCUIT_COOLDOWN_S);
+            $this->breaker->record(self::circuitKey(), true, self::CIRCUIT_THRESHOLD, self::CIRCUIT_COOLDOWN_S);
         }
         // Any 2xx clears the cancellation flag — if the gateway is
         // answering for our tenant, the subscription is back.
@@ -922,12 +944,12 @@ class Client
      */
     public static function readSubscriptionState(): string
     {
-        $cancelled = self::cacheGet(self::SUBSCRIPTION_KEY);
+        $cancelled = self::cacheGet(self::subscriptionKey());
         if (is_string($cancelled) && $cancelled === self::SUB_STATE_CANCELLED) {
             return self::SUB_STATE_CANCELLED;
         }
         // No cancellation; check the quota / trial_expired sticky.
-        $quota = self::cacheGet(self::OVER_QUOTA_KEY);
+        $quota = self::cacheGet(self::overQuotaKey());
         if (is_string($quota) && $quota !== '') {
             return self::SUB_STATE_OVER_QUOTA;
         }
@@ -987,7 +1009,7 @@ class Client
      */
     public static function clearCloudSuggestDenial(): void
     {
-        self::cacheDelete(self::OVER_QUOTA_KEY);
+        self::cacheDelete(self::overQuotaKey());
         // Episode-scoped dismiss: future unpaid/quota lapses must notify
         // again after cloud recovers (successful metered call).
         if (class_exists(BillingAdminNotice::class)) {
@@ -1007,7 +1029,7 @@ class Client
      */
     public static function readOverQuotaEnvelope(): ?array
     {
-        $val = self::cacheGet(self::OVER_QUOTA_KEY);
+        $val = self::cacheGet(self::overQuotaKey());
         if (!is_string($val) || $val === '') {
             return null;
         }
@@ -1017,7 +1039,7 @@ class Client
 
     private function markSubscriptionState(string $state): void
     {
-        self::cacheSet(self::SUBSCRIPTION_KEY, $state, self::SUBSCRIPTION_TTL_S);
+        self::cacheSet(self::subscriptionKey(), $state, self::SUBSCRIPTION_TTL_S);
     }
 
     /**
@@ -1068,7 +1090,7 @@ class Client
                 $ttl = max(60, min(self::OVER_QUOTA_TTL_S, $resetTs - time()));
             }
         }
-        self::cacheSet(self::OVER_QUOTA_KEY, $payload, $ttl);
+        self::cacheSet(self::overQuotaKey(), $payload, $ttl);
     }
 
     /** @return bool */

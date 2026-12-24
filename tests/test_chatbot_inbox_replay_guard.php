@@ -26,6 +26,13 @@ inbox_replay_check(is_string($src) && strpos($src, 'HTTP_X_SEEKMODO_SIGNATURE_V2
 inbox_replay_check(is_string($src) && strpos($src, '$tsHeader . "\\n" . $raw') !== false, 'endpoint signs timestamp plus raw body');
 inbox_replay_check(is_string($src) && strpos($src, 'seekmodo_ai_chatbot_replay_claim(') !== false, 'endpoint claims each accepted signature in the replay cache');
 
+$guardSrc = file_get_contents($guard);
+inbox_replay_check(is_string($guardSrc) && strpos($guardSrc, 'seekmodo_ai_chatbot_installation_cache_key(') !== false, 'replay claims use an installation-scoped cache key');
+inbox_replay_check(is_string($guardSrc) && strpos($guardSrc, 'DB_DATABASE') !== false && strpos($guardSrc, 'DB_PREFIX') !== false, 'chatbot installation scope includes database identity');
+inbox_replay_check(is_string($guardSrc) && strpos($guardSrc, 'apcu_add($cacheKey') !== false, 'APCu replay claims use the scoped cache key');
+$scopedReplayBase = seekmodo_ai_chatbot_installation_cache_key('sm_ai_inbox_replay_test');
+inbox_replay_check(preg_match('/^sm_ai_inbox_replay_test\.[a-f0-9]{32}$/', $scopedReplayBase) === 1, 'chatbot installation scope appends a 32-character hash');
+
 $key = 'test-' . bin2hex(random_bytes(8));
 inbox_replay_check(seekmodo_ai_chatbot_replay_claim($key, 60), 'first claim succeeds');
 inbox_replay_check(!seekmodo_ai_chatbot_replay_claim($key, 60), 'exact replay is rejected');
