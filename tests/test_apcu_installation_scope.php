@@ -127,6 +127,10 @@ scopeCheck(strpos($pairing, 'apcu_fetch(self::FIRST_PUSH_THROTTLE_KEY') === fals
 $indexTrigger = (string) file_get_contents($tree . '/catalog/includes/library/Numinix/Seekmodo/IndexTrigger.php');
 scopeCheck(substr_count($indexTrigger, "InstallationScope::key('seekmodo_index_trigger_replay_'") === 2, 'signed index-trigger replay claims are installation-scoped');
 
+$chatbotReplay = (string) file_get_contents($root . '/zc_plugins/SeekmodoAiChatbot/v1.1.5/catalog/includes/functions/seekmodo_ai_chatbot_replay_guard.php');
+scopeCheck(strpos($chatbotReplay, "seekmodo_ai_chatbot_installation_cache_key('sm_ai_inbox_replay_'") !== false, 'chatbot inbox replay claims are installation-scoped');
+scopeCheck(strpos($chatbotReplay, "\$cacheKey = 'sm_ai_inbox_replay_'") === false, 'chatbot inbox replay no longer uses the fixed global key');
+
 $proceduralExpectations = [
     'numinix_seekmodo_indexer_lib.php' => ['numinix.seekmodo.rerank_reindex_check', 'numinix.seekmodo.indexer_push_at'],
     'numinix_seekmodo_category_redirect_lib.php' => ['numinix_seekmodo_catredir:', 'numinix_seekmodo_catlist:'],
