@@ -254,7 +254,6 @@ final class PromotionStore
         if (defined('DIR_FS_SQL_CACHE')) {
             $dirs[] = rtrim(DIR_FS_SQL_CACHE, '/\\') . '/numinix_seekmodo';
         }
-        $dirs[] = rtrim(sys_get_temp_dir(), '/\\') . '/numinix_seekmodo';
 
         foreach (array_unique($dirs) as $dir) {
             if ($dir === '') {

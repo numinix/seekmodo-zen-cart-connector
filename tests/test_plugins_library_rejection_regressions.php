@@ -89,6 +89,7 @@ if (!mkdir($promotionTestRoot, 0775, true) && !is_dir($promotionTestRoot)) {
     $promotionLogObserved = $promotionTestRoot . '/logs/.numinix_seekmodo_promotion_observed';
     rejectionCheck(is_file($promotionCacheObserved), 'APCu-less promotion counters are written under connector cache');
     rejectionCheck(!file_exists($promotionLogObserved), 'APCu-less promotion counters never write into Zen Cart logs');
+    rejectionCheck(strpos((string) file_get_contents($connectorRoot . '/catalog/includes/library/Numinix/Seekmodo/PromotionStore.php'), 'sys_get_temp_dir') === false, 'APCu-less promotion counters do not use shared system temp state');
     rejectionCheck(($promotionCounters['observed'] ?? 0) === 2 && ($promotionCounters['errors'] ?? 0) === 1, 'APCu-less promotion counters still record observations and failures');
     foreach (['/.numinix_seekmodo_promotion_observed', '/.numinix_seekmodo_promotion_errors'] as $suffix) {
         if (is_file($promotionTestRoot . '/cache/numinix_seekmodo' . $suffix)) {
