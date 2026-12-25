@@ -20,7 +20,7 @@ Bundles **Seekmodo AI Chatbot v1.1.6**, which contains a security fix. Upgrade b
 - The Connect page keeps its save and error messages on screen, the Search Mode menu opens, and the sidebar is styled.
 - Chat and ticket emails show the store's own name instead of another store's branding, and the chatbot's cron commands name the installed version (chatbot v1.1.6).
 - A chat request that saves twice no longer stops with a duplicate-entry database error (chatbot v1.1.6).
-- Rebuild KB and the chatbot's scheduled commands run again, saved chatbot settings and staff replies keep `&`, `<`, `>` and quotes as typed, and the chat's contact form explains a failed code to the shopper (chatbot v1.1.6).
+- Rebuild KB and the chatbot's scheduled commands run again, Rebuild KB stores the normal Ask a Question text, saved chatbot settings and staff replies keep ampersands, angle brackets and quotes as typed, and the chat's contact form explains a failed code to the shopper (chatbot v1.1.6).
 
 ### Changed
 
