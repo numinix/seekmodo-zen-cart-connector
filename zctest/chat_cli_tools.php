@@ -41,4 +41,10 @@ foreach ([
         . ($ok ? '' : ' exit=' . $exit . ' output=' . substr($text, -600)) . "\n";
     $failed += $ok ? 0 : 1;
 }
+
+// This stock page reads a variable that only its storefront page sets.
+$page = (string) @file_get_contents($root . '/cache/seekmodo_ai_chatbot/kb/ask_a_question.md');
+$ok = strpos($page, 'Got a product question?') !== false && stripos($page, 'call for price') === false && strpos($page, 'Warning') === false;
+echo ($ok ? 'PASS: ' : 'FAIL: ') . 'the knowledge base has the wording shoppers see' . ($ok ? '' : ' page=' . substr($page, 0, 300)) . "\n";
+$failed += $ok ? 0 : 1;
 exit($failed === 0 ? 0 : 1);

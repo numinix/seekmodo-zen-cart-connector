@@ -9,6 +9,7 @@
 - Fixed: chat and ticket emails show the store's own name. The templates carried another store's name, logo and tagline.
 - Fixed: the cron commands on the Settings and Support Ticket Mail pages name the installed version, and the color pickers are visible.
 - Fixed: Rebuild KB and the scheduled commands for ticket mail, automatic archiving and post-chat analysis work again. They stopped with a PHP fatal error (`Trait "Zencart\Traits\NotifierManager" not found`) because they did not register Zen Cart's class autoloader.
+- Fixed: Rebuild KB no longer writes a PHP warning for Zen Cart's Ask a Question page, or stores that page's "Call for price" wording in place of its normal text. Press Rebuild KB once after upgrading.
 - Fixed: settings, mail passwords, staff replies and notes that contain `&`, `<`, `>` or `"` are kept as typed. They were stored and sent HTML-encoded, and text settings were encoded once more on every save. Values saved by an older version stay as they are until you enter them again.
 - Fixed: when a code cannot be sent or verified, the chat's contact form shows a message written for the shopper.
 - Fixed: the chat window keeps the newest message in view when the ticket or email panel opens, no longer asks for an email address after the ticket is open, and does not repeat the "no one is available" message. The staff console's live-reply hint follows whether the shopper is online.

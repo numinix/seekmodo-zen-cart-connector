@@ -255,6 +255,13 @@ function stubZenCartHelpers(): void
  */
 function renderDefinePageSafely(string $file, string $slug): ?string
 {
+    // The storefront page sets this before it shows define_ask_a_question.php.
+    $call_for_price = false;
+    // A store's own files can use other values that only their page sets. PHP
+    // would log a warning for each one and could print it into the KB text.
+    set_error_handler(static function (): bool {
+        return true;
+    });
     ob_start();
     try {
         include $file;
@@ -280,6 +287,8 @@ function renderDefinePageSafely(string $file, string $slug): ?string
         }
         echo "  SKIP: {$slug} (" . $e->getMessage() . ")\n";
         return null;
+    } finally {
+        restore_error_handler();
     }
 }
 

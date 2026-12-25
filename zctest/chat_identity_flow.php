@@ -181,18 +181,19 @@ echo "DONE\n";
 PHP;
 
 file_put_contents($root . '/' . $file, str_replace('__TOKEN__', $token, $endpoint));
-$headers = "User-Agent: numinix-zctest-chat-identity/1.0\r\n";
+// cURL, because allow_url_fopen is off on some fixture PHP versions.
+$request = curl_init(rtrim((string) $context['base_url'], '/') . '/' . $file . '?token=' . $token);
+curl_setopt_array($request, [
+    CURLOPT_RETURNTRANSFER => true,
+    CURLOPT_TIMEOUT => 90,
+    CURLOPT_USERAGENT => 'numinix-zctest-chat-identity/1.0',
+]);
 if ((string) ($context['basic_user'] ?? '') !== '') {
-    $headers .= 'Authorization: Basic ' . base64_encode($context['basic_user'] . ':' . ($context['basic_password'] ?? '')) . "\r\n";
+    curl_setopt($request, CURLOPT_USERPWD, $context['basic_user'] . ':' . ($context['basic_password'] ?? ''));
 }
-$body = @file_get_contents(
-    rtrim((string) $context['base_url'], '/') . '/' . $file . '?token=' . $token,
-    false,
-    stream_context_create(['http' => ['header' => $headers, 'timeout' => 90, 'ignore_errors' => true]])
-);
-$requestError = (string) (error_get_last()['message'] ?? '');
+$body = curl_exec($request);
 unlink($root . '/' . $file);
 
-echo is_string($body) ? $body : 'FAIL: no response from the fixture: ' . str_replace($token, '[token]', $requestError) . "\n";
+echo is_string($body) ? $body : 'FAIL: no response from the fixture: ' . curl_error($request) . "\n";
 $ok = is_string($body) && strpos($body, "\nDONE\n") !== false && strpos($body, 'FAIL:') === false;
 exit($ok ? 0 : 1);
