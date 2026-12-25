@@ -11,6 +11,7 @@
 - Fixed: Rebuild KB and the scheduled commands for ticket mail, automatic archiving and post-chat analysis work again. They stopped with a PHP fatal error (`Trait "Zencart\Traits\NotifierManager" not found`) because they did not register Zen Cart's class autoloader.
 - Fixed: settings, mail passwords, staff replies and notes that contain `&`, `<`, `>` or `"` are kept as typed. They were stored and sent HTML-encoded, and text settings were encoded once more on every save. Values saved by an older version stay as they are until you enter them again.
 - Fixed: when a code cannot be sent or verified, the chat's contact form shows a message written for the shopper.
+- Fixed: the chat window keeps the newest message in view when the ticket or email panel opens, no longer asks for an email address after the ticket is open, and does not repeat the "no one is available" message. The staff console's live-reply hint follows whether the shopper is online.
 - Fixed: Rebuild KB finds the PHP command line when the store runs under PHP-FPM or CGI.
 - Fixed: the storefront chat button is a real button with a label, so it works from the keyboard and with screen readers.
 - The manifest declares `minZcVersion` 2.1.0.

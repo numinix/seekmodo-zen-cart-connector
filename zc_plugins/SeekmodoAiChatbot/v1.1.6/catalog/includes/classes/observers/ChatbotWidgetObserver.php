@@ -457,10 +457,21 @@ class ChatbotWidgetObserver extends base
                 messages.scrollTop = messages.scrollHeight;
             }
         }
+        let lastScrollTop = 0;
         messages.addEventListener('scroll', function () {
-            if (paintingTranscript) return;
-            stickToBottom = nearBottom();
+            const top = messages.scrollTop;
+            // Only scrolling up stops following new messages. A panel that opens
+            // right after a message also leaves the list away from its end.
+            if (!paintingTranscript && (nearBottom() || top < lastScrollTop)) {
+                stickToBottom = nearBottom();
+            }
+            lastScrollTop = top;
         }, { passive: true });
+        // The status, contact and ticket panels share this column. When one opens,
+        // the list gets shorter; keep the newest message in view.
+        if (typeof ResizeObserver !== 'undefined') {
+            new ResizeObserver(function () { scrollMessagesToBottom(false); }).observe(messages);
+        }
         messages.addEventListener('error', function (event) {
             const target = event.target;
             if (!target || !target.classList || !target.classList.contains('chatbot-product-image')) {
@@ -541,10 +552,19 @@ class ChatbotWidgetObserver extends base
                 return;
             }
             contactPanel.hidden = false;
+            contactHelp.hidden = false;
             contactEmailStep.hidden = false;
             contactCodeStep.hidden = true;
             contactHelp.textContent = 'Please leave and verify your email so we can open a support ticket for an agent.';
             setContactStatus('');
+        }
+
+        function showTicketOpened(email) {
+            contactPanel.hidden = false;
+            contactHelp.hidden = true;
+            contactEmailStep.hidden = true;
+            contactCodeStep.hidden = true;
+            setContactStatus('Support ticket opened — we will email you at ' + email + '.', false);
         }
 
         function applyUnavailableResponse(data) {
@@ -558,11 +578,7 @@ class ChatbotWidgetObserver extends base
             showContactPanel(!needsConfirm && needsEmail);
             if (data.ticket_opened && data.contact_email) {
                 showTicketConfirm(false);
-                showContactPanel(false);
-                setContactStatus('Support ticket opened — we will email you at ' + data.contact_email + '.', false);
-                contactPanel.hidden = false;
-                contactEmailStep.hidden = true;
-                contactCodeStep.hidden = true;
+                showTicketOpened(data.contact_email);
             } else if (!needsConfirm && !needsEmail && data.contact_email) {
                 setContactStatus('We will email you at ' + data.contact_email + '.', false);
             }
@@ -681,7 +697,7 @@ class ChatbotWidgetObserver extends base
                 if (data.escalation_timed_out || data.needs_ticket_confirm || data.needs_email) {
                     if (data.recovery_message && typeof data.recovery_message === 'string') {
                         const already = transcript.some(function (m) {
-                            return m && m.role === 'assistant' && m.content === data.recovery_message;
+                            return m && m.role === 'bot' && m.text === data.recovery_message;
                         });
                         if (!already) {
                             addMessage(data.recovery_message, 'bot');
@@ -1429,7 +1445,7 @@ class ChatbotWidgetObserver extends base
                 if (data.escalation_timed_out || data.needs_ticket_confirm || data.needs_email) {
                     if (data.recovery_message && typeof data.recovery_message === 'string') {
                         const already = transcript.some(function (m) {
-                            return m && m.role === 'assistant' && m.content === data.recovery_message;
+                            return m && m.role === 'bot' && m.text === data.recovery_message;
                         });
                         if (!already) {
                             addMessage(data.recovery_message, 'bot');
@@ -1528,14 +1544,10 @@ class ChatbotWidgetObserver extends base
                 if (data && data.ok) {
                     assistantUnavailable = true;
                     showTicketConfirm(false);
-                    showContactPanel(false);
-                    contactPanel.hidden = false;
-                    contactEmailStep.hidden = true;
-                    contactCodeStep.hidden = true;
                     if (data.reply) {
                         addMessage(data.reply, 'bot');
                     }
-                    setContactStatus('Support ticket opened — we will email you at ' + email + '.', false);
+                    showTicketOpened(email);
                     persist();
                 } else {
                     setContactStatus((data && (data.message || data.error)) || 'That code did not match. Try again.', true);
@@ -1575,10 +1587,7 @@ class ChatbotWidgetObserver extends base
                         addMessage(data.reply, 'bot');
                     }
                     if (openTicket && data.contact_email) {
-                        contactPanel.hidden = false;
-                        contactEmailStep.hidden = true;
-                        contactCodeStep.hidden = true;
-                        setContactStatus('Support ticket opened — we will email you at ' + data.contact_email + '.', false);
+                        showTicketOpened(data.contact_email);
                     } else {
                         showContactPanel(false);
                     }

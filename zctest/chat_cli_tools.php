@@ -19,11 +19,12 @@ usort($versions, static function (string $a, string $b): int {
 
 $failed = $versions === [] ? 1 : 0;
 foreach ([
-    'compile_kb.php' => '~Compiled [1-9]\d* KB pages~',
-    'poll_inbound_mail.php' => '~processed=0 skipped=0~',
-    'auto_archive_chats.php' => '~days=30 archived=0~',
-    'post_chat_analysis.php' => '~post_chat_analysis: disabled~',
-] as $tool => $expected) {
+    'compile_kb.php' => [0, '~Compiled [1-9]\d* KB pages~'],
+    // No mailbox is set up in the fixture, and the command says so.
+    'poll_inbound_mail.php' => [1, '~IMAP mailbox is not configured or mail is disabled.*processed=0 skipped=0~s'],
+    'auto_archive_chats.php' => [0, '~days=30 archived=0~'],
+    'post_chat_analysis.php' => [0, '~post_chat_analysis: disabled~'],
+] as $tool => [$expectedExit, $expected]) {
     $output = [];
     $exit = 0;
     exec(
@@ -33,7 +34,7 @@ foreach ([
         $exit
     );
     $text = implode("\n", $output);
-    $ok = $exit === 0
+    $ok = $exit === $expectedExit
         && preg_match($expected, $text) === 1
         && preg_match('~(Fatal error|Warning|Notice|Deprecated):~', $text) !== 1;
     echo ($ok ? 'PASS: ' : 'FAIL: ') . $tool . ' runs from the command line'

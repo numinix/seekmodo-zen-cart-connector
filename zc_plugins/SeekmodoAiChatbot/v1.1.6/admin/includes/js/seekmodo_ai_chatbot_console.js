@@ -152,6 +152,8 @@
     sendEmailReply: 'Send email reply',
     saveNote: 'Save note',
     liveDisabledHint: 'Live reply is unavailable for this chat.',
+    liveReplyHelp: '',
+    liveReplyOffline: '',
     emailDisabledHint: 'Email reply needs a verified customer email — use Live reply instead.',
     claim: 'Claim live',
     resumeAi: 'Resume AI',
@@ -773,6 +775,7 @@
       if (hint) {
         if (!enabled && mode === 'live') hint.textContent = I18N.liveDisabledHint;
         else if (!enabled && mode === 'email') hint.textContent = I18N.emailDisabledHint;
+        else if (mode === 'live') hint.textContent = chat.present || chat.status === 'live' ? I18N.liveReplyHelp : I18N.liveReplyOffline;
       }
     });
     // Email replies moved to Seekmodo Tickets; only modes with a rendered button count.
