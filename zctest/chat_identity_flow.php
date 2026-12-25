@@ -190,8 +190,9 @@ $body = @file_get_contents(
     false,
     stream_context_create(['http' => ['header' => $headers, 'timeout' => 90, 'ignore_errors' => true]])
 );
+$requestError = (string) (error_get_last()['message'] ?? '');
 unlink($root . '/' . $file);
 
-echo is_string($body) ? $body : "FAIL: no response from the fixture\n";
+echo is_string($body) ? $body : 'FAIL: no response from the fixture: ' . str_replace($token, '[token]', $requestError) . "\n";
 $ok = is_string($body) && strpos($body, "\nDONE\n") !== false && strpos($body, 'FAIL:') === false;
 exit($ok ? 0 : 1);
