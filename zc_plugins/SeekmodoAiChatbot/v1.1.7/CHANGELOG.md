@@ -3,6 +3,7 @@
 ## v1.1.7 — 2026-12-25
 
 - Fixed: the list of past chats and tickets no longer stops for every shopper on a busy store. Requests without a chat ID were counted as one shopper, so a store refused them after 3,600 a day. They now count per IP address.
+- Fixed: the store no longer stops with a PHP fatal error (`Interface "Numinix\Mcp\Tool" not found`) when the Numinix MCP plugin's files are on the server but the plugin is not active.
 - Changed: the widget asks for past chats and tickets when its panel opens, not on every page view.
 
 ## v1.1.6 — 2026-12-25

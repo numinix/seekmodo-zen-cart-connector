@@ -14,6 +14,7 @@ Bundles **Seekmodo AI Chatbot v1.1.7**.
 
 - **Theme filters no longer show another search's cached results.** For up to five minutes, `?keyword=shirt&brand=12` could show the unfiltered result for "shirt", or the reverse, because the cache ignored filters registered with `numinix_seekmodo_register_filter_mapping()`.
 - **The chat's list of past chats and tickets no longer stops for every shopper on a busy store (chatbot v1.1.7).** The widget asked for that list on every page view without a chat ID, and the rate limiter counted all of those requests as one shopper, so a store refused them after 3,600 a day. They now count per IP address, and the widget asks only when its panel opens.
+- **The store no longer stops when Numinix MCP is on the server but not active (chatbot v1.1.7).** The chatbot loaded part of the inactive plugin from disk, which ended every storefront page in a PHP fatal error.
 
 ## v1.4.2 — 2026-12-25
 

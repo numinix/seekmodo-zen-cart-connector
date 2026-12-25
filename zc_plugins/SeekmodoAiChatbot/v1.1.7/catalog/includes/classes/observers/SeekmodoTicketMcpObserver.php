@@ -6,22 +6,9 @@ if (PHP_VERSION_ID < 80100) {
     return;
 }
 
-if (!class_exists('Numinix\\Mcp\\AbstractExtensionObserver', false)) {
-    // Prefer MCP autoload (init_numinix_mcp). Fall back to newest installed plugin copy.
-    if (!class_exists('Numinix\\Mcp\\AbstractExtensionObserver') && defined('DIR_FS_CATALOG')) {
-        $base = rtrim((string) DIR_FS_CATALOG, '/\\') . '/zc_plugins/NuminixMcp';
-        $candidates = glob($base . '/v*/catalog/includes/library/Numinix/Mcp/AbstractExtensionObserver.php') ?: [];
-        rsort($candidates, SORT_NATURAL);
-        foreach ($candidates as $parent) {
-            if (is_file($parent)) {
-                require_once $parent;
-                break;
-            }
-        }
-    }
-}
-
-if (!class_exists('Numinix\\Mcp\\AbstractExtensionObserver', false)) {
+// An active Numinix MCP registers its autoloader earlier (init_numinix_mcp).
+// Its files can also be on disk while the plugin is inactive, so do not load them from there.
+if (!class_exists('Numinix\\Mcp\\AbstractExtensionObserver')) {
     return;
 }
 
