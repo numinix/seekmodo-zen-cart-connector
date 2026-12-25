@@ -73,6 +73,13 @@ rejectionCheck(numinix_seekmodo_input_int(['probe' => ['array']], 'probe', 7) ==
 require_once $chatbotRoot . '/admin/includes/seekmodo_ai_chatbot_library.php';
 rejectionCheck(seekmodo_ai_chatbot_input_scalar(['probe' => ['array']], 'probe', 'fallback') === 'fallback', 'chatbot scalar helper treats array input as fallback');
 rejectionCheck(seekmodo_ai_chatbot_input_int(['probe' => ['array']], 'probe', 7) === 7, 'chatbot integer helper treats array input as fallback');
+// Zen Cart's admin sanitizer encodes unknown fields exactly like this before the page runs.
+$typed = 'p<a>&"s\'s &amp; more';
+define('DO_STRICT_SANITIZATION', true);
+$_POST = ['typed' => htmlspecialchars($typed, ENT_COMPAT, 'utf-8', true), 'list' => ['x']];
+rejectionCheck(seekmodo_ai_chatbot_posted_text('typed') === $typed, 'posted text is read as the admin typed it');
+rejectionCheck(seekmodo_ai_chatbot_posted_text('list', 'fallback') === 'fallback', 'posted text treats array input as fallback');
+$_POST = [];
 
 // Visitor-driven promotion counters are runtime cache state, not log writes.
 $promotionTestRoot = sys_get_temp_dir() . '/sm237-promotion-' . bin2hex(random_bytes(4));
@@ -197,6 +204,24 @@ $bundle = is_array($bundleDeclaration) && isset($bundleDeclaration['zenCartBundl
 rejectionCheck(($bundleDeclaration['schema'] ?? null) === 1, 'release-package.json uses schema 1');
 rejectionCheck(($bundle['primaryPlugin'] ?? '') === 'Seekmodo', 'release-package.json names Seekmodo as the primary plugin');
 rejectionCheck(($bundle['plugins'] ?? null) === ['Seekmodo', 'SeekmodoAiChatbot'], 'release-package.json declares the exact connector plus chatbot bundle');
+
+// 8. The package belongs to every store: no single store's branding, and commands name this version.
+$foreignBranding = [];
+$staleCommands = [];
+foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($chatbotRoot, FilesystemIterator::SKIP_DOTS)) as $file) {
+    if ($file->getFilename() === 'CHANGELOG.md') {
+        continue;
+    }
+    $src = (string) file_get_contents($file->getPathname());
+    if (preg_match('~Keep (?:it )?Personal|genesis/images~i', $src) === 1) {
+        $foreignBranding[] = $file->getFilename();
+    }
+    if (preg_match('~SeekmodoAiChatbot/v(?!1\.1\.6/)\d~', $src) === 1) {
+        $staleCommands[] = $file->getFilename();
+    }
+}
+rejectionCheck($foreignBranding === [], 'chatbot carries no single store\'s branding' . ($foreignBranding ? ': ' . implode(', ', $foreignBranding) : ''));
+rejectionCheck($staleCommands === [], 'chatbot commands name the shipped version' . ($staleCommands ? ': ' . implode(', ', $staleCommands) : ''));
 
 $topChangelog = (string) file_get_contents('CHANGELOG.md');
 $versionedChangelog = (string) file_get_contents($connectorRoot . '/CHANGELOG.md');

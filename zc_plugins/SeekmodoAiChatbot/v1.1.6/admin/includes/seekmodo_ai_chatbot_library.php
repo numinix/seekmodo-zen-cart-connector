@@ -45,6 +45,24 @@ if (!function_exists('seekmodo_ai_chatbot_input_int')) {
     }
 }
 
+if (!function_exists('seekmodo_ai_chatbot_posted_text')) {
+    /**
+     * Read posted free text as the admin typed it.
+     *
+     * Zen Cart's admin sanitizer HTML-encodes every field it does not know, so
+     * a greeting, password or reply holding & < > or " would be stored and sent
+     * encoded. Whoever prints the value must escape it.
+     */
+    function seekmodo_ai_chatbot_posted_text(string $key, string $default = ''): string
+    {
+        $value = (string) seekmodo_ai_chatbot_input_scalar($_POST, $key, $default);
+        if (defined('DO_STRICT_SANITIZATION') && DO_STRICT_SANITIZATION) {
+            $value = htmlspecialchars_decode($value, ENT_COMPAT);
+        }
+        return $value;
+    }
+}
+
 if (!function_exists('seekmodo_ai_chatbot_resolve_admin_includes_dir')) {
     /**
      * Highest-version plugin admin/includes dir (survives deploy wipe of copied admin files).

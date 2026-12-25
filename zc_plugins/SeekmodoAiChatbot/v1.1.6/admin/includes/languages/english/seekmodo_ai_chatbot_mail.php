@@ -30,4 +30,4 @@ define('TEXT_SEEKMODO_AI_CHATBOT_MAIL_SAVE', 'Save');
 define('TEXT_SEEKMODO_AI_CHATBOT_MAIL_TEST_IMAP', 'Test IMAP');
 define('TEXT_SEEKMODO_AI_CHATBOT_MAIL_TEST_SMTP', 'Test SMTP');
 define('TEXT_SEEKMODO_AI_CHATBOT_MAIL_POLL_NOW', 'Poll inbox now');
-define('TEXT_SEEKMODO_AI_CHATBOT_MAIL_CRON_HELP', 'Add a cron job every 1–5 minutes: php zc_plugins/SeekmodoAiChatbot/v1.1.0/tools/poll_inbound_mail.php --catalog=/path/to/catalog --host=www.example.com');
+define('TEXT_SEEKMODO_AI_CHATBOT_MAIL_CRON_HELP', 'Add a cron job every 1–5 minutes: php zc_plugins/SeekmodoAiChatbot/' . basename(dirname(__DIR__, 4)) . '/tools/poll_inbound_mail.php --catalog=/path/to/catalog --host=www.example.com');

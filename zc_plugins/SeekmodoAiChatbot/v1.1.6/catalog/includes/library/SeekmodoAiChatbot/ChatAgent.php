@@ -613,7 +613,27 @@ final class ChatAgent
     {
         $this->activeSessionId = $sessionId;
         $this->loadHistory($sessionId);
-        return $this->sendEmailVerification(['email' => $email]);
+        return $this->contactResultForShopper(
+            $this->sendEmailVerification(['email' => $email]),
+            'We could not send a code right now. Please try again later, or use the store\'s contact page.'
+        );
+    }
+
+    /**
+     * The verification tools word their messages for the AI. The contact panel
+     * shows the message to the shopper as it is.
+     *
+     * @param array<string, mixed> $result
+     * @return array<string, mixed>
+     */
+    private function contactResultForShopper(array $result, string $failure): array
+    {
+        if (empty($result['ok'])) {
+            $result['message'] = ($result['error'] ?? '') === 'invalid_email'
+                ? 'Please check the email address and try again.'
+                : $failure;
+        }
+        return $result;
     }
 
     /**
@@ -626,7 +646,10 @@ final class ChatAgent
         $this->activeSessionId = $sessionId;
         $this->loadHistory($sessionId);
         $this->markAssistantOffline($sessionId, true);
-        $result = $this->verifyEmailVerification(['email' => $email, 'code' => $code]);
+        $result = $this->contactResultForShopper(
+            $this->verifyEmailVerification(['email' => $email, 'code' => $code]),
+            'We could not verify that code. Please check it and try again.'
+        );
         if (!empty($result['ok']) && !empty($result['verified'])) {
             $this->markOfflineTicketOpened($sessionId, true);
             $verifiedEmail = strtolower(trim((string) ($result['email'] ?? $email)));

@@ -6,6 +6,11 @@
 - **Upgrade note:** upgrading clears the verified mark and customer link from all existing chats, except tickets opened by email. Older versions stored typed and proven addresses the same way, so the rows cannot be told apart. The chats and addresses stay in the inbox.
 - Fixed: array values in the address of a posted admin page no longer write PHP warnings.
 - Fixed: a request that saves the same chat twice reads the stored chat again, instead of stopping with a duplicate-entry database error.
+- Fixed: chat and ticket emails show the store's own name. The templates carried another store's name, logo and tagline.
+- Fixed: the cron commands on the Settings and Support Ticket Mail pages name the installed version, and the color pickers are visible.
+- Fixed: Rebuild KB and the scheduled commands for ticket mail, automatic archiving and post-chat analysis work again. They stopped with a PHP fatal error (`Trait "Zencart\Traits\NotifierManager" not found`) because they did not register Zen Cart's class autoloader.
+- Fixed: settings, mail passwords, staff replies and notes that contain `&`, `<`, `>` or `"` are kept as typed. They were stored and sent HTML-encoded, and text settings were encoded once more on every save. Values saved by an older version stay as they are until you enter them again.
+- Fixed: when a code cannot be sent or verified, the chat's contact form shows a message written for the shopper.
 - Fixed: Rebuild KB finds the PHP command line when the store runs under PHP-FPM or CGI.
 - Fixed: the storefront chat button is a real button with a label, so it works from the keyboard and with screen readers.
 - The manifest declares `minZcVersion` 2.1.0.

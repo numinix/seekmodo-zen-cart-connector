@@ -47,6 +47,7 @@ $cliScripts = [
     'zc_plugins/SeekmodoAiChatbot/v1.1.6/tools/compile_kb.php',
     'zc_plugins/SeekmodoAiChatbot/v1.1.6/tools/poll_inbound_mail.php',
     'zc_plugins/SeekmodoAiChatbot/v1.1.6/tools/post_chat_analysis.php',
+    'zc_plugins/SeekmodoAiChatbot/v1.1.6/tools/zen_cart_autoload.php',
 ];
 
 foreach ($connectorEndpoints as $file) {

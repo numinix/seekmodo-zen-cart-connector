@@ -467,7 +467,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $returnTo = (seekmodo_ai_chatbot_input_scalar($_POST, 'return_to', '') === 'list') ? 'list' : 'view';
         if ($postAction === 'admin_reply' && !empty($_POST['chat_id'])) {
             $chatId = seekmodo_ai_chatbot_input_int($_POST, 'chat_id', 0);
-            $replyText = trim(seekmodo_ai_chatbot_input_scalar($_POST, 'reply_text', ''));
+            $replyText = trim(seekmodo_ai_chatbot_posted_text('reply_text', ''));
             $chatRow = ChatArchive::getById($chatId);
             if ($chatRow === null) {
                 $messages[] = ['type' => 'warning', 'text' => TEXT_SEEKMODO_AI_CHATBOT_CHATS_NOT_FOUND];
@@ -536,7 +536,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $action = 'view';
         } elseif ($postAction === 'live_reply' && !empty($_POST['chat_id'])) {
             $chatId = seekmodo_ai_chatbot_input_int($_POST, 'chat_id', 0);
-            $replyText = trim(seekmodo_ai_chatbot_input_scalar($_POST, 'reply_text', ''));
+            $replyText = trim(seekmodo_ai_chatbot_posted_text('reply_text', ''));
             $chatRow = ChatArchive::getById($chatId);
             if ($chatRow === null) {
                 $messages[] = ['type' => 'warning', 'text' => TEXT_SEEKMODO_AI_CHATBOT_CHATS_NOT_FOUND];
@@ -555,7 +555,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $action = 'view';
         } elseif ($postAction === 'agent_note' && !empty($_POST['chat_id'])) {
             $chatId = seekmodo_ai_chatbot_input_int($_POST, 'chat_id', 0);
-            $noteText = trim(seekmodo_ai_chatbot_input_scalar($_POST, 'note_text', ''));
+            $noteText = trim(seekmodo_ai_chatbot_posted_text('note_text', ''));
             $chatRow = ChatArchive::getById($chatId);
             if ($chatRow === null) {
                 $messages[] = ['type' => 'warning', 'text' => TEXT_SEEKMODO_AI_CHATBOT_CHATS_NOT_FOUND];
@@ -1327,7 +1327,7 @@ window.SeekmodoChatConsoleConfig = <?php echo json_encode([
     ],
     'pollMs' => 3000,
     'awaitingListUrl' => seekmodo_ai_chatbot_href_raw(seekmodo_ai_chatbot_chats_list_url(['awaiting' => '1', 'page' => '1', 'archived' => ''])),
-], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES); ?>;
+], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG); ?>;
 </script>
 <script src="<?php echo htmlspecialchars(seekmodo_ai_chatbot_admin_asset_url('includes/js/seekmodo_ai_chatbot_console.js'), ENT_QUOTES); ?>"></script>
 

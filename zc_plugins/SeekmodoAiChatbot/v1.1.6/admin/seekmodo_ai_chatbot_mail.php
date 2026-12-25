@@ -213,18 +213,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($action === 'save') {
             $enabled = !empty($_POST['mail_enabled']) ? 'true' : 'false';
             $createUnmatched = !empty($_POST['mail_create_unmatched']) ? 'true' : 'false';
-            $address = trim(seekmodo_ai_chatbot_input_scalar($_POST, 'mail_address', ''));
-            $imapHost = trim(seekmodo_ai_chatbot_input_scalar($_POST, 'imap_host', ''));
+            $address = trim(seekmodo_ai_chatbot_posted_text('mail_address', ''));
+            $imapHost = trim(seekmodo_ai_chatbot_posted_text('imap_host', ''));
             $imapPort = trim(seekmodo_ai_chatbot_input_scalar($_POST, 'imap_port', '993'));
             $imapEnc = strtolower(trim(seekmodo_ai_chatbot_input_scalar($_POST, 'imap_encryption', 'ssl')));
-            $imapFolder = trim(seekmodo_ai_chatbot_input_scalar($_POST, 'imap_folder', 'INBOX')) ?: 'INBOX';
-            $imapUser = trim(seekmodo_ai_chatbot_input_scalar($_POST, 'imap_user', ''));
-            $imapPass = seekmodo_ai_chatbot_input_scalar($_POST, 'imap_password', '');
-            $smtpHost = trim(seekmodo_ai_chatbot_input_scalar($_POST, 'smtp_host', ''));
+            $imapFolder = trim(seekmodo_ai_chatbot_posted_text('imap_folder', 'INBOX')) ?: 'INBOX';
+            $imapUser = trim(seekmodo_ai_chatbot_posted_text('imap_user', ''));
+            $imapPass = seekmodo_ai_chatbot_posted_text('imap_password', '');
+            $smtpHost = trim(seekmodo_ai_chatbot_posted_text('smtp_host', ''));
             $smtpPort = trim(seekmodo_ai_chatbot_input_scalar($_POST, 'smtp_port', '587'));
             $smtpEnc = strtolower(trim(seekmodo_ai_chatbot_input_scalar($_POST, 'smtp_encryption', 'tls')));
-            $smtpUser = trim(seekmodo_ai_chatbot_input_scalar($_POST, 'smtp_user', ''));
-            $smtpPass = seekmodo_ai_chatbot_input_scalar($_POST, 'smtp_password', '');
+            $smtpUser = trim(seekmodo_ai_chatbot_posted_text('smtp_user', ''));
+            $smtpPass = seekmodo_ai_chatbot_posted_text('smtp_password', '');
 
             if ($smtpHost === '') {
                 $smtpHost = $imapHost;

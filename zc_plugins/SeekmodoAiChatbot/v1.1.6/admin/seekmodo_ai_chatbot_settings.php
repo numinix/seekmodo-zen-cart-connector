@@ -206,7 +206,7 @@ function seekmodo_ai_chatbot_secret_post_value(string $postName, string $configK
     if (!empty($_POST[$clearName])) {
         return '';
     }
-    $posted = trim((string) seekmodo_ai_chatbot_input_scalar($_POST, $postName, ''));
+    $posted = trim(seekmodo_ai_chatbot_posted_text($postName));
     if ($posted !== '') {
         return $posted;
     }
@@ -518,7 +518,7 @@ seekmodo_ai_chatbot_ensure_config_keys($db, [
     'SEEKMODO_AI_CHATBOT_POST_CHAT_ANALYSIS_ENABLED' => [
         'title' => 'Post-Chat Analysis: Enabled',
         'value' => 'false',
-        'description' => 'Analyze resolved/idle chats with an LLM pass and propose typed improvement drafts for admin review (Tools -> Chatbot Improvements). Never applies anything automatically.',
+        'description' => 'Analyze resolved/idle chats with an LLM pass and propose typed improvement drafts for admin review (Tools -> Chatbot Improvements, added by the Numinix MCP plugin). Never applies anything automatically.',
         'sort' => 160,
         'set_function' => "zen_cfg_select_option(array('true', 'false'),",
     ],
@@ -574,21 +574,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             'SEEKMODO_AI_CHATBOT_API_KEY' => seekmodo_ai_chatbot_secret_post_value('api_key', 'SEEKMODO_AI_CHATBOT_API_KEY', 'clear_api_key'),
             'SEEKMODO_AI_CHATBOT_CLAUDE_API_KEY' => seekmodo_ai_chatbot_secret_post_value('claude_api_key', 'SEEKMODO_AI_CHATBOT_CLAUDE_API_KEY', 'clear_claude_api_key'),
             'SEEKMODO_AI_CHATBOT_DEEPSEEK_API_KEY' => seekmodo_ai_chatbot_secret_post_value('deepseek_api_key', 'SEEKMODO_AI_CHATBOT_DEEPSEEK_API_KEY', 'clear_deepseek_api_key'),
-            'SEEKMODO_AI_CHATBOT_MODEL' => trim(seekmodo_ai_chatbot_input_scalar($_POST, 'model', 'gpt-4o-mini')),
-            'SEEKMODO_AI_CHATBOT_MCP_URL' => trim(seekmodo_ai_chatbot_input_scalar($_POST, 'mcp_url', '')),
+            'SEEKMODO_AI_CHATBOT_MODEL' => trim(seekmodo_ai_chatbot_posted_text('model', 'gpt-4o-mini')),
+            'SEEKMODO_AI_CHATBOT_MCP_URL' => trim(seekmodo_ai_chatbot_posted_text('mcp_url', '')),
             'SEEKMODO_AI_CHATBOT_MCP_TOKEN' => seekmodo_ai_chatbot_secret_post_value('mcp_token', 'SEEKMODO_AI_CHATBOT_MCP_TOKEN', 'clear_mcp_token'),
             'SEEKMODO_AI_CHATBOT_ALLOW_ORDER_MUTATIONS' => (seekmodo_ai_chatbot_input_scalar($_POST, 'allow_order_mutations') === 'true') ? 'true' : 'false',
-            'SEEKMODO_AI_CHATBOT_SYSTEM_PROMPT' => trim(seekmodo_ai_chatbot_input_scalar($_POST, 'system_prompt', '')),
-            'SEEKMODO_AI_CHATBOT_STORE_CONTEXT' => seekmodo_ai_chatbot_latin1_safe_text(trim(seekmodo_ai_chatbot_input_scalar($_POST, 'store_context', ''))),
+            'SEEKMODO_AI_CHATBOT_SYSTEM_PROMPT' => trim(seekmodo_ai_chatbot_posted_text('system_prompt', '')),
+            'SEEKMODO_AI_CHATBOT_STORE_CONTEXT' => seekmodo_ai_chatbot_latin1_safe_text(trim(seekmodo_ai_chatbot_posted_text('store_context', ''))),
             // configuration_value is often latin1 ? keep rules JSON-safe ASCII punctuation.
-            'SEEKMODO_AI_CHATBOT_ADDITIONAL_RULES' => seekmodo_ai_chatbot_latin1_safe_text(trim(seekmodo_ai_chatbot_input_scalar($_POST, 'additional_rules', ''))),
-            'SEEKMODO_AI_CHATBOT_WIDGET_GREETING' => trim(seekmodo_ai_chatbot_input_scalar($_POST, 'widget_greeting', '')),
+            'SEEKMODO_AI_CHATBOT_ADDITIONAL_RULES' => seekmodo_ai_chatbot_latin1_safe_text(trim(seekmodo_ai_chatbot_posted_text('additional_rules', ''))),
+            'SEEKMODO_AI_CHATBOT_WIDGET_GREETING' => trim(seekmodo_ai_chatbot_posted_text('widget_greeting', '')),
             'SEEKMODO_AI_CHATBOT_WIDGET_PRIMARY_COLOR' => seekmodo_ai_chatbot_sanitize_hex_color(seekmodo_ai_chatbot_input_scalar($_POST, 'widget_primary_color', ''), '#10B981'),
             'SEEKMODO_AI_CHATBOT_WIDGET_SECONDARY_COLOR' => seekmodo_ai_chatbot_sanitize_hex_color(seekmodo_ai_chatbot_input_scalar($_POST, 'widget_secondary_color', ''), '#06B6D4'),
             'SEEKMODO_AI_CHATBOT_MAX_TOOL_ROUNDS' => (string) (seekmodo_ai_chatbot_input_int($_POST, 'max_tool_rounds', 10)),
             'SEEKMODO_AI_CHATBOT_RATE_LIMIT_RPM' => (string) (seekmodo_ai_chatbot_input_int($_POST, 'rate_limit_rpm', 30)),
-            'SEEKMODO_AI_CHATBOT_KB_PATH' => trim(seekmodo_ai_chatbot_input_scalar($_POST, 'kb_path', '')),
-            'SEEKMODO_AI_CHATBOT_SUPPORT_EMAIL' => trim(seekmodo_ai_chatbot_input_scalar($_POST, 'support_email', '')),
+            'SEEKMODO_AI_CHATBOT_KB_PATH' => trim(seekmodo_ai_chatbot_posted_text('kb_path', '')),
+            'SEEKMODO_AI_CHATBOT_SUPPORT_EMAIL' => trim(seekmodo_ai_chatbot_posted_text('support_email', '')),
             'SEEKMODO_AI_CHATBOT_SESSION_IDLE_MINUTES' => (string) max(5, min(1440, seekmodo_ai_chatbot_input_int($_POST, 'session_idle_minutes', 30))),
             'SEEKMODO_AI_CHATBOT_SESSION_MAX_AGE_HOURS' => (string) max(1, min(168, seekmodo_ai_chatbot_input_int($_POST, 'session_max_age_hours', 24))),
             'SEEKMODO_AI_CHATBOT_MAX_HISTORY' => (string) max(8, min(80, seekmodo_ai_chatbot_input_int($_POST, 'max_history', 24))),

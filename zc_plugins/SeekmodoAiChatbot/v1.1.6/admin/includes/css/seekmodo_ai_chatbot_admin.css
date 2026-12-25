@@ -342,6 +342,7 @@
 }
 .nmx-form-control:disabled { background: var(--nmx-muted); color: var(--nmx-text-faint); cursor: not-allowed; }
 .nmx-form-control-sm { max-width: 140px; }
+.nmx-form-control[type="color"] { display: block; width: 64px; height: 40px; padding: 4px; }
 
 /* Help / hint text under a field. .nmx-form-help is the canonical name used by
    Settings; .nmx-help is kept as a backward-compatible alias (Mail screen). */

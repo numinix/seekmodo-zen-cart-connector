@@ -69,6 +69,7 @@ if (!defined('IS_ADMIN_FLAG')) {
 }
 
 require_once $catalogDir . '/includes/configure.php';
+require_once __DIR__ . '/zen_cart_autoload.php';
 require_once $catalogDir . '/includes/database_tables.php';
 require_once $catalogDir . '/includes/classes/class.base.php';
 require_once $catalogDir . '/includes/classes/db/mysql/query_factory.php';

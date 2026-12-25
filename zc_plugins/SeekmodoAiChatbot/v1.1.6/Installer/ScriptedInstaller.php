@@ -122,7 +122,7 @@ TXT;
         'SEEKMODO_AI_CHATBOT_WIDGET_PRIMARY_COLOR' => [
             'title' => 'Chatbot: Widget Primary Color',
             'value' => '#10B981',
-            'description' => 'Primary accent for the storefront chat launcher, header, and buttons (hex, e.g. #60A4C9 for Keep it Personal).',
+            'description' => 'Primary accent for the storefront chat launcher, header, and buttons (hex).',
             'sort' => 71,
         ],
         'SEEKMODO_AI_CHATBOT_WIDGET_SECONDARY_COLOR' => [
@@ -277,7 +277,7 @@ TXT;
         'SEEKMODO_AI_CHATBOT_POST_CHAT_ANALYSIS_ENABLED' => [
             'title' => 'Post-Chat Analysis: Enabled',
             'value' => 'false',
-            'description' => 'Analyze resolved/idle chats with an LLM pass and propose typed improvement drafts for admin review (Tools → Chatbot Improvements). Never applies anything automatically.',
+            'description' => 'Analyze resolved/idle chats with an LLM pass and propose typed improvement drafts for admin review (Tools → Chatbot Improvements, added by the Numinix MCP plugin). Never applies anything automatically.',
             'sort' => 160,
             'set_function' => "zen_cfg_select_option(array('true', 'false'),",
         ],

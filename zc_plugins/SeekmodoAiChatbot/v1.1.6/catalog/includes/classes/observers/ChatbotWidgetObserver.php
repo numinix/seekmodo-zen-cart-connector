@@ -107,7 +107,7 @@ class ChatbotWidgetObserver extends base
 <script>
 (function() {
     const API_URL = <?php echo json_encode($apiUrl, JSON_UNESCAPED_SLASHES); ?>;
-    const GREETING = <?php echo json_encode($widgetGreeting, JSON_UNESCAPED_UNICODE); ?>;
+    const GREETING = <?php echo json_encode($widgetGreeting, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG); ?>;
     const LAUNCHER = <?php echo json_encode($launcher, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES); ?>;
     const PAGE_TYPE = <?php echo json_encode($pageType); ?>;
     const BOT_NAME = <?php echo json_encode($botName, JSON_UNESCAPED_UNICODE); ?>;

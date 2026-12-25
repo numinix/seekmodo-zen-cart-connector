@@ -85,13 +85,13 @@ if (!defined('TEXT_SEEKMODO_AI_CHATBOT_WIDGET_PRIMARY_COLOR')) {
     define('TEXT_SEEKMODO_AI_CHATBOT_WIDGET_PRIMARY_COLOR', 'Widget Primary Color');
 }
 if (!defined('TEXT_SEEKMODO_AI_CHATBOT_WIDGET_PRIMARY_COLOR_HELP')) {
-    define('TEXT_SEEKMODO_AI_CHATBOT_WIDGET_PRIMARY_COLOR_HELP', 'Storefront launcher / header accent. Keep it Personal uses #60A4C9.');
+    define('TEXT_SEEKMODO_AI_CHATBOT_WIDGET_PRIMARY_COLOR_HELP', 'Storefront launcher / header accent.');
 }
 if (!defined('TEXT_SEEKMODO_AI_CHATBOT_WIDGET_SECONDARY_COLOR')) {
     define('TEXT_SEEKMODO_AI_CHATBOT_WIDGET_SECONDARY_COLOR', 'Widget Secondary Color');
 }
 if (!defined('TEXT_SEEKMODO_AI_CHATBOT_WIDGET_SECONDARY_COLOR_HELP')) {
-    define('TEXT_SEEKMODO_AI_CHATBOT_WIDGET_SECONDARY_COLOR_HELP', 'Gradient / hover accent. Keep it Personal uses #00618D.');
+    define('TEXT_SEEKMODO_AI_CHATBOT_WIDGET_SECONDARY_COLOR_HELP', 'Gradient / hover accent.');
 }
 if (!defined('TEXT_SEEKMODO_AI_CHATBOT_WIDGET_ICON')) {
     define('TEXT_SEEKMODO_AI_CHATBOT_WIDGET_ICON', 'Widget Agent Icon');
@@ -169,7 +169,7 @@ if (!defined('TEXT_SEEKMODO_AI_CHATBOT_CONNECTION_FAIL')) {
     define('TEXT_SEEKMODO_AI_CHATBOT_CONNECTION_FAIL', 'LLM connection test failed: ');
 }
 if (!defined('TEXT_SEEKMODO_AI_CHATBOT_POST_CHAT_ANALYSIS_HELP')) {
-    define('TEXT_SEEKMODO_AI_CHATBOT_POST_CHAT_ANALYSIS_HELP', 'When enabled, an LLM pass reviews resolved/idle chats and proposes typed improvements (behavior rules, KB facts, topic gaps, tool bugs, escalation patterns). Nothing changes bot behavior until an admin approves a draft under Tools &rarr; Chatbot Improvements.');
+    define('TEXT_SEEKMODO_AI_CHATBOT_POST_CHAT_ANALYSIS_HELP', 'When enabled, an LLM pass reviews resolved/idle chats and proposes typed improvements (behavior rules, KB facts, topic gaps, tool bugs, escalation patterns). Nothing changes bot behavior until an admin approves a draft under Tools &rarr; Chatbot Improvements. Needs the Numinix MCP plugin, which adds that page.');
 }
 if (!defined('TEXT_SEEKMODO_AI_CHATBOT_POST_CHAT_ANALYSIS_ENABLED')) {
     define('TEXT_SEEKMODO_AI_CHATBOT_POST_CHAT_ANALYSIS_ENABLED', 'Enable Post-Chat Analysis');
@@ -193,5 +193,5 @@ if (!defined('TEXT_SEEKMODO_AI_CHATBOT_AUTO_ARCHIVE_RESOLVED_DAYS')) {
     define('TEXT_SEEKMODO_AI_CHATBOT_AUTO_ARCHIVE_RESOLVED_DAYS', 'Auto-Archive Resolved After (days)');
 }
 if (!defined('TEXT_SEEKMODO_AI_CHATBOT_AUTO_ARCHIVE_CRON_HELP')) {
-    define('TEXT_SEEKMODO_AI_CHATBOT_AUTO_ARCHIVE_CRON_HELP', 'Daily cron: php zc_plugins/SeekmodoAiChatbot/v1.1.0/tools/auto_archive_chats.php --catalog=/path/to/catalog --host=www.example.com');
+    define('TEXT_SEEKMODO_AI_CHATBOT_AUTO_ARCHIVE_CRON_HELP', 'Daily cron: php zc_plugins/SeekmodoAiChatbot/' . basename(dirname(__DIR__, 4)) . '/tools/auto_archive_chats.php --catalog=/path/to/catalog --host=www.example.com');
 }

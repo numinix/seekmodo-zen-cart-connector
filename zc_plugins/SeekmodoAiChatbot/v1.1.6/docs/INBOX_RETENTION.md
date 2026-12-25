@@ -9,7 +9,7 @@ Resolved chats stay in the live inbox until an admin archives them (or the auto-
 3. Add a **daily** cron job:
 
 ```bash
-php zc_plugins/SeekmodoAiChatbot/v1.1.0/tools/auto_archive_chats.php \
+php zc_plugins/SeekmodoAiChatbot/v1.1.6/tools/auto_archive_chats.php \
   --catalog=/path/to/catalog \
   --host=www.example.com
 ```
