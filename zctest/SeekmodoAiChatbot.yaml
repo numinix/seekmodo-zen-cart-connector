@@ -79,3 +79,6 @@ noise_allowlist:
   - path_regex: '^(logs/myDEBUG-adm-[^/]+\.log|[^/]+/error_log|error_log)$'
     contains: 'Seekmodo AI Chatbot: knowledge.refresh failed (HTTP 0) for 1 URL(s)'
     reason: knowledge-refresh-admin-flow deliberately makes the gateway sleep past the 8s client timeout; the plugin logs exactly this line by design.
+  - path_regex: '^[^/]+/error_log$'
+    contains: 'PHP Warning:  PHP Startup: session.gc_divisor must be greater than 0 in Unknown on line 0'
+    reason: the testbed host's PHP 8.4 php.ini sets session.gc_divisor = 0, so every command-line PHP 8.4 process there logs this at startup, before any script runs. The harness passes -d session.gc_divisor=1000 to its own processes; the Rebuild KB button starts PHP itself.
