@@ -147,7 +147,10 @@ final class ChatRateLimiter
             }
 
             $ipKey = 'ip:' . $profile . ':' . hash('sha256', $ip);
-            $sessionKey = 'sess:' . $profile . ':' . hash('sha256', $sessionId !== '' ? $sessionId : 'default');
+            // The endpoint names a request without a usable session id 'default'.
+            // Count those per IP, or all shoppers would share one allowance.
+            $hasSession = $sessionId !== '' && $sessionId !== 'default';
+            $sessionKey = 'sess:' . $profile . ':' . hash('sha256', $hasSession ? $sessionId : 'ip:' . $ip);
             $globalKey = 'global:' . $profile;
             foreach ([$ipKey, $sessionKey, $globalKey] as $key) {
                 if (!isset($state['minute'][$key]) || !is_array($state['minute'][$key])) {
