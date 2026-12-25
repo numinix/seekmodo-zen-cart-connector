@@ -139,7 +139,7 @@ class BuildReleasePackagingTest(unittest.TestCase):
         with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as zf:
             zf.writestr("zc_plugins/Seekmodo/v1.4.0/manifest.php", "<?php return [];")
             if include_chatbot:
-                zf.writestr("zc_plugins/SeekmodoAiChatbot/v1.1.6/manifest.php", "<?php return [];")
+                zf.writestr("zc_plugins/SeekmodoAiChatbot/v1.1.7/manifest.php", "<?php return [];")
             zf.writestr("README.html", f"<pre>seekmodo-zen-cart-{version}.zip</pre>")
             zf.writestr("license.txt", "GPL v2")
 
@@ -152,10 +152,10 @@ class BuildReleasePackagingTest(unittest.TestCase):
                 module.validate_release_zip(
                     zip_path,
                     "v1.4.0",
-                    chatbot_version="v1.1.6",
+                    chatbot_version="v1.1.7",
                     require_docs=True,
                 )
-        self.assertIn("zc_plugins/SeekmodoAiChatbot/v1.1.6/manifest.php", str(raised.exception))
+        self.assertIn("zc_plugins/SeekmodoAiChatbot/v1.1.7/manifest.php", str(raised.exception))
 
     def test_validate_release_zip_rejects_unrendered_placeholders(self) -> None:
         module = load_build_module()
@@ -166,7 +166,7 @@ class BuildReleasePackagingTest(unittest.TestCase):
                 module.validate_release_zip(
                     zip_path,
                     "v1.4.0",
-                    chatbot_version="v1.1.6",
+                    chatbot_version="v1.1.7",
                     require_docs=True,
                 )
         self.assertIn("unrendered template placeholder", str(raised.exception))
@@ -180,7 +180,7 @@ class BuildReleasePackagingTest(unittest.TestCase):
             module.validate_release_zip(
                 zip_path,
                 "v1.4.0",
-                chatbot_version="v1.1.6",
+                chatbot_version="v1.1.7",
                 require_docs=True,
             )
 

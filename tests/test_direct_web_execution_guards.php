@@ -34,20 +34,20 @@ $connectorEndpoints = [
     'zc_plugins/Seekmodo/v1.5.0/catalog/v1/suggest.php',
 ];
 $chatbotEndpoints = [
-    'zc_plugins/SeekmodoAiChatbot/v1.1.6/catalog/seekmodo_ai_chat.php',
-    'zc_plugins/SeekmodoAiChatbot/v1.1.6/catalog/seekmodo_ai_chatbot_inbox_api.php',
-    'zc_plugins/SeekmodoAiChatbot/v1.1.6/catalog/seekmodo_ai_chatbot_portal_token.php',
+    'zc_plugins/SeekmodoAiChatbot/v1.1.7/catalog/seekmodo_ai_chat.php',
+    'zc_plugins/SeekmodoAiChatbot/v1.1.7/catalog/seekmodo_ai_chatbot_inbox_api.php',
+    'zc_plugins/SeekmodoAiChatbot/v1.1.7/catalog/seekmodo_ai_chatbot_portal_token.php',
 ];
 $cliScripts = [
     'zc_plugins/Seekmodo/v1.5.0/catalog/numinix_seekmodo_push_catalog.php',
     'zc_plugins/Seekmodo/v1.5.0/catalog/numinix_seekmodo_push_restock.php',
     'zc_plugins/Seekmodo/v1.5.0/catalog/numinix_seekmodo_index_delta.php',
     'zc_plugins/Seekmodo/v1.5.0/catalog/tools/render_indexer_cron.php',
-    'zc_plugins/SeekmodoAiChatbot/v1.1.6/tools/auto_archive_chats.php',
-    'zc_plugins/SeekmodoAiChatbot/v1.1.6/tools/compile_kb.php',
-    'zc_plugins/SeekmodoAiChatbot/v1.1.6/tools/poll_inbound_mail.php',
-    'zc_plugins/SeekmodoAiChatbot/v1.1.6/tools/post_chat_analysis.php',
-    'zc_plugins/SeekmodoAiChatbot/v1.1.6/tools/zen_cart_autoload.php',
+    'zc_plugins/SeekmodoAiChatbot/v1.1.7/tools/auto_archive_chats.php',
+    'zc_plugins/SeekmodoAiChatbot/v1.1.7/tools/compile_kb.php',
+    'zc_plugins/SeekmodoAiChatbot/v1.1.7/tools/poll_inbound_mail.php',
+    'zc_plugins/SeekmodoAiChatbot/v1.1.7/tools/post_chat_analysis.php',
+    'zc_plugins/SeekmodoAiChatbot/v1.1.7/tools/zen_cart_autoload.php',
 ];
 
 foreach ($connectorEndpoints as $file) {

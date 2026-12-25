@@ -16,7 +16,7 @@ function manifestCheck(bool $ok, string $label): void
 }
 
 $connectorFile = 'zc_plugins/Seekmodo/v1.5.0/manifest.php';
-$chatbotFile = 'zc_plugins/SeekmodoAiChatbot/v1.1.6/manifest.php';
+$chatbotFile = 'zc_plugins/SeekmodoAiChatbot/v1.1.7/manifest.php';
 $connector = require $connectorFile;
 $chatbot = require $chatbotFile;
 
@@ -28,11 +28,11 @@ manifestCheck($connector['zcVersions'] === ['v210', 'v211', 'v221', 'v222', 'v22
 manifestCheck($connector['github_repo'] === 'https://github.com/numinix/seekmodo-zen-cart-connector', 'connector repository URL is correct');
 manifestCheck(strpos($connector['changelog'], 'v1.5.0 ') === 0, 'connector release notes start with current version');
 
-manifestCheck($chatbot['pluginVersion'] === 'v1.1.6', 'chatbot manifest version is v1.1.6');
+manifestCheck($chatbot['pluginVersion'] === 'v1.1.7', 'chatbot manifest version is v1.1.7');
 manifestCheck($chatbot['pluginId'] === 0, 'chatbot pluginId intentionally remains unlisted/bundled');
 manifestCheck($chatbot['zcVersions'] === ['v210', 'v211', 'v221', 'v222', 'v223'], 'chatbot zcVersions match the zctest contract (2.1.0, 2.1.1, 2.2.1, 2.2.2, 2.2.3)');
 manifestCheck($chatbot['github_repo'] === 'https://github.com/numinix/seekmodo-zen-cart-connector', 'chatbot repository URL is correct');
-manifestCheck(strpos($chatbot['changelog'], 'v1.1.6 ') === 0, 'chatbot release notes start with current version');
+manifestCheck(strpos($chatbot['changelog'], 'v1.1.7 ') === 0, 'chatbot release notes start with current version');
 
 foreach ([$connectorFile => 'connector', $chatbotFile => 'chatbot'] as $file => $label) {
     $bytes = (string) file_get_contents($file);

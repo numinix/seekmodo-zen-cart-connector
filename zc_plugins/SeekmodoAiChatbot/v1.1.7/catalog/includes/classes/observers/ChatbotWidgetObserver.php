@@ -1293,7 +1293,10 @@ class ChatbotWidgetObserver extends base
                 }
                 L.markOpened(window.sessionStorage, result.automation.id || '1');
                 openChat(null, { notice: result.automation.message || '' });
-                if (!panel.classList.contains('open')) panel.classList.add('open');
+                if (!panel.classList.contains('open')) {
+                    panel.classList.add('open');
+                    syncServerChats();
+                }
             }
             check();
         })();
@@ -1624,7 +1627,8 @@ class ChatbotWidgetObserver extends base
             if (e.key === 'Enter') verifyContactCode();
         });
 
-        syncServerChats();
+        // A closed panel shows no past chats, so most page views need no lookup.
+        if (state.open) syncServerChats();
         applyStatusUi();
     }
 

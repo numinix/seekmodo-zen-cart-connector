@@ -1,5 +1,10 @@
 # Seekmodo AI Chatbot for Zen Cart — changelog
 
+## v1.1.7 — 2026-12-25
+
+- Fixed: the list of past chats and tickets no longer stops for every shopper on a busy store. Requests without a chat ID were counted as one shopper, so a store refused them after 3,600 a day. They now count per IP address.
+- Changed: the widget asks for past chats and tickets when its panel opens, not on every page view.
+
 ## v1.1.6 — 2026-12-25
 
 - Security: an email address a shopper only typed is no longer stored as verified or linked to the customer account it belongs to. An address counts as verified only after the shopper enters the emailed code, or when it is the signed-in account's own address. A different address replaces the old one without keeping its verified mark or customer link. Chat transcripts are emailed only to verified addresses, and a shopper's chat list shows only chats with a verified address.
