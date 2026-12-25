@@ -124,6 +124,15 @@ class NuminixSeekmodoObserver extends \base
      */
     private const CLICK_HANDSHAKE_COOKIE = 'numinix_sm_clk';
 
+    /** @var array{0:array,1:bool}|null Gateway display data, and whether no products are listed. */
+    private $serpDisplay = null;
+
+    /** @var array{0:object,1:int}|null Result object and its real row count. */
+    private $heldResult = null;
+
+    /** @var int Output buffer level of the results page, 0 when not buffering. */
+    private $serpBufferLevel = 0;
+
     public function __construct()
     {
         $this->attach($this, [
@@ -211,7 +220,9 @@ class NuminixSeekmodoObserver extends \base
                     break;
                 case 'NOTIFY_HEADER_END_ADVANCED_SEARCH_RESULTS':
                     // header_php.php: notify($eventID, $keywords)
+                    $this->releaseResultsPage();
                     $this->onSerpRendered($param1);
+                    $this->startSerpDisplay();
                     break;
                 case 'NOTIFY_HEADER_START_PRODUCT_INFO':
                 case 'NOTIFY_HEADER_START_SERVICE_PRODUCT_INFO':
@@ -243,6 +254,7 @@ class NuminixSeekmodoObserver extends \base
                     // home gets home-trending, category gets
                     // category-trending.
                     $this->onPageFooter();
+                    $this->endSerpDisplay();
                     break;
                 case 'NOTIFY_HEADER_END_SHOPPING_CART':
                     // Sprint 4 PR 6 — cart-page placement injection.
@@ -366,6 +378,9 @@ class NuminixSeekmodoObserver extends \base
         // renders even on the bare ?keyword=... shape the suggest
         // bundle emits.
         if (($_GET['seekmodo_skip_category_redirect'] ?? '') === '1') {
+            return;
+        }
+        if (function_exists('numinix_seekmodo_display_requested') && numinix_seekmodo_display_requested()) {
             return;
         }
         // Don't redirect when the shopper has narrowed by structured
@@ -559,6 +574,15 @@ class NuminixSeekmodoObserver extends \base
         if ($attemptGateway && function_exists('numinix_seekmodo_run_search')) {
             $envelope = numinix_seekmodo_run_search($params);
         }
+        $display = is_array($envelope) ? ($envelope['display'] ?? null) : null;
+        if (is_array($display) && $display['selected'] !== [] && empty($envelope['products'])) {
+            // The shopper's filters match nothing. List no products instead
+            // of falling back to a search that ignores the filters.
+            $this->rewriteSplitPageResults($result, (string) $this->buildListingSql([0]), 0);
+            $this->syncLegacyEsSerpTotal(0, [], true);
+            $this->queueSerpDisplay($result, $display);
+            return;
+        }
         // Null / empty / unpaid sticky / unpaired — Enhanced Native.
         // Prefer WHERE-based listing SQL (no ID-list cap) so SERP totals
         // and pagination match the full SQL match set.
@@ -609,8 +633,16 @@ class NuminixSeekmodoObserver extends \base
             }
         }
         if (!is_array($envelope) || empty($envelope['products']) || !is_array($envelope['products'])) {
+            // Gateway and Enhanced Native found nothing. Zen Cart's own
+            // search may still have; then its page stays as it is.
+            if (is_array($display) && isset($result->number_of_rows) && (int) $result->number_of_rows === 0
+                && ($display['no_results_html'] !== '' || $display['banners'] !== [])
+            ) {
+                $this->queueSerpDisplay($result, $display);
+            }
             return;
         }
+        $display = $envelope['display'] ?? null;
         $productIds = [];
         foreach ($envelope['products'] as $pid) {
             $intPid = (int) $pid;
@@ -656,6 +688,93 @@ class NuminixSeekmodoObserver extends \base
         }
         $this->rewriteSplitPageResults($result, $rewritten, $total, $productIds);
         $this->stashPositionMap($productIds);
+        if (is_array($display)) {
+            $this->queueSerpDisplay($result, $display);
+        }
+    }
+
+    /**
+     * Remember what to show on this results page, and keep Zen Cart on it.
+     *
+     * Right after NOTIFY_SEARCH_RESULTS the core redirects to the search
+     * form when the row count is 0, and may redirect to the product when it
+     * is 1. Neither may happen when there is something to show for no
+     * results, or a filter the shopper must be able to remove. The core
+     * only compares the count with 0 and 1, so it reads -1 until
+     * NOTIFY_HEADER_END_ADVANCED_SEARCH_RESULTS restores the real number.
+     */
+    private function queueSerpDisplay($result, array $display): void
+    {
+        if (!$this->isSearchResultsPage($this->currentMainPage()) || $this->requiresZenCart157SearchFallback()) {
+            return;
+        }
+        $rows = (int) $result->number_of_rows;
+        $this->serpDisplay = [$display, $rows === 0];
+        if ($rows === 0) {
+            // Otherwise the impression beacon would report the previous search.
+            $this->stashPositionMap([]);
+        }
+        $hasContent = $display['selected'] !== [] || $display['banners'] !== [] || $display['no_results_html'] !== '';
+        if (($rows === 0 && $hasContent) || ($rows === 1 && $display['selected'] !== [])) {
+            $this->heldResult = [$result, $rows];
+            $result->number_of_rows = -1;
+        }
+    }
+
+    private function releaseResultsPage(): void
+    {
+        if ($this->heldResult === null) {
+            return;
+        }
+        [$result, $rows] = $this->heldResult;
+        $this->heldResult = null;
+        $result->number_of_rows = $rows;
+        // Zen Cart 2.2.1+ copies the count for its page script.
+        if (isset($GLOBALS['search_result_number_of_rows'])) {
+            $GLOBALS['search_result_number_of_rows'] = $rows;
+        }
+    }
+
+    /**
+     * Buffer the page from here, before any theme output, so the blocks can
+     * be placed on the server in any theme: no script, no layout jump.
+     */
+    private function startSerpDisplay(): void
+    {
+        if ($this->serpDisplay === null || $this->serpBufferLevel > 0) {
+            return;
+        }
+        [$display, $empty] = $this->serpDisplay;
+        // Built now: an output callback may not start buffers of its own.
+        $parts = numinix_seekmodo_display_parts($display, $empty);
+        if ($parts === []) {
+            return;
+        }
+        $level = &$this->serpBufferLevel;
+        $held = '';
+        ob_start(static function (string $chunk, int $phase) use ($parts, &$held, &$level): string {
+            // Discarded output (ob_clean) must stay discarded.
+            $held = ($phase & PHP_OUTPUT_HANDLER_CLEAN) !== 0 ? '' : $held . $chunk;
+            if (($phase & PHP_OUTPUT_HANDLER_FINAL) === 0) {
+                // An early flush: keep it until the page is complete.
+                return '';
+            }
+            $level = 0;
+            try {
+                return numinix_seekmodo_display_place($held, $parts);
+            } catch (\Throwable $e) {
+                return $held;
+            }
+        });
+        $this->serpBufferLevel = ob_get_level();
+    }
+
+    private function endSerpDisplay(): void
+    {
+        // When the theme has its own buffer open, PHP ends ours later.
+        if ($this->serpBufferLevel > 0 && ob_get_level() === $this->serpBufferLevel) {
+            ob_end_flush();
+        }
     }
 
     /**

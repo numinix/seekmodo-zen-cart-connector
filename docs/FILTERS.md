@@ -1,3 +1,45 @@
+# Filters
+
+Two kinds of filter can narrow a Seekmodo search, and both can be active at
+once:
+
+- **Result filters** are chosen by the merchant in Seekmodo and appear on the
+  results page by themselves. No code is needed. See the next section.
+- **Theme filters** already exist in the storefront and need a mapping. See
+  [Wiring sidebar / attribute filters](#wiring-sidebar--attribute-filters).
+
+## Result filters
+
+The gateway names the fields in `meta.display.filters` and sends the counts
+in `results.facet_counts`. The connector shows them as links.
+
+Each field has one URL parameter: `smf_` plus the field name, with every
+character other than letters, digits and `_` written as `_`. Values are
+separated by commas:
+
+```
+index.php?main_page=search_result&keyword=jeans&smf_brand=Acme,Levi~27s&smf_material=Denim
+```
+
+This sends `display_filters: {"brand": ["Acme", "Levi's"], "material": ["Denim"]}`.
+The gateway matches any value within a field, and all fields together.
+
+- `' " < > , ~ % &` inside a value are written as `~` and two hex digits, and
+  a value of `0` as `~30`. Zen Cart strips some of these characters from the
+  URL, and redirects to the home page when a parameter is an array
+  (`smf_brand[]=`).
+- Only fields the merchant configured are read. Other `smf_` parameters are
+  ignored.
+- At most 20 values per field are read. Values with a backtick, a backslash or
+  a control character, and values over 200 bytes, are ignored.
+- When the gateway cannot be reached, the filters are not applied and the page
+  shows Zen Cart's own results, as for any other search.
+- The gateway also counts the values not yet picked in a group, within the same
+  search. A filter in the URL costs a second search only when the connector does
+  not know the configured fields yet (first use, or after they change).
+
+Position and styling: [SEARCH_DISPLAY.md](SEARCH_DISPLAY.md).
+
 # Wiring sidebar / attribute filters
 
 This is the page to read when a storefront already has filter checkboxes

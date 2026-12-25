@@ -40,4 +40,9 @@ return [
     'TEXT_SEEKMODO_RECO_CATEGORY_TRENDING' => 'Tendencias en esta categoría',
     'TEXT_SEEKMODO_RECO_POPULAR' => 'Popular en esta categoría',
     'TEXT_SEEKMODO_SORT_RELEVANCE' => 'Relevancia',
+    'TEXT_SEEKMODO_FILTERS_HEADING' => 'Filtrar resultados',
+    'TEXT_SEEKMODO_FILTERS_SELECTED' => 'Filtros seleccionados',
+    'TEXT_SEEKMODO_FILTERS_CLEAR' => 'Borrar todos los filtros',
+    'TEXT_SEEKMODO_FILTERS_REMOVE' => 'Quitar filtro',
+    'TEXT_SEEKMODO_FILTERS_NO_MATCH' => 'Ningún producto coincide con los filtros seleccionados.',
 ];

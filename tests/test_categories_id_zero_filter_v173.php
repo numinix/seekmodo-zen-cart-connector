@@ -67,7 +67,7 @@ $_GET = ['categories_id' => '0', 'brand' => '12'];
 $assertEq('cat0_with_brand', 'brand:=[12]', numinix_seekmodo_build_filter_by());
 
 $src = file_get_contents($best . '/catalog/includes/functions/numinix_seekmodo_search_lib.php');
-$assertEq('cache_key_v5', true, strpos($src, "sm_search_v5:") !== false);
+$assertEq('cache_key_v6', true, strpos($src, "sm_search_v6:") !== false);
 $assertEq(
     'does_not_cache_empty_products',
     true,

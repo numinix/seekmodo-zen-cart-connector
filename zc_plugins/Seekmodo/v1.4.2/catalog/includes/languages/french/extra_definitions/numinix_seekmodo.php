@@ -123,3 +123,18 @@ if (!defined('TEXT_SEEKMODO_RECO_POPULAR')) {
 if (!defined('TEXT_SEEKMODO_SORT_RELEVANCE')) {
     define('TEXT_SEEKMODO_SORT_RELEVANCE', 'Pertinence');
 }
+if (!defined('TEXT_SEEKMODO_FILTERS_HEADING')) {
+    define('TEXT_SEEKMODO_FILTERS_HEADING', 'Filtrer les résultats');
+}
+if (!defined('TEXT_SEEKMODO_FILTERS_SELECTED')) {
+    define('TEXT_SEEKMODO_FILTERS_SELECTED', 'Filtres sélectionnés');
+}
+if (!defined('TEXT_SEEKMODO_FILTERS_CLEAR')) {
+    define('TEXT_SEEKMODO_FILTERS_CLEAR', 'Effacer tous les filtres');
+}
+if (!defined('TEXT_SEEKMODO_FILTERS_REMOVE')) {
+    define('TEXT_SEEKMODO_FILTERS_REMOVE', 'Retirer le filtre');
+}
+if (!defined('TEXT_SEEKMODO_FILTERS_NO_MATCH')) {
+    define('TEXT_SEEKMODO_FILTERS_NO_MATCH', 'Aucun produit ne correspond aux filtres sélectionnés.');
+}

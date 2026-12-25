@@ -2,6 +2,7 @@
 
 require_once __DIR__ . '/numinix_seekmodo_php74_polyfills.php';
 require_once __DIR__ . '/numinix_seekmodo_shopper_lib.php';
+require_once __DIR__ . '/numinix_seekmodo_display_lib.php';
 
 if (!function_exists('numinix_seekmodo_log_append')) {
     $___smLogLib = __DIR__ . '/numinix_seekmodo_log_lib.php';
@@ -766,6 +767,10 @@ if (!function_exists('numinix_seekmodo_run_search')) {
         $useCacheRead = $cacheEnabled && !$cacheBypass;
         $cacheKey = null;
         $cacheBackend = null; // 'apcu' | 'file' | null
+        $tenant = '';
+        // Result filters picked on the results page (docs/FILTERS.md).
+        // Only fields the merchant configured are read from the URL.
+        $selected = [];
         if ($cacheEnabled) {
             $tenant = function_exists('numinix_seekmodo_tenant_id')
                 ? (string)numinix_seekmodo_tenant_id()
@@ -793,11 +798,28 @@ if (!function_exists('numinix_seekmodo_run_search')) {
                 'stock' => function_exists('numinix_seekmodo_stock_policy_current')
                     ? numinix_seekmodo_stock_policy_current()
                     : 'demote_unpurchasable',
+                // Theme filters from the registry (?brand=12) narrow the
+                // result too, so they must not share the unfiltered entry.
+                'fb' => (string) numinix_seekmodo_build_filter_by(),
             ];
-            $cacheKey = numinix_seekmodo_installation_cache_key('sm_search_v5:' . $tenant . ':' . sha1(json_encode($keyParts, JSON_UNESCAPED_UNICODE)));
+            if (numinix_seekmodo_display_requested()) {
+                $selected = numinix_seekmodo_display_selected(
+                    $params['_display_fields'] ?? _numinix_seekmodo_display_fields($tenant)
+                );
+            }
+            $keyParts['smf'] = $selected;
+            $cacheKey = numinix_seekmodo_installation_cache_key('sm_search_v6:' . $tenant . ':' . sha1((string) json_encode($keyParts, JSON_UNESCAPED_UNICODE)));
             if ($useCacheRead) {
                 $cached = _numinix_seekmodo_search_cache_get($cacheKey, $cacheTtlS, $cacheBackend);
                 if (is_array($cached) && isset($cached['result']) && is_array($cached['result'])) {
+                    // The stored field list can be gone while this
+                    // unfiltered entry is still warm; it names the fields.
+                    $fields = array_column($cached['result']['display']['filters'] ?? [], 'field');
+                    if (!isset($params['_display_fields']) && $selected === []
+                        && numinix_seekmodo_display_selected($fields) !== []
+                    ) {
+                        return numinix_seekmodo_run_search(['_display_fields' => $fields] + $params);
+                    }
                     if (isset($cached['meta']['search_event_id'])
                         && function_exists('_numinix_seekmodo_remember_search_event')) {
                         _numinix_seekmodo_remember_search_event([
@@ -828,6 +850,13 @@ if (!function_exists('numinix_seekmodo_run_search')) {
         // already-built filter/sort hints so the gateway can apply
         // them server-side.
         $payload = _numinix_seekmodo_build_search_payload($params);
+        if ($mode === 'enforce') {
+            $payload['with_display'] = true;
+            if ($selected !== []) {
+                // The gateway filters, and keeps counting the values not picked.
+                $payload['display_filters'] = $selected;
+            }
+        }
 
         // Page size + page cap mirror the legacy class.search.php
         // tuning (NUMINIX_TYPESENSE_PAGE_SIZE=250,
@@ -867,6 +896,24 @@ if (!function_exists('numinix_seekmodo_run_search')) {
             }
             if ($firstResp === null) {
                 $firstResp = $resp;
+                if ($mode === 'enforce') {
+                    // The response names the configured fields. When the
+                    // URL selects something else than was sent (first use,
+                    // or the merchant changed the fields), search again
+                    // once with the right filters.
+                    $display = _numinix_seekmodo_display_from_response($resp, $selected);
+                    $fields = array_column($display['filters'] ?? [], 'field');
+                    if (!isset($params['_display_fields'])) {
+                        if (isset($resp['meta']['display']) || $selected !== []) {
+                            _numinix_seekmodo_display_fields($tenant, $fields);
+                        }
+                        if (numinix_seekmodo_display_requested()
+                            && numinix_seekmodo_display_selected($fields) !== $selected
+                        ) {
+                            return numinix_seekmodo_run_search(['_display_fields' => $fields] + $params);
+                        }
+                    }
+                }
             }
             $hits = $resp['results']['hits'] ?? null;
             $found = isset($resp['results']['found']) ? (int)$resp['results']['found'] : null;
@@ -936,6 +983,11 @@ if (!function_exists('numinix_seekmodo_run_search')) {
 
         // enforce
         if ($sawFailure || $firstResp === null) {
+            if ($selected !== []) {
+                // A filter field the index no longer has can cause this;
+                // ask the gateway for the field list again next time.
+                _numinix_seekmodo_display_fields($tenant, []);
+            }
             return null;
         }
         // Hand back the merged envelope (carrying every page's hits)
@@ -983,6 +1035,10 @@ if (!function_exists('numinix_seekmodo_run_search')) {
         }
 
         $normalized = _numinix_seekmodo_normalize_response($merged, $params);
+        $display = _numinix_seekmodo_display_from_response($firstResp, $selected);
+        if ($display !== null) {
+            $normalized['display'] = $display;
+        }
 
         // Store the normalized result + a slim copy of the gateway
         // meta envelope so future hits can replay the search_event_id

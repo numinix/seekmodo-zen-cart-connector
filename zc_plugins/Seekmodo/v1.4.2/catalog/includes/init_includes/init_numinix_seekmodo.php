@@ -176,6 +176,7 @@ foreach ([
     // payload builders can call numinix_seekmodo_shopper_context()
     // unconditionally.
     'numinix_seekmodo_shopper_lib.php',
+    'numinix_seekmodo_display_lib.php',
     'numinix_seekmodo_search_lib.php',
     'numinix_seekmodo_enhanced_native_lib.php',
     'numinix_seekmodo_typeahead_lib.php',

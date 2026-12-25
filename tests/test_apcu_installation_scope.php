@@ -140,7 +140,7 @@ $proceduralExpectations = [
     'numinix_seekmodo_category_redirect_lib.php' => ['numinix_seekmodo_catredir:', 'numinix_seekmodo_catlist:'],
     'numinix_seekmodo_events_lib.php' => ['seekmodo_zc_atc_sp_', 'seekmodo_zc_atc_sess_', 'seekmodo_zc_atc_ip_'],
     'numinix_seekmodo_redirect_lib.php' => ['sm_redirect_rules_v1'],
-    'numinix_seekmodo_search_lib.php' => ['sm_search_v5:'],
+    'numinix_seekmodo_search_lib.php' => ['sm_search_v6:'],
 ];
 foreach ($proceduralExpectations as $file => $needles) {
     $src = (string) file_get_contents($tree . '/catalog/includes/functions/' . $file);
