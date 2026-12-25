@@ -745,9 +745,11 @@ function seekmodo_ai_chatbot_compile_kb_script(): array
 function seekmodo_ai_chatbot_php_binary(): string
 {
     $candidates = [];
-    if (defined('PHP_BINARY') && is_string(PHP_BINARY) && PHP_BINARY !== '') {
+    // Under PHP-FPM or CGI, PHP_BINARY is the server program, which cannot run a script.
+    if (preg_match('/^php[\d.]*(\.exe)?$/i', basename(str_replace('\\', '/', PHP_BINARY))) === 1) {
         $candidates[] = PHP_BINARY;
     }
+    $candidates[] = PHP_BINDIR . '/php';
     $candidates[] = '/usr/local/bin/php';
     $candidates[] = 'php';
     foreach ($candidates as $bin) {

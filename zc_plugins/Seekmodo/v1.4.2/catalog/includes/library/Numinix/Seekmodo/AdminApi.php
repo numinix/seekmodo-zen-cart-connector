@@ -175,7 +175,7 @@ final class AdminApi
                 $stored['typeahead']['layout'] = $layoutMap[$l];
             }
         }
-        if (isset($stored['serp']['default_sort']) && !in_array((string) $stored['serp']['default_sort'], ['relevance', 'price_asc', 'price_desc', 'popular'], true)) {
+        if (isset($stored['serp']['default_sort']) && !in_array($stored['serp']['default_sort'], ['relevance', 'price_asc', 'price_desc', 'popular'], true)) {
             $stored['serp']['default_sort'] = 'relevance';
         }
         return self::deepMergeKnown($defaults, $stored);
@@ -190,10 +190,11 @@ final class AdminApi
     {
         $out = $base;
         foreach ($base as $k => $v) {
-            if (!array_key_exists($k, $override)) {
+            // A list where one value belongs (or the reverse) keeps the default.
+            if (!array_key_exists($k, $override) || is_array($v) !== is_array($override[$k])) {
                 continue;
             }
-            if (is_array($v) && is_array($override[$k])) {
+            if (is_array($v)) {
                 $out[$k] = self::deepMergeKnown($v, $override[$k]);
             } elseif (is_bool($v)) {
                 $out[$k] = (bool)$override[$k];
@@ -280,7 +281,10 @@ final class AdminApi
      */
     public static function validateSection(string $section, array $data): array
     {
-        $errors = [];
+        $errors = self::shapeErrors(self::defaultUiConfig()[$section] ?? [], $data);
+        if ($errors !== []) {
+            return $errors;
+        }
         $checkHex = static function ($v, string $field) use (&$errors): void {
             if ($v !== null && !preg_match('/^#[0-9a-fA-F]{6}$/', trim((string) $v))) {
                 $errors[$field] = 'Must be a valid #RRGGBB hex color.';
@@ -389,22 +393,27 @@ final class AdminApi
     }
 
     /**
-     * Save connector settings in merchant-local Zen Cart configuration.
+     * Fields sent as a list where one value belongs, or the reverse. The checks
+     * and casts after this can then treat every known field as a scalar.
      *
-     * @param array<string, mixed> $saved
-     * @param string               $section
-     * @return array{ok:bool,config:array<string,mixed>,error:?string,field_errors:array<string,string>}
+     * @param array<string, mixed> $defaults
+     * @param array<string, mixed> $data
+     * @return array<string, string>
      */
-    private static function saveConnectorConfigLocally(array $saved, string $section = '', bool $includeChatAccent = true): array
+    private static function shapeErrors(array $defaults, array $data, string $prefix = ''): array
     {
-        // Connector behaviour is configured locally in Zen Cart. The Plugins
-        // Library build intentionally does not push settings to, or accept
-        // settings back from, a remote control plane. Service-side search data
-        // (synonyms, pins, analytics) remains available through explicit admin
-        // actions elsewhere in this API.
-        unset($section, $includeChatAccent);
-        $saved = self::saveUiConfig($saved);
-        return ['ok' => true, 'config' => $saved, 'error' => null, 'field_errors' => []];
+        $errors = [];
+        foreach ($defaults as $key => $default) {
+            if (!isset($data[$key])) {
+                continue;
+            }
+            if (is_array($default) !== is_array($data[$key])) {
+                $errors[$prefix . $key] = 'Invalid value.';
+            } elseif (is_array($default)) {
+                $errors += self::shapeErrors($default, $data[$key], $prefix . $key . '.');
+            }
+        }
+        return $errors;
     }
 
     public static function upsertConfigValue(string $key, string $value): void
@@ -693,6 +702,11 @@ final class AdminApi
     public static function handleAction(string $action, array $payload, array $ctx): array
     {
         $isPaired = !empty($ctx['is_paired']);
+        foreach (['section', 'mode', 'kind'] as $key) {
+            if (isset($payload[$key]) && !is_scalar($payload[$key])) {
+                return ['ok' => false, 'error' => 'Invalid ' . $key . '.'];
+            }
+        }
 
         switch ($action) {
             case 'connection_check':
@@ -724,22 +738,7 @@ final class AdminApi
                     }
                     $candidate = self::mergeUiConfig($incoming);
                 }
-                $hasGatewayKeys = in_array($section, ['', 'settings', 'serp', 'typeahead', 'chat'], true);
-                $includeChatAccent = ($section !== 'chat') || (isset($payload['data']) && is_array($payload['data']) && array_key_exists('accent_color', $payload['data']));
-                if ($isPaired && $hasGatewayKeys) {
-                    $syncRes = self::saveConnectorConfigLocally($candidate, $section, $includeChatAccent);
-                    if (!$syncRes['ok']) {
-                        return [
-                            'ok'             => false,
-                            'error'          => 'Failed to sync to Seekmodo Gateway: ' . (string) ($syncRes['error'] ?? 'unknown error'),
-                            'errors'         => $syncRes['field_errors'] ?? [],
-                            'gateway_synced' => false,
-                        ];
-                    }
-                    return ['ok' => true, 'config' => $syncRes['config'], 'gateway_synced' => true, 'sync_error' => null];
-                }
-                $saved = self::saveUiConfig($candidate);
-                return ['ok' => true, 'config' => $saved, 'gateway_synced' => $hasGatewayKeys ? false : null, 'sync_error' => null];
+                return ['ok' => true, 'config' => self::saveUiConfig($candidate)];
 
             case 'settings_restore_default':
                 $section = isset($payload['section']) ? (string) $payload['section'] : '';
@@ -763,21 +762,7 @@ final class AdminApi
                     $current['settings']['auto_promote'] = $autoKeep;
                     $preserved = ['mode', 'auto_promote'];
                 }
-                $hasGatewayKeys = in_array($section, ['', 'settings', 'serp', 'typeahead', 'chat'], true);
-                if ($isPaired && $hasGatewayKeys) {
-                    $syncRes = self::saveConnectorConfigLocally($current, $section);
-                    if (!$syncRes['ok']) {
-                        return [
-                            'ok'             => false,
-                            'error'          => 'Failed to sync defaults to Seekmodo Gateway: ' . (string) ($syncRes['error'] ?? 'unknown error'),
-                            'errors'         => $syncRes['field_errors'] ?? [],
-                            'gateway_synced' => false,
-                        ];
-                    }
-                    return ['ok' => true, 'config' => $syncRes['config'], 'gateway_synced' => true, 'preserved' => $preserved];
-                }
-                $saved = self::saveUiConfig($current);
-                return ['ok' => true, 'config' => $saved, 'gateway_synced' => $hasGatewayKeys ? false : null, 'preserved' => $preserved];
+                return ['ok' => true, 'config' => self::saveUiConfig($current), 'preserved' => $preserved];
 
             case 'mode_set':
                 $mode = isset($payload['mode']) ? (string) $payload['mode'] : 'active';
@@ -787,7 +772,7 @@ final class AdminApi
                 $cfg = self::loadUiConfig();
                 $cfg['settings']['mode'] = $mode;
                 $saved = self::saveUiConfig($cfg);
-                return ['ok' => true, 'mode' => $mode, 'config' => $saved, 'gateway_synced' => false];
+                return ['ok' => true, 'mode' => $mode, 'config' => $saved];
 
             case 'reindex_trigger':
                 if (!$isPaired) {

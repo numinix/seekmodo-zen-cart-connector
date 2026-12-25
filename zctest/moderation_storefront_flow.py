@@ -264,6 +264,12 @@ if len(series) >= 2 and series[:2] == (2, 2):
         if expected:
             assert_order(f"disp_order={value}: core ordering semantics", response.text, expected, products)
         assert_serp_html(f"disp_order={value}", response.text, beacon_required=True)
+    # A choice that matches the store's own default is still the shopper's choice.
+    capture(set_default_sort="3")
+    assert_order("store default 3, disp_order=3: price order", serp(keyword, {"disp_order": "3"}).text, list(expected_disp["3"]), products)
+    assert_order("store default 3, disp_order=8: store sort order", serp(keyword, {"disp_order": "8"}).text, expected_native, products)
+    assert_order("store default 3, no choice: relevance", serp(keyword).text, expected_relevance, products)
+    capture(set_default_sort="")
 else:
     print(f"SKIP: disp_order dropdown assertions are ZC 2.2.x-only (cell is {ZC_VERSION})")
 

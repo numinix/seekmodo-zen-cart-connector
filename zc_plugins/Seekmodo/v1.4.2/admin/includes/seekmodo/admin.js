@@ -79,6 +79,7 @@
   }
 
   function getPath(obj, path) {
+    if (!path) return undefined;
     return path.split('.').reduce(function (a, k) { return a && a[k] !== undefined ? a[k] : undefined; }, obj);
   }
   function setPath(obj, path, val) {
@@ -177,10 +178,7 @@
         else state.dirtySections = {};
         if (state.config.settings && state.config.settings.mode) state.mode = state.config.settings.mode;
         if (state.config.chat && state.config.chat.accent_color) state.loadedChatAccent = state.config.chat.accent_color;
-        var saveMsg = res.gateway_synced === true
-          ? 'Saved & synced to Seekmodo Gateway'
-          : (res.gateway_synced === null ? 'Saved' : 'Saved locally (not synced to Seekmodo yet)');
-        showToast(saveMsg, 'ok');
+        showToast('Settings saved in this store', 'ok');
       } else {
         state.fieldErrors = (res && res.errors) || {};
         showToast((res && res.error) || 'Failed to save settings', 'err');
@@ -240,7 +238,7 @@
       if (res && res.ok) {
         state.mode = res.mode;
         if (state.config.settings) state.config.settings.mode = res.mode;
-        showToast('Search mode set to ' + res.mode.toUpperCase() + (res.gateway_synced ? '' : ' (saved locally — not synced to Seekmodo yet)'), 'ok');
+        showToast('Search mode set to ' + res.mode.toUpperCase(), 'ok');
         render();
       } else {
         showToast((res && res.error) || 'Failed to switch mode', 'err');
@@ -305,17 +303,20 @@
       : '';
   }
 
-  function toggleRow(path, label, help, section) {
+  // Saved for the live preview, but no storefront script or style reads it yet.
+  var PREVIEW_ONLY = ' <span class="sm-badge" style="font-size:10px;margin-left:4px">Preview only</span>';
+
+  function toggleRow(path, label, help, section, previewOnly) {
     var val = !!getPath(state.config, path);
-    return '<div class="sm-toggle-row"><div><div style="font-weight:600;font-size:13.5px;color:#111827">' + esc(label) + '</div>'
+    return '<div class="sm-toggle-row"><div><div style="font-weight:600;font-size:13.5px;color:#111827">' + esc(label) + (previewOnly ? PREVIEW_ONLY : '') + '</div>'
       + (help ? '<div class="sm-help">' + esc(help) + '</div>' : '')
       + '</div><label class="sm-switch"><input type="checkbox" data-bind="' + esc(path) + '" data-section="' + esc(section || '') + '"' + (val ? ' checked' : '') + '><span class="sm-slider"></span></label></div>';
   }
 
-  function colorField(path, label, section, errKey) {
+  function colorField(path, label, section, errKey, previewOnly) {
     var val = getPath(state.config, path) || '#10b981';
     var hasErr = errKey && state.fieldErrors[errKey];
-    return '<div class="sm-field"><label class="sm-label">' + esc(label) + '</label>'
+    return '<div class="sm-field"><label class="sm-label">' + esc(label) + (previewOnly ? PREVIEW_ONLY : '') + '</label>'
       + '<div class="sm-color-wrap">'
       + '<input type="color" data-bind="' + esc(path) + '" data-section="' + esc(section || '') + '" value="' + esc(val) + '">'
       + '<input class="sm-input' + (hasErr ? ' sm-input-err' : '') + '" type="text" maxlength="7" data-color-hex="' + esc(path) + '" data-section="' + esc(section || '') + '" value="' + esc(val) + '">'
@@ -501,10 +502,12 @@
   }
 
   function featureTile(title, nav, bindPath, desc) {
-    var on = !!getPath(state.config, bindPath);
-    var sec = bindPath.split('.')[0];
+    // A feature managed in Seekmodo Cloud has no local setting, so no switch.
+    var toggle = bindPath
+      ? '<label class="sm-switch"><input type="checkbox" data-tile-toggle="' + esc(bindPath) + '" data-section="' + esc(bindPath.split('.')[0]) + '"' + (getPath(state.config, bindPath) ? ' checked' : '') + '><span class="sm-slider"></span></label>'
+      : '';
     return '<div class="sm-kpi"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><strong>' + esc(title) + '</strong>'
-      + '<label class="sm-switch"><input type="checkbox" data-tile-toggle="' + esc(bindPath) + '" data-section="' + esc(sec) + '"' + (on ? ' checked' : '') + '><span class="sm-slider"></span></label></div>'
+      + toggle + '</div>'
       + '<div class="sm-help" style="margin-bottom:12px">' + esc(desc) + '</div>'
       + '<button class="sm-btn" type="button" data-nav="' + esc(nav) + '">Configure →</button></div>';
   }
@@ -636,13 +639,13 @@
       + ['relevance', 'price_asc', 'price_desc', 'popular'].map(function (v) { return '<option value="' + v + '"' + (s.default_sort === v ? ' selected' : '') + '>' + v + '</option>'; }).join('')
       + '</select>' + errHtml('default_sort') + '</div></div>'
       + '<div class="sm-grid sm-grid-2">'
-      + '<div class="sm-field"><label class="sm-label">Desktop Columns <span class="sm-badge" style="font-size:10px;margin-left:4px">Preview only</span></label><input class="sm-input" type="number" min="1" max="6" data-bind="serp.desktop_cols" data-section="serp" value="' + Number(s.desktop_cols || 4) + '">' + errHtml('desktop_cols') + '</div>'
-      + '<div class="sm-field"><label class="sm-label">Mobile Columns <span class="sm-badge" style="font-size:10px;margin-left:4px">Preview only</span></label><input class="sm-input" type="number" min="1" max="4" data-bind="serp.mobile_cols" data-section="serp" value="' + Number(s.mobile_cols || 2) + '">' + errHtml('mobile_cols') + '</div></div>'
+      + '<div class="sm-field"><label class="sm-label">Desktop Columns' + PREVIEW_ONLY + '</label><input class="sm-input" type="number" min="1" max="6" data-bind="serp.desktop_cols" data-section="serp" value="' + Number(s.desktop_cols || 4) + '">' + errHtml('desktop_cols') + '</div>'
+      + '<div class="sm-field"><label class="sm-label">Mobile Columns' + PREVIEW_ONLY + '</label><input class="sm-input" type="number" min="1" max="4" data-bind="serp.mobile_cols" data-section="serp" value="' + Number(s.mobile_cols || 2) + '">' + errHtml('mobile_cols') + '</div></div>'
       + toggleRow('serp.typo_tolerance', 'Typo tolerance', 'Automatically match misspellings and close variants.', 'serp')
-      + toggleRow('serp.price_filter', 'Price range filter', 'Show price slider/buckets in SERP facets.', 'serp')
-      + '<div class="sm-field" style="margin-top:12px"><label class="sm-label">No-results Headline <span class="sm-badge" style="font-size:10px;margin-left:4px">Preview only</span></label><input class="sm-input" type="text" data-bind="serp.empty_headline" data-section="serp" value="' + esc(s.empty_headline || '') + '"></div>'
-      + '<div class="sm-field"><label class="sm-label">No-results Body <span class="sm-badge" style="font-size:10px;margin-left:4px">Preview only</span></label><textarea class="sm-textarea" data-bind="serp.empty_body" data-section="serp">' + esc(s.empty_body || '') + '</textarea></div>'
-      + '<div class="sm-field"><label class="sm-label">Fallback Queries (comma-separated) <span class="sm-badge" style="font-size:10px;margin-left:4px">Preview only</span></label><input class="sm-input" type="text" placeholder="e.g. brakes, filters, oil" data-bind="serp.fallback_queries" data-section="serp" value="' + esc(s.fallback_queries || '') + '"></div>'
+      + toggleRow('serp.price_filter', 'Price range filter', 'Show price slider/buckets in SERP facets.', 'serp', true)
+      + '<div class="sm-field" style="margin-top:12px"><label class="sm-label">No-results Headline' + PREVIEW_ONLY + '</label><input class="sm-input" type="text" data-bind="serp.empty_headline" data-section="serp" value="' + esc(s.empty_headline || '') + '"></div>'
+      + '<div class="sm-field"><label class="sm-label">No-results Body' + PREVIEW_ONLY + '</label><textarea class="sm-textarea" data-bind="serp.empty_body" data-section="serp">' + esc(s.empty_body || '') + '</textarea></div>'
+      + '<div class="sm-field"><label class="sm-label">Fallback Queries (comma-separated)' + PREVIEW_ONLY + '</label><input class="sm-input" type="text" placeholder="e.g. brakes, filters, oil" data-bind="serp.fallback_queries" data-section="serp" value="' + esc(s.fallback_queries || '') + '"></div>'
       + '<p class="sm-help" style="margin:0 0 10px">Column counts and empty-state copy are saved for live preview; storefront SERP styling wiring is coming soon.</p>'
       + '<div class="sm-field"><label class="sm-label">Custom SERP CSS</label><textarea class="sm-textarea" data-bind="serp.custom_css" data-section="serp">' + esc(s.custom_css || '') + '</textarea>' + errHtml('custom_css') + '</div>'
       + '<div class="sm-card-foot"><button class="sm-btn" type="button" data-restore="serp">Restore default</button><button class="sm-btn sm-btn-primary" type="button" data-save="serp"' + (state.busy ? ' disabled' : '') + '>' + saveBtnLabel + '</button></div></div>';
@@ -666,16 +669,16 @@
         return '<div class="sm-layout-card ' + (t.layout === l.id ? 'active' : '') + '" data-layout="' + l.id + '"><div class="sm-layout-thumb"><span></span><span></span></div>' + esc(l.name) + '</div>';
       }).join('')
       + '</div></div>'
-      + '<div class="sm-grid sm-grid-3">' + colorField('typeahead.surface_color', 'Background', 'typeahead', 'surface_color') + colorField('typeahead.accent_color', 'Accent', 'typeahead', 'accent_color') + colorField('typeahead.text_color', 'Text', 'typeahead', 'text_color') + '</div>'
+      + '<div class="sm-grid sm-grid-3">' + colorField('typeahead.surface_color', 'Background', 'typeahead', 'surface_color', true) + colorField('typeahead.accent_color', 'Accent', 'typeahead', 'accent_color', true) + colorField('typeahead.text_color', 'Text', 'typeahead', 'text_color', true) + '</div>'
       + '<div class="sm-grid sm-grid-2">'
-      + '<div class="sm-field"><label class="sm-label">Border Radius (px)</label><input class="sm-input" type="number" min="0" max="24" data-bind="typeahead.border_radius" data-section="typeahead" value="' + Number(t.border_radius || 10) + '">' + errHtml('border_radius') + '</div>'
-      + '<div class="sm-field"><label class="sm-label">Max Products</label><input class="sm-input" type="number" min="2" max="15" data-bind="typeahead.max_products" data-section="typeahead" value="' + Number(t.max_products || 6) + '">' + errHtml('max_products') + '</div></div>'
+      + '<div class="sm-field"><label class="sm-label">Border Radius (px)' + PREVIEW_ONLY + '</label><input class="sm-input" type="number" min="0" max="24" data-bind="typeahead.border_radius" data-section="typeahead" value="' + Number(t.border_radius || 10) + '">' + errHtml('border_radius') + '</div>'
+      + '<div class="sm-field"><label class="sm-label">Max Products' + PREVIEW_ONLY + '</label><input class="sm-input" type="number" min="2" max="15" data-bind="typeahead.max_products" data-section="typeahead" value="' + Number(t.max_products || 6) + '">' + errHtml('max_products') + '</div></div>'
       + '<div class="sm-grid sm-grid-3">'
-      + '<div class="sm-field"><label class="sm-label">Products Heading</label><input class="sm-input" type="text" data-bind="typeahead.header_products" data-section="typeahead" value="' + esc(t.header_products || 'Products') + '"></div>'
-      + '<div class="sm-field"><label class="sm-label">Categories Heading</label><input class="sm-input" type="text" data-bind="typeahead.header_categories" data-section="typeahead" value="' + esc(t.header_categories || 'Categories') + '"></div>'
-      + '<div class="sm-field"><label class="sm-label">Popular Heading</label><input class="sm-input" type="text" data-bind="typeahead.header_popular" data-section="typeahead" value="' + esc(t.header_popular || 'Popular Searches') + '"></div></div>'
-      + toggleRow('typeahead.shadow', 'Drop shadow', 'Display elevation shadow around the dropdown panel.', 'typeahead')
-      + toggleRow('typeahead.show_categories', 'Show Categories block', 'Include matching categories alongside products.', 'typeahead')
+      + '<div class="sm-field"><label class="sm-label">Products Heading' + PREVIEW_ONLY + '</label><input class="sm-input" type="text" data-bind="typeahead.header_products" data-section="typeahead" value="' + esc(t.header_products || 'Products') + '"></div>'
+      + '<div class="sm-field"><label class="sm-label">Categories Heading' + PREVIEW_ONLY + '</label><input class="sm-input" type="text" data-bind="typeahead.header_categories" data-section="typeahead" value="' + esc(t.header_categories || 'Categories') + '"></div>'
+      + '<div class="sm-field"><label class="sm-label">Popular Heading' + PREVIEW_ONLY + '</label><input class="sm-input" type="text" data-bind="typeahead.header_popular" data-section="typeahead" value="' + esc(t.header_popular || 'Popular Searches') + '"></div></div>'
+      + toggleRow('typeahead.shadow', 'Drop shadow', 'Display elevation shadow around the dropdown panel.', 'typeahead', true)
+      + toggleRow('typeahead.show_categories', 'Show Categories block', 'Include matching categories alongside products.', 'typeahead', true)
       + toggleRow('typeahead.show_popular', 'Show Popular Searches', 'Suggest trending searches before typing.', 'typeahead')
       + toggleRow('typeahead.show_recent', 'Show Recent Searches', 'Show the shopper’s recent queries.', 'typeahead')
       + '<div class="sm-card-foot"><button class="sm-btn" type="button" data-restore="typeahead">Restore default</button><button class="sm-btn sm-btn-primary" type="button" data-save="typeahead"' + (state.busy ? ' disabled' : '') + '>' + saveBtnLabel + '</button></div></div>';
@@ -716,13 +719,13 @@
   function renderChat() {
     var ch = state.config.chat || {};
     var saveBtnLabel = state.busy ? '<span class="sm-spinner"></span>Saving…' : 'Save Ask AI & Chat';
-    var left = '<div class="sm-card"><div class="sm-card-head"><div><h3 class="sm-card-title">Ask AI &amp; Shopper Chat</h3><p class="sm-card-sub">Reply to live conversations and tickets in the centralized Seekmodo Portal. Accent color syncs to Seekmodo Gateway; remaining visual controls are preview-only (storefront styling coming soon).</p></div></div>'
+    var left = '<div class="sm-card"><div class="sm-card-head"><div><h3 class="sm-card-title">Ask AI &amp; Shopper Chat</h3><p class="sm-card-sub">Reply to live conversations and tickets in the centralized Seekmodo Portal. The controls below are saved in this store and change the live preview only; storefront styling is coming soon. Set up the storefront chat under Tools → Seekmodo AI Chatbot.</p></div></div>'
       + '<div style="display:flex;gap:10px;margin-bottom:16px;flex-wrap:wrap">'
       + '<a class="sm-btn sm-btn-primary" href="' + esc(boot.portalInboxUrl) + '" target="_blank" rel="noopener">Open Seekmodo Chat Inbox ↗</a>'
       + '<a class="sm-btn" href="' + esc(boot.portalTicketsUrl) + '" target="_blank" rel="noopener">Open Seekmodo Tickets ↗</a></div>'
       + '<div class="sm-toggle-row"><div><div class="sm-toggle-label">Ask AI <span class="sm-badge ' + (ch.ask_ai_enabled ? 'ok' : 'off') + '" style="margin-left:6px">' + (ch.ask_ai_enabled ? 'Enabled in Cloud' : 'Off in Cloud') + '</span></div>' + '<div class="sm-toggle-sub">Catalog-grounded answers with citations and add-to-cart. Managed in <a href="' + esc(boot.portalUrl) + '" target="_blank" rel="noopener">Seekmodo Cloud ↗</a>.</div></div></div>'
-      + toggleRow('chat.shopper_chat_enabled', 'Enable Shopper Chat widget', 'Floating storefront chat launcher with human handoff.', 'chat')
-      + toggleRow('chat.order_lookup_enabled', 'Enable Order Status Lookup', 'Allow shoppers to check order status inside chat.', 'chat')
+      + toggleRow('chat.shopper_chat_enabled', 'Enable Shopper Chat widget', 'Floating storefront chat launcher with human handoff.', 'chat', true)
+      + toggleRow('chat.order_lookup_enabled', 'Enable Order Status Lookup', 'Allow shoppers to check order status inside chat.', 'chat', true)
       + toggleRow('chat.auto_open', 'Auto-open greeting', 'Automatically open the chat launcher after a delay.', 'chat')
       + '<div class="sm-grid sm-grid-2" style="margin-top:12px">'
       + colorField('chat.accent_color', 'Widget Accent Color', 'chat', 'accent_color')
@@ -733,7 +736,7 @@
       + '<div class="sm-field"><label class="sm-label">Auto-open Delay (seconds)</label><input class="sm-input" type="number" min="0" max="300" data-bind="chat.auto_open_seconds" data-section="chat" value="' + Number(ch.auto_open_seconds || 15) + '">' + errHtml('auto_open_seconds') + '</div>'
       + '<div class="sm-field"><label class="sm-label">Avatar URL (optional)</label><input class="sm-input" type="text" placeholder="https://…" data-bind="chat.avatar_url" data-section="chat" value="' + esc(ch.avatar_url || '') + '">' + errHtml('avatar_url') + '</div></div>'
       + '<div class="sm-field"><label class="sm-label">Greeting Message</label><input class="sm-input" type="text" data-bind="chat.greeting_text" data-section="chat" value="' + esc(ch.greeting_text || '') + '"></div>'
-      + '<div class="sm-field"><label class="sm-label">Escalation Email</label><input class="sm-input" type="email" data-bind="chat.escalation_email" data-section="chat" value="' + esc(ch.escalation_email || '') + '">' + errHtml('escalation_email') + '</div>'
+      + '<div class="sm-field"><label class="sm-label">Escalation Email' + PREVIEW_ONLY + '</label><input class="sm-input" type="email" data-bind="chat.escalation_email" data-section="chat" value="' + esc(ch.escalation_email || '') + '">' + errHtml('escalation_email') + '</div>'
       + '<div class="sm-card-foot"><button class="sm-btn" type="button" data-restore="chat">Restore default</button><button class="sm-btn sm-btn-primary" type="button" data-save="chat"' + (state.busy ? ' disabled' : '') + '>' + saveBtnLabel + '</button></div></div>';
     return '<div class="sm-split-preview">' + left + previewColumn('chat') + '</div>';
   }
@@ -901,7 +904,7 @@
         + '<form method="post"><input type="hidden" name="securityToken" value="' + esc(boot.securityToken) + '"><input type="hidden" name="action" value="pair"><button class="sm-btn sm-btn-primary" type="submit">Re-pair Store</button></form></div>';
     }
     var unpairedBanner = (!boot.isPaired && state.page !== 'overview')
-      ? '<div class="sm-banner warn"><div><strong>Not connected to Seekmodo.</strong> Pair your store to sync settings, analytics, and merchandising rules.</div>'
+      ? '<div class="sm-banner warn"><div><strong>Not connected to Seekmodo.</strong> Pair your store to use cloud search, analytics, and merchandising rules.</div>'
         + '<form method="post"><input type="hidden" name="securityToken" value="' + esc(boot.securityToken) + '"><input type="hidden" name="action" value="pair"><button class="sm-btn sm-btn-primary" type="submit">Pair Now</button></form></div>'
       : '';
 

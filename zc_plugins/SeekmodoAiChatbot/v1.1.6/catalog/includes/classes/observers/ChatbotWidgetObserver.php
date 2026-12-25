@@ -354,11 +354,11 @@ class ChatbotWidgetObserver extends base
         const container = document.createElement('div');
         container.id = 'openai-chatbot-widget';
         container.innerHTML = `
-        <div id="chatbot-toggle">
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <button type="button" id="chatbot-toggle" aria-label="Chat" aria-controls="chatbot-panel">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
                 <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
             </svg>
-        </div>
+        </button>
         <div id="chatbot-panel">
             <div id="chatbot-header">
                 <span id="chatbot-header-title">
@@ -1640,6 +1640,7 @@ class ChatbotWidgetObserver extends base
 }
 #chatbot-toggle {
     width: 56px; height: 56px;
+    border: 0; padding: 0;
     background: linear-gradient(135deg, var(--chatbot-primary) 0%, var(--chatbot-secondary) 100%);
     color: #fff;
     border-radius: 50%;

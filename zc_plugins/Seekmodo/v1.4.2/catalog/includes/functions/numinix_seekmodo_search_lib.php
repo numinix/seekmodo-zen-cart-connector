@@ -2888,15 +2888,15 @@ if (!function_exists('_numinix_seekmodo_zc_disp_order_default')) {
 
 if (!function_exists('_numinix_seekmodo_explicit_display_order_requested')) {
     /**
-     * True only when the shopper chose a disp_order different from the
-     * store default. Submitting the default itself (or the reset sentinel)
-     * leaves the connector free to use its relevance ranking.
+     * True when the shopper chose a disp_order, including one that matches
+     * the store default. Recommended (8) on a store whose default is also 8
+     * is the exception: it is the shopper's way back to relevance ranking.
      */
     function _numinix_seekmodo_explicit_display_order_requested(): bool
     {
         $dispOrder = _numinix_seekmodo_query_disp_order_value();
         return $dispOrder !== null
-            && $dispOrder !== _numinix_seekmodo_zc_disp_order_default();
+            && ($dispOrder !== 8 || _numinix_seekmodo_zc_disp_order_default() !== 8);
     }
 }
 

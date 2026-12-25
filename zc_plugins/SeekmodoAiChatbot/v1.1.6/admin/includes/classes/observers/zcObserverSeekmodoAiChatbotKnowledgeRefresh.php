@@ -81,17 +81,17 @@ class zcObserverSeekmodoAiChatbotKnowledgeRefresh extends base
         if (strtoupper($method) !== 'POST') {
             return;
         }
-        $action = (string) ($get['action'] ?? '');
+        $action = is_string($get['action'] ?? null) ? $get['action'] : '';
         $ezPagesAdmin = defined('FILENAME_EZPAGES_ADMIN') ? (string) FILENAME_EZPAGES_ADMIN : 'ezpages';
         $definePagesEditor = defined('FILENAME_DEFINE_PAGES_EDITOR') ? (string) FILENAME_DEFINE_PAGES_EDITOR : 'define_pages_editor';
 
         if ($adminPage === $ezPagesAdmin && ($action === 'deleteconfirm' || $action === 'update_status')) {
-            $this->addUrl($this->library() ? \SeekmodoAiChatbot\KnowledgeRefresh::ezPageUrl((int) ($post['ezID'] ?? 0)) : '');
+            $this->addUrl($this->library() ? \SeekmodoAiChatbot\KnowledgeRefresh::ezPageUrl(is_scalar($post['ezID'] ?? null) ? (int) $post['ezID'] : 0) : '');
             return;
         }
         if ($adminPage === $definePagesEditor && $action === 'save'
-            && !empty($get['lngdir']) && isset($post['file_contents'])) {
-            $file = basename(str_replace('\\', '/', (string) ($get['filename'] ?? '')));
+            && !empty($get['lngdir']) && isset($post['file_contents']) && is_string($get['filename'] ?? null)) {
+            $file = basename(str_replace('\\', '/', $get['filename']));
             $this->addUrl($this->library() ? \SeekmodoAiChatbot\KnowledgeRefresh::definePageUrl($file) : '');
         }
     }

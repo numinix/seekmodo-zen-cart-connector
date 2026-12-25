@@ -1,5 +1,14 @@
 # Seekmodo AI Chatbot for Zen Cart — changelog
 
+## v1.1.6 — 2026-12-25
+
+- Security: an email address a shopper only typed is no longer stored as verified or linked to the customer account it belongs to. An address counts as verified only after the shopper enters the emailed code, or when it is the signed-in account's own address. A different address replaces the old one without keeping its verified mark or customer link. Chat transcripts are emailed only to verified addresses, and a shopper's chat list shows only chats with a verified address.
+- **Upgrade note:** upgrading clears the verified mark and customer link from all existing chats, except tickets opened by email. Older versions stored typed and proven addresses the same way, so the rows cannot be told apart. The chats and addresses stay in the inbox.
+- Fixed: array values in the address of a posted admin page no longer write PHP warnings.
+- Fixed: Rebuild KB finds the PHP command line when the store runs under PHP-FPM or CGI.
+- Fixed: the storefront chat button is a real button with a label, so it works from the keyboard and with screen readers.
+- The manifest declares `minZcVersion` 2.1.0.
+
 ## v1.1.5 — 2026-12-24
 
 - Fixed: hostile array values in public chat endpoint JSON, widget routing input, inbox API action parsing, and admin page request input are treated as empty or invalid instead of causing PHP array-to-string warnings. Settings, Chats, Tickets, and Mail admin forms now use scalar-only request helpers.

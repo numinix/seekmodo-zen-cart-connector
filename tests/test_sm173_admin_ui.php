@@ -57,6 +57,33 @@ sm_assert('rejects_invalid_merch_kind', $badMerch['ok'] === false, $errors, $pas
 $unpairedMerch = AdminApi::handleAction('merchandising_list', ['kind' => 'synonyms'], ['is_paired' => false]);
 sm_assert('rejects_unpaired_merch', $unpairedMerch['ok'] === false, $errors, $passed);
 
+// A list where one value belongs is refused without a PHP warning, and a stored one falls back to its default.
+$warnings = [];
+set_error_handler(static function (int $no, string $message) use (&$warnings): bool {
+    $warnings[] = $message;
+    return true;
+});
+foreach ([
+    'section' => ['settings_save', ['section' => ['serp'], 'data' => []]],
+    'restore_section' => ['settings_restore_default', ['section' => ['serp']]],
+    'mode' => ['mode_set', ['mode' => ['off']]],
+    'kind' => ['merchandising_list', ['kind' => ['synonyms']]],
+    'text' => ['settings_save', ['section' => 'serp', 'data' => ['empty_headline' => ['x']]]],
+    'url' => ['settings_save', ['section' => 'settings', 'data' => ['storefront_origin' => ['x']]]],
+    'color' => ['settings_save', ['section' => 'typeahead', 'data' => ['accent_color' => ['x']]]],
+    'nested' => ['settings_save', ['section' => 'recommendations', 'data' => ['placements' => ['pdp_related' => ['heading' => ['x']]]]]],
+    'group_as_text' => ['settings_save', ['section' => 'recommendations', 'data' => ['placements' => 'x']]],
+    'whole_config' => ['settings_save', ['config' => ['chat' => ['greeting_text' => ['x']]]]],
+] as $label => [$action, $payload]) {
+    sm_assert("rejects_array_{$label}", AdminApi::handleAction($action, $payload, ['is_paired' => true])['ok'] === false, $errors, $passed);
+}
+$repaired = AdminApi::mergeUiConfig(['serp' => ['default_sort' => ['x'], 'empty_body' => ['x']], 'recommendations' => ['placements' => 'x'], 'chat' => 'x']);
+sm_assert('stored_wrong_types_fall_back_to_defaults', $repaired === $defaults, $errors, $passed);
+$saved = AdminApi::handleAction('settings_save', ['section' => 'recommendations', 'data' => ['placements' => ['pdp_related' => ['heading' => 'Pairs well with']]]], ['is_paired' => true]);
+sm_assert('valid_nested_setting_saves', $saved['ok'] === true && $saved['config']['recommendations']['placements']['pdp_related']['heading'] === 'Pairs well with', $errors, $passed);
+restore_error_handler();
+sm_assert('array_values_raise_no_php_warnings', $warnings === [], $errors, $passed);
+
 $js = (string)file_get_contents($vDir . '/admin/includes/seekmodo/admin.js');
 foreach (['overview', 'analytics', 'settings', 'typeahead', 'recommendations', 'chat', 'merchandising', 'install', 'indexing', 'classic', 'magazine'] as $screen) {
     sm_assert("js_screen_{$screen}", strpos($js, "id: '{$screen}'") !== false, $errors, $passed);

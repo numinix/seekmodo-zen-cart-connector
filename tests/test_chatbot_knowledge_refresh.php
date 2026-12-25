@@ -24,7 +24,7 @@ function krCheck(bool $ok, string $label): void
     echo "FAIL: {$label}\n";
 }
 
-$root = dirname(__DIR__) . '/zc_plugins/SeekmodoAiChatbot/v1.1.5';
+$root = dirname(__DIR__) . '/zc_plugins/SeekmodoAiChatbot/v1.1.6';
 
 define('IS_ADMIN_FLAG', true);
 define('HTTP_CATALOG_SERVER', 'http://shop.example');
@@ -211,7 +211,15 @@ $cases = [
     ['define_pages_editor', 'POST', ['action' => 'save', 'lngdir' => 'english', 'filename' => 'define_checkout_success.php'], ['file_contents' => 'x'], [], 'checkout_success define page'],
     ['define_pages_editor', 'POST', ['action' => 'save', 'lngdir' => 'english', 'filename' => 'define_privacy.php'], [], [], 'define save without file_contents'],
     ['categories', 'POST', ['action' => 'deleteconfirm'], ['ezID' => '5'], [], 'other admin page'],
+    ['categories', 'POST', ['action' => ['save']], [], [], 'array action'],
+    ['ezpages', 'POST', ['action' => 'deleteconfirm'], ['ezID' => ['5']], [], 'array page id'],
+    ['define_pages_editor', 'POST', ['action' => 'save', 'lngdir' => 'english', 'filename' => ['define_page_3.php']], ['file_contents' => 'x'], [], 'array filename'],
 ];
+$warnings = [];
+set_error_handler(static function (int $no, string $message) use (&$warnings): bool {
+    $warnings[] = $message;
+    return true;
+});
 foreach ($cases as [$page, $method, $get, $post, $expected, $label]) {
     $calls = [];
     $observer->detectAdminPost($page, $method, $get, $post);
@@ -219,6 +227,8 @@ foreach ($cases as [$page, $method, $get, $post, $expected, $label]) {
     $sent = $calls[0]['urls'] ?? [];
     krCheck($sent === $expected, $label . ($expected === [] ? ' sends nothing' : ' refreshes ' . $expected[0]));
 }
+restore_error_handler();
+krCheck($warnings === [], 'admin POST detection raises no PHP warnings');
 
 // --- Wire contract: signed POST to /v1/knowledge.refresh --------------
 define('SEEKMODO_AI_CHATBOT_SEEKMODO_TENANT_ID', 'tenant-kr');

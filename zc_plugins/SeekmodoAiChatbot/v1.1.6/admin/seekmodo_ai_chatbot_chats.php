@@ -455,20 +455,6 @@ function seekmodo_ai_chatbot_href_raw(string $zenHref): string
     return str_replace('&amp;', '&', $zenHref);
 }
 
-function seekmodo_ai_chatbot_sort_link(string $column, string $label): string
-{
-    $current = seekmodo_ai_chatbot_input_scalar($_GET, 'sort', 'updated');
-    $dir = strtolower(seekmodo_ai_chatbot_input_scalar($_GET, 'dir', 'desc'));
-    $nextDir = ($current === $column && $dir === 'desc') ? 'asc' : 'desc';
-    $arrow = '';
-    if ($current === $column) {
-        $arrow = $dir === 'asc' ? ' â†‘' : ' â†“';
-    }
-    $url = seekmodo_ai_chatbot_chats_list_url(['sort' => $column, 'dir' => $nextDir, 'page' => '1']);
-    // zen_href_link already emits &amp; for HTML hrefs - do not htmlspecialchars again.
-    return '<a href="' . $url . '">' . htmlspecialchars($label . $arrow, ENT_QUOTES) . '</a>';
-}
-
 // POST actions
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $tokenOk = isset($_POST['securityToken'], $_SESSION['securityToken'])

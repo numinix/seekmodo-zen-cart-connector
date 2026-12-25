@@ -1,9 +1,9 @@
 # Seekmodo for Zen Cart
 
-[![Latest release](https://img.shields.io/badge/release-v1.4.1-2563eb)](https://github.com/numinix/seekmodo-zen-cart-connector/releases/latest)
+[![Latest release](https://img.shields.io/badge/release-v1.4.2-2563eb)](https://github.com/numinix/seekmodo-zen-cart-connector/releases/latest)
 [![Download](https://img.shields.io/badge/download-seekmodo.com%2Fplugins%2Fzen--cart-22c55e)](https://seekmodo.com/plugins/zen-cart)
 
-The official **Seekmodo** connector for **Zen Cart 2.1.0, 2.1.1, 2.2.1, 2.2.2, and 2.2.3**. It provides cloud-assisted product search, typeahead, recommendations, catalog indexing, click attribution, and analytics while keeping native Zen Cart search available as the fallback. The same package includes **Seekmodo AI Chatbot v1.1.5** for optional shopper chat, live-agent takeover, and ticket mail.
+The official **Seekmodo** connector for **Zen Cart 2.1.0, 2.1.1, 2.2.1, 2.2.2, and 2.2.3**. It provides cloud-assisted product search, typeahead, recommendations, catalog indexing, click attribution, and analytics while keeping native Zen Cart search available as the fallback. The same package includes **Seekmodo AI Chatbot v1.1.6** for optional shopper chat, live-agent takeover, and ticket mail.
 
 > Looking for the SaaS product? Visit **<https://seekmodo.com>**.
 
@@ -38,11 +38,11 @@ Zen Cart's Plugin Manager does **not** upload zip files. Copy the plugin files o
 
 1. Back up the store files and database.
 2. Download the complete package from the Zen Cart Plugins Library or seekmodo.com and unzip it locally (or unzip it in a temporary directory on the server).
-3. Copy the package's `zc_plugins/Seekmodo` and `zc_plugins/SeekmodoAiChatbot` directories into the store's `zc_plugins` directory. Preserve the versioned directory names, for example `zc_plugins/Seekmodo/v1.4.1/` and `zc_plugins/SeekmodoAiChatbot/v1.1.5/`.
+3. Copy the package's `zc_plugins/Seekmodo` and `zc_plugins/SeekmodoAiChatbot` directories into the store's `zc_plugins` directory. Preserve the versioned directory names, for example `zc_plugins/Seekmodo/v1.4.2/` and `zc_plugins/SeekmodoAiChatbot/v1.1.6/`.
 4. In Zen Cart admin, open **Modules → Plugin Manager**. There is no **Upload New Plugin** button; the copied directories should already appear in the plugin list.
 5. Select **Seekmodo** and click **Install**. The installer seeds local configuration with `NUMINIX_SEEKMODO_MODE=off` and does not copy files outside `zc_plugins`.
 6. Optionally select **Seekmodo AI Chatbot** and click **Install** if you plan to use chat or ticket mail.
-7. Open **Tools → Connect to Seekmodo**, click **Connect**, and approve the tenant on seekmodo.com. The explicit pairing writes the tenant id and HMAC secret, starts an initial catalog push, and currently activates enforce mode so the integration can be tested immediately. You can change the mode locally at any time.
+7. Open **Tools → Connect to Seekmodo**, click **Pair with Seekmodo**, and approve the tenant on seekmodo.com. The explicit pairing writes the tenant id and HMAC secret, starts an initial catalog push, and currently activates enforce mode so the integration can be tested immediately. You can change the mode locally at any time.
 8. Verify storefront search, the Installation Setup checks, and the Indexing & Sync status.
 
 Detailed merchant-facing install, privacy, cron, upgrade, uninstall, troubleshooting, and support instructions are rendered as the package's `README.html`. Source copies are in the [connector documentation](https://github.com/numinix/seekmodo-zen-cart-connector/tree/main/docs) and [connector-docs/zen-cart.yaml](https://github.com/numinix/seekmodo-zen-cart-connector/blob/main/connector-docs/zen-cart.yaml).
@@ -63,13 +63,15 @@ The explicit pairing flow starts an initial catalog push. Seekmodo can then invo
 Merchants who prefer their own scheduler may create cron entries manually. Example, adjusted for the installed version and store path:
 
 ```cron
-11 3 * * * cd /path/to/store && /usr/bin/php zc_plugins/Seekmodo/v1.4.1/catalog/numinix_seekmodo_push_catalog.php >> logs/numinix_seekmodo_indexer.log 2>&1
-*/15 * * * * cd /path/to/store && /usr/bin/php zc_plugins/Seekmodo/v1.4.1/catalog/numinix_seekmodo_index_delta.php >> logs/numinix_seekmodo_delta.log 2>&1
+11 3 * * * cd /path/to/store && /usr/bin/php zc_plugins/Seekmodo/v1.4.2/catalog/numinix_seekmodo_push_catalog.php >> logs/numinix_seekmodo_indexer.log 2>&1
+*/15 * * * * cd /path/to/store && /usr/bin/php zc_plugins/Seekmodo/v1.4.2/catalog/numinix_seekmodo_index_delta.php >> logs/numinix_seekmodo_delta.log 2>&1
 ```
 
 ## Upgrade and uninstall
 
 Upgrade only through complete packages. There is no in-plugin self-updater. To upgrade, copy the new versioned directories into `zc_plugins` and use the normal **Upgrade** action in **Modules → Plugin Manager**. Hosts or agencies that deploy the whole store with git/rsync may explicitly enable `NUMINIX_SEEKMODO_AUTO_ACTIVATE`; then versions already present on disk are activated through the same scripted installer. The setting is off by default and never downloads code. The first v1.4.1 rollout still needs one manual Plugin Manager upgrade because older active versions do not contain the activator; after that bootstrap, later managed deployments can activate automatically. Managed deploys must keep the currently active version tree alongside the new tree until activation completes.
+
+Upgrading from a version before v1.4.0 switches **Enhanced native** off once; turn it on again under **Tools → Connect to Seekmodo → Settings** if you use it. Upgrading the chatbot from a version before v1.1.6 clears the verified mark and customer link from existing chats, except tickets opened by email.
 
 To uninstall, uninstall **Seekmodo AI Chatbot** first and then **Seekmodo** in Plugin Manager. The uninstallers remove plugin-owned configuration, admin pages, chat tables, caches, runtime artifacts, and marker-verified legacy external files. Then remove `zc_plugins/Seekmodo/` and `zc_plugins/SeekmodoAiChatbot/` if you do not intend to reinstall; Zen Cart does not delete the copied package tree itself. Manually remove any cron entries or rewrite rules you created.
 

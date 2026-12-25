@@ -81,7 +81,7 @@ $pluginVersionDir = realpath(__DIR__ . '/../');
 if ($pluginVersionDir === false) {
     $pluginVersionDir = dirname(__DIR__);
 }
-$currentVersion = 'v1.3.108';
+$currentVersion = '';
 $manifestPhpPath = $pluginVersionDir . DIRECTORY_SEPARATOR . 'manifest.php';
 if (is_file($manifestPhpPath)) {
     $localManifest = include $manifestPhpPath;
@@ -176,8 +176,11 @@ $jsPath  = __DIR__ . '/includes/seekmodo/admin.js';
 $inlineCss = is_file($cssPath) ? (string)file_get_contents($cssPath) : '';
 $inlineJs  = is_file($jsPath) ? (string)file_get_contents($jsPath) : '';
 
-require DIR_WS_INCLUDES . 'admin_html_head.php';
 ?>
+<!doctype html>
+<html <?php echo HTML_PARAMS; ?>>
+<head>
+<?php require DIR_WS_INCLUDES . 'admin_html_head.php'; ?>
 </head>
 <body>
 <?php require DIR_WS_INCLUDES . 'header.php'; ?>
