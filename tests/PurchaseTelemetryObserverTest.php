@@ -41,8 +41,8 @@ function numinix_seekmodo_mirror_purchase(int $productsId, array $opts = []): vo
     $GLOBALS['purchase_calls'][] = ['products_id' => $productsId, 'opts' => $opts];
 }
 
-require_once __DIR__ . '/../zc_plugins/Seekmodo/v1.4.2/catalog/includes/functions/numinix_seekmodo_shopper_lib.php';
-require_once __DIR__ . '/../zc_plugins/Seekmodo/v1.4.2/catalog/includes/classes/observers/NuminixSeekmodoObserver.php';
+require_once __DIR__ . '/../zc_plugins/Seekmodo/v1.5.0/catalog/includes/functions/numinix_seekmodo_shopper_lib.php';
+require_once __DIR__ . '/../zc_plugins/Seekmodo/v1.5.0/catalog/includes/classes/observers/NuminixSeekmodoObserver.php';
 
 function assert_same($expected, $actual, string $label, array &$errors, int &$passed): void
 {

@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+## v1.5.0 — 2026-12-25
+
+Bundles **Seekmodo AI Chatbot v1.1.6**.
+
+### Added
+
+- **Search banners, result filters and a no-results message on the search results page.** What the merchant sets in Seekmodo now shows on the results page without editing theme files: banners above the products, filters with counts, and the merchant's own message when a search finds nothing. Filters are ordinary links, so they work without JavaScript, can be bookmarked, and keep working through paging and sorting. A theme can choose the position with an empty element such as `<div id="seekmodo-filters"></div>`. Needs a gateway that supports it; with an older gateway, or in off or shadow mode, the page does not change. See `docs/SEARCH_DISPLAY.md`.
+
+### Fixed
+
+- **Theme filters no longer show another search's cached results.** For up to five minutes, `?keyword=shirt&brand=12` could show the unfiltered result for "shirt", or the reverse, because the cache ignored filters registered with `numinix_seekmodo_register_filter_mapping()`.
+
 ## v1.4.2 — 2026-12-25
 
 Bundles **Seekmodo AI Chatbot v1.1.6**, which contains a security fix. Upgrade both plugins.

@@ -131,7 +131,7 @@ it.
    Chatbot** from the same Plugin Manager list.
 
 After install, the row should read `Seekmodo v<latest> — Installed`
-(for example `Seekmodo v1.4.2 — Installed`).
+(for example `Seekmodo v1.5.0 — Installed`).
 
 > **Copying alone is not enough.** The plugin's storefront endpoints
 > are not active until you click **Install** (first time) or
