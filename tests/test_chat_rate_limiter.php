@@ -82,6 +82,16 @@ chat_rate_check($limiter->check('203.0.113.40', 'polling-session', 'message', $l
 $r = $limiter->check('203.0.113.40', 'polling-session', 'message', $limits, $now + 2);
 chat_rate_check(!$r['ok'] && $r['reason'] === 'session_daily_limit_exceeded', 'message allowance itself is still enforced');
 
+$file6 = $tmpDir . '/chat-rate-limiter-test-' . bin2hex(random_bytes(4)) . '.json';
+$limiter = new ChatRateLimiter($file6);
+chat_rate_check($limiter->check('203.0.113.50', 'default', 'read', $limits, $now)['ok'], 'a request without a chat id passes');
+for ($i = 1; $i < 30; $i++) {
+    $limiter->check('203.0.113.50', 'default', 'read', $limits, $now + $i);
+}
+$r = $limiter->check('203.0.113.50', 'default', 'read', $limits, $now + 30);
+chat_rate_check(!$r['ok'] && $r['reason'] === 'session_daily_limit_exceeded', 'requests without a chat id are still limited per IP');
+chat_rate_check($limiter->check('203.0.113.51', 'default', 'read', $limits, $now + 31)['ok'], 'one shopper without a chat id does not use up the allowance of another');
+
 $server = [
     'REMOTE_ADDR' => '10.0.0.8',
     'HTTP_CF_CONNECTING_IP' => '203.0.113.99',

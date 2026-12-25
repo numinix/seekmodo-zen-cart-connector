@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Fixed
+
+- **The chat's list of past chats and tickets no longer stops for every shopper on a busy store.** The widget asked for that list on every page view without a chat ID, and the rate limiter counted all of those requests as one shopper, so a store refused them after 3,600 a day. They now count per IP address, and the widget asks only when its panel opens (chatbot).
+
 ## v1.4.2 — 2026-12-25
 
 Bundles **Seekmodo AI Chatbot v1.1.6**, which contains a security fix. Upgrade both plugins.
