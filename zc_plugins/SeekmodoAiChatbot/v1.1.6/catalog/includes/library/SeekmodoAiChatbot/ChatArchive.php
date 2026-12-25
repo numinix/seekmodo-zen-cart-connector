@@ -169,8 +169,9 @@ final class ChatArchive
     }
 
     /**
-     * Track whether customer_email was OTP-verified (guests) or is a trusted account email.
-     * Existing rows with a stored email are backfilled as verified (historically only set after OTP/login).
+     * Track whether customer_email was OTP-verified (guests) or is the signed-in account's email.
+     * Existing rows stay unverified: they do not record how the address was obtained. Tickets
+     * opened by an inbound email are the exception, because the address is where that mail came from.
      */
     private static function ensureEmailVerifiedColumn(): void
     {
@@ -188,7 +189,7 @@ final class ChatArchive
         );
         $db->Execute(
             'UPDATE `' . $safe . "` SET email_verified = 1
-              WHERE TRIM(customer_email) <> ''"
+              WHERE TRIM(customer_email) <> '' AND session_id LIKE 'email-%'"
         );
     }
 
@@ -320,15 +321,90 @@ final class ChatArchive
         if ($email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
             return false;
         }
-        if ((int) ($chat['email_verified'] ?? 0) === 1) {
-            return true;
+        // A linked customer id is not enough: a signed-in shopper can type someone else's address.
+        return (int) ($chat['email_verified'] ?? 0) === 1;
+    }
+
+    /**
+     * Shopper identity for a chat the AI resumes without the shopper's own request.
+     * The row counts as signed in only while its stored address is proven.
+     *
+     * @param array<string, mixed> $row
+     * @return array{logged_in: bool, customers_id: int, email: string, first_name: string, last_name: string}
+     */
+    public static function shopperFromRow(array $row): array
+    {
+        $name = trim((string) ($row['customer_name'] ?? ''));
+        $parts = $name !== '' ? (preg_split('/\s+/', $name, 2) ?: []) : [];
+        $customersId = (int) ($row['customers_id'] ?? 0);
+        $signedIn = $customersId > 0 && empty($row['is_guest']) && self::canAdminReply($row);
+        return [
+            'logged_in' => $signedIn,
+            'customers_id' => $signedIn ? $customersId : 0,
+            'email' => $signedIn ? strtolower(trim((string) $row['customer_email'])) : '',
+            'first_name' => trim((string) ($parts[0] ?? '')),
+            'last_name' => trim((string) ($parts[1] ?? '')),
+        ];
+    }
+
+    /**
+     * Decide the contact to store for a chat.
+     *
+     * An address is verified only when the shopper proved it: with the emailed
+     * code ($emailProven), or because it is the address of the signed-in account
+     * ($customersId, which must come from a login, never from a typed address).
+     * Any other address is stored unverified and is not matched to a customer.
+     *
+     * @param array<string, mixed>|null $stored current archive row, if there is one
+     * @return array{email: string, name: string, customers_id: int, verified: int}
+     */
+    private static function resolveContact(
+        string $email,
+        string $name,
+        int $customersId,
+        bool $emailProven,
+        ?array $stored
+    ): array {
+        if ($customersId < 1 && $emailProven) {
+            $customersId = self::lookupCustomersIdByEmail($email);
         }
-        // Logged-in account emails are trusted even on older rows missing the flag.
-        return (int) ($chat['customers_id'] ?? 0) > 0;
+        $account = $customersId > 0 ? self::lookupCustomer($customersId) : null;
+        if ($account !== null) {
+            $email = $email !== '' ? $email : $account['email'];
+            $name = $name !== '' ? $name : $account['name'];
+        }
+        $verified = $email !== ''
+            && ($emailProven || ($account !== null && $email === $account['email']));
+
+        if ($stored !== null) {
+            $storedEmail = strtolower(trim((string) ($stored['customer_email'] ?? '')));
+            // Same contact as before: keep what was already proven. A different
+            // address starts over, without the old mark or the old customer.
+            if ($email === '' || $email === $storedEmail) {
+                $email = $storedEmail;
+                $verified = $verified || (int) ($stored['email_verified'] ?? 0) === 1;
+                if ($customersId < 1) {
+                    $customersId = (int) ($stored['customers_id'] ?? 0);
+                }
+            }
+            if ($name === '') {
+                $name = trim((string) ($stored['customer_name'] ?? ''));
+            }
+        }
+
+        return [
+            'email' => $email,
+            'name' => $name,
+            'customers_id' => $customersId,
+            'verified' => $verified ? 1 : 0,
+        ];
     }
 
     /**
      * Upsert a chat transcript after each assistant turn.
+     *
+     * Pass $emailProven only when the shopper entered the code emailed to
+     * $shopper['email']; see resolveContact().
      *
      * @param list<array{role: string, content: string, tool_calls?: array, tool_call_id?: string}> $messages
      * @param array{logged_in: bool, customers_id: int, email: string, first_name: string, last_name?: string} $shopper
@@ -338,7 +414,8 @@ final class ChatArchive
         string $sessionId,
         array $messages,
         array $shopper,
-        array $meta
+        array $meta,
+        bool $emailProven = false
     ): void {
         global $db;
         if (!isset($db) || !is_object($db)) {
@@ -379,39 +456,30 @@ final class ChatArchive
         if ($providedName !== '') {
             $name = $providedName;
         }
-        $isGuest = empty($shopper['logged_in']) ? 1 : 0;
-        $emailVerified = (!empty($shopper['logged_in']) && $email !== '') ? 1 : 0;
-        if ($customersId > 0 && ($email === '' || $name === '')) {
-            $lookedUp = self::lookupCustomer($customersId);
-            if ($lookedUp !== null) {
-                if ($email === '') {
-                    $email = $lookedUp['email'];
-                }
-                if ($name === '') {
-                    $name = $lookedUp['name'];
-                }
-            }
-        }
-        if ($customersId > 0 && $email !== '') {
-            $emailVerified = 1;
-        }
-        if ($customersId < 1 && $email !== '') {
-            $customersId = self::lookupCustomersIdByEmail($email);
-            if ($customersId > 0) {
-                $isGuest = 0;
-                $emailVerified = 1;
-            }
-        }
 
         $table = self::tableName();
         $existing = $db->Execute(
-            'SELECT chat_id, customer_email, customer_name, customers_id, is_guest, email_verified, date_created, messages_json, status
+            'SELECT chat_id, customer_email, customer_name, customers_id, email_verified, date_created, messages_json, status
                FROM ' . $table . "
               WHERE session_id = '" . $db->prepareInput($sessionId) . "'
               LIMIT 1"
         );
+        $hasExisting = $existing && !$existing->EOF;
 
-        if ($existing && !$existing->EOF) {
+        $contact = self::resolveContact(
+            $email,
+            $name,
+            $customersId,
+            $emailProven,
+            $hasExisting ? $existing->fields : null
+        );
+        $email = $contact['email'];
+        $name = $contact['name'];
+        $customersId = $contact['customers_id'];
+        $emailVerified = $contact['verified'];
+        $isGuest = $customersId > 0 ? 0 : 1;
+
+        if ($hasExisting) {
             $decodedExisting = json_decode((string) ($existing->fields['messages_json'] ?? '[]'), true);
             if (is_array($decodedExisting)) {
                 $existingMessages = $decodedExisting;
@@ -420,30 +488,6 @@ final class ChatArchive
             $display = self::mergeArchiveMessages($display, $existingMessages);
             if ($display === []) {
                 return;
-            }
-            // Prefer known identity; don't wipe an email if a later guest turn has none.
-            $keepEmail = trim((string) $existing->fields['customer_email']);
-            $keepName = trim((string) $existing->fields['customer_name']);
-            $keepCid = (int) $existing->fields['customers_id'];
-            $keepGuest = (int) $existing->fields['is_guest'];
-            $keepVerified = (int) ($existing->fields['email_verified'] ?? 0);
-            if ($email === '' && $keepEmail !== '') {
-                $email = $keepEmail;
-                if ($emailVerified === 0) {
-                    $emailVerified = $keepVerified;
-                }
-            }
-            if ($name === '' && $keepName !== '') {
-                $name = $keepName;
-            }
-            if ($customersId < 1 && $keepCid > 0) {
-                $customersId = $keepCid;
-            }
-            if ($isGuest === 1 && ($keepGuest === 0 || $customersId > 0)) {
-                $isGuest = 0;
-            }
-            if ($keepVerified === 1) {
-                $emailVerified = 1;
             }
             $dateCreated = (string) $existing->fields['date_created'];
             if ($dateCreated === '' || $dateCreated === '0000-00-00 00:00:00') {
@@ -557,13 +601,16 @@ final class ChatArchive
 
     /**
      * Attach / refresh contact identity for future admin reply emails.
-     * Looks up customers_id from email when possible.
+     *
+     * $customersId is the signed-in shopper's own id, or 0. Pass $emailProven only
+     * when the shopper entered the code emailed to $email; see resolveContact().
      */
     public static function attachContact(
         string $sessionId,
         string $email,
         string $name = '',
-        int $customersId = 0
+        int $customersId = 0,
+        bool $emailProven = false
     ): void {
         global $db;
         if (!isset($db) || !is_object($db) || !self::ensureTable()) {
@@ -576,22 +623,6 @@ final class ChatArchive
             return;
         }
 
-        if ($customersId < 1 && $email !== '') {
-            $customersId = self::lookupCustomersIdByEmail($email);
-        }
-        if (($email === '' || $name === '') && $customersId > 0) {
-            $lookedUp = self::lookupCustomer($customersId);
-            if ($lookedUp !== null) {
-                if ($email === '') {
-                    $email = $lookedUp['email'];
-                }
-                if ($name === '') {
-                    $name = $lookedUp['name'];
-                }
-            }
-        }
-
-        $isGuest = $customersId > 0 ? 0 : 1;
         $table = self::tableName();
         $existing = $db->Execute(
             'SELECT chat_id, customer_email, customer_name, customers_id, email_verified
@@ -603,32 +634,15 @@ final class ChatArchive
             return;
         }
 
-        $keepEmail = trim((string) $existing->fields['customer_email']);
-        $keepName = trim((string) $existing->fields['customer_name']);
-        $keepCid = (int) $existing->fields['customers_id'];
-        $keepVerified = (int) ($existing->fields['email_verified'] ?? 0);
-        if ($email === '') {
-            $email = $keepEmail;
-        }
-        if ($name === '') {
-            $name = $keepName;
-        }
-        if ($customersId < 1) {
-            $customersId = $keepCid;
-        }
-        if ($customersId > 0) {
-            $isGuest = 0;
-        }
-        // attachContact is only used after OTP success or for trusted account emails.
-        $emailVerified = ($email !== '') ? 1 : $keepVerified;
+        $contact = self::resolveContact($email, $name, $customersId, $emailProven, $existing->fields);
 
         $db->Execute(
             'UPDATE ' . $table . " SET
-                customers_id = " . (int) $customersId . ",
-                customer_email = '" . $db->prepareInput($email) . "',
-                email_verified = " . (int) $emailVerified . ",
-                customer_name = '" . $db->prepareInput(self::clip($name, 128)) . "',
-                is_guest = " . (int) $isGuest . ",
+                customers_id = " . $contact['customers_id'] . ",
+                customer_email = '" . $db->prepareInput($contact['email']) . "',
+                email_verified = " . $contact['verified'] . ",
+                customer_name = '" . $db->prepareInput(self::clip($contact['name'], 128)) . "',
+                is_guest = " . ($contact['customers_id'] > 0 ? 0 : 1) . ",
                 date_updated = NOW()
               WHERE chat_id = " . (int) $existing->fields['chat_id']
         );
@@ -1307,12 +1321,13 @@ final class ChatArchive
             $where[] = "assigned_seekmodo_user_id = '" . $db->prepareInput(mb_substr($assignedSeekmodo, 0, 64)) . "'";
         }
 
-        // Inbox excludes archived; archive page lists only archived.
+        // A shopper's own list: an address somebody else typed does not make it their chat.
         $emailExact = strtolower(trim((string) ($filters['customer_email'] ?? '')));
         if ($emailExact !== '' && filter_var($emailExact, FILTER_VALIDATE_EMAIL)) {
-            $where[] = "customer_email = '" . $db->prepareInput($emailExact) . "'";
+            $where[] = "customer_email = '" . $db->prepareInput($emailExact) . "' AND email_verified = 1";
         }
 
+        // Inbox excludes archived; archive page lists only archived.
         $archived = (string) ($filters['archived'] ?? '0');
         if ($archived === 'all') {
             // Shopper history includes resolved and archived rows.
@@ -2425,7 +2440,7 @@ final class ChatArchive
         if ($customersId > 0) {
             $where[] = 'customers_id = ' . $customersId;
         } elseif ($email !== '') {
-            $where[] = "customer_email = '" . $db->prepareInput($email) . "'";
+            $where[] = "customer_email = '" . $db->prepareInput($email) . "' AND email_verified = 1";
         } else {
             return [];
         }

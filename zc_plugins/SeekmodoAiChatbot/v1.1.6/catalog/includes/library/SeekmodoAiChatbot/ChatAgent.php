@@ -1064,20 +1064,17 @@ final class ChatAgent
             // Archive notice is enough if session file write fails.
         }
 
-        $loggedIn = false;
-        $email = strtolower(trim((string) ($archive['customer_email'] ?? '')));
-        if ((int) ($archive['customers_id'] ?? 0) > 0 && empty($archive['is_guest'])) {
-            $loggedIn = true;
-        }
+        // A linked customer signed in, or proved the address with a code.
+        $known = (int) ($archive['customers_id'] ?? 0) > 0 || ChatArchive::canAdminReply($archive);
 
         return [
             'recovered' => true,
             'escalation_timed_out' => true,
-            'needs_ticket_confirm' => $loggedIn || $email !== '',
-            'needs_email' => !$loggedIn && $email === '',
+            'needs_ticket_confirm' => $known,
+            'needs_email' => !$known,
             'status' => 'open',
             'recovery_message' => $notice,
-            'contact_email' => $email,
+            'contact_email' => strtolower(trim((string) ($archive['customer_email'] ?? ''))),
         ];
     }
 
@@ -3178,6 +3175,7 @@ final class ChatAgent
 
         // Ensure archive row exists so the email can include a matchable #chat_id.
         $chatId = 0;
+        $emailProven = $this->isEmailVerifiedInSession($sessionId, $customerEmail);
         try {
             ChatArchive::upsert(
                 $sessionId,
@@ -3189,13 +3187,15 @@ final class ChatAgent
                     'first_name' => (string) ($this->shopper['first_name'] ?? ''),
                     'last_name' => (string) ($this->shopper['last_name'] ?? ''),
                 ],
-                $meta
+                $meta,
+                $emailProven
             );
             ChatArchive::attachContact(
                 $sessionId,
                 $customerEmail,
                 $customerName === 'Chatbot customer' ? '' : $customerName,
-                (int) $this->shopper['customers_id']
+                (int) $this->shopper['customers_id'],
+                $emailProven
             );
             $archive = ChatArchive::getBySessionId($sessionId);
             $chatId = $archive !== null ? (int) ($archive['chat_id'] ?? 0) : 0;
@@ -3399,6 +3399,8 @@ final class ChatAgent
         string $contactUrl
     ): array {
         $chatId = 0;
+        // The live path does not ask for a code, so the address is usually unproven.
+        $emailProven = $this->isEmailVerifiedInSession($sessionId, $customerEmail);
         try {
             ChatArchive::upsert(
                 $sessionId,
@@ -3410,13 +3412,15 @@ final class ChatAgent
                     'first_name' => (string) ($this->shopper['first_name'] ?? ''),
                     'last_name' => (string) ($this->shopper['last_name'] ?? ''),
                 ],
-                $meta
+                $meta,
+                $emailProven
             );
             ChatArchive::attachContact(
                 $sessionId,
                 $customerEmail,
                 $customerName === 'Chatbot customer' ? '' : $customerName,
-                (int) $this->shopper['customers_id']
+                (int) $this->shopper['customers_id'],
+                $emailProven
             );
             $archive = ChatArchive::getBySessionId($sessionId);
             $chatId = $archive !== null ? (int) ($archive['chat_id'] ?? 0) : 0;
@@ -3748,7 +3752,7 @@ final class ChatAgent
             $this->rememberShopperName($name);
         }
         try {
-            ChatArchive::attachContact($sessionId, $email, $name, 0);
+            ChatArchive::attachContact($sessionId, $email, $name, 0, true);
         } catch (\Throwable $e) {
             // Archive attachment is best-effort.
         }

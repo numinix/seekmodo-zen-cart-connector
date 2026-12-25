@@ -342,8 +342,11 @@ TXT;
 
     protected function executeUpgrade($oldVersion = null)
     {
-        unset($oldVersion);
+        $previousVersion = is_string($oldVersion) && trim($oldVersion) !== ''
+            ? $oldVersion
+            : $this->currentPluginControlVersion();
         $result = $this->executeInstall();
+        $this->clearUnprovenChatContacts($previousVersion);
         // Remove web-accessible root endpoints, admin copies, email-template
         // copies, and the legacy index_dashboard.php edit left by pre-v1.1.2
         // installers. Deletions are marker-gated; merchant replacements are
@@ -551,6 +554,45 @@ TXT;
         if (class_exists('SeekmodoAiChatbot\\ChatArchive')) {
             \SeekmodoAiChatbot\ChatArchive::ensureTable();
         }
+    }
+
+    /**
+     * Read the active version before Zen Cart marks this tree current. Cores
+     * before 2.2 do not pass `$oldVersion` to executeUpgrade().
+     */
+    private function currentPluginControlVersion(): ?string
+    {
+        if (!defined('TABLE_PLUGIN_CONTROL')) {
+            return null;
+        }
+        $row = $this->dbConn->Execute(
+            "SELECT version FROM " . TABLE_PLUGIN_CONTROL
+            . " WHERE unique_key = 'SeekmodoAiChatbot' LIMIT 1"
+        );
+        return $row && !$row->EOF ? (string) $row->fields['version'] : null;
+    }
+
+    /**
+     * Before v1.1.6 an address a shopper only typed was stored as verified and
+     * linked to the customer account it belongs to. Those rows look the same as
+     * real customers' chats, so clear the mark and the link on all of them,
+     * once. Tickets opened by an inbound email keep theirs. The SQL lives here
+     * because the old version's ChatArchive class may already be loaded.
+     */
+    private function clearUnprovenChatContacts(?string $previousVersion): void
+    {
+        $previous = ltrim(strtolower(trim((string) $previousVersion)), 'v');
+        if (preg_match('/^\d+\.\d+\.\d+/', $previous, $match) === 1
+            && version_compare($match[0], '1.1.6', '>=')
+        ) {
+            return;
+        }
+        $prefix = defined('DB_PREFIX') ? DB_PREFIX : '';
+        $this->dbConn->Execute(
+            'UPDATE `' . $prefix . "seekmodo_ai_chatbot_chats`
+                SET email_verified = 0, customers_id = 0, is_guest = 1
+              WHERE session_id NOT LIKE 'email-%'"
+        );
     }
 
     /**

@@ -202,7 +202,7 @@ final class TicketInboxService
         // Generate a reply to the pending shopper message without waiting for
         // another send. Runs after the HTTP response so the Seekmodo gateway
         // (25s curl timeout) is not blocked by the LLM round-trip.
-        $shopper = $this->shopperFromArchiveRow($row);
+        $shopper = ChatArchive::shopperFromRow($row);
         if ($sid !== '') {
             register_shutdown_function(static function () use ($sid, $shopper): void {
                 try {
@@ -223,24 +223,6 @@ final class TicketInboxService
             'status' => 'open',
             'session_id' => $sid,
             'ai_continuing' => $sid !== '',
-        ];
-    }
-
-    /**
-     * @param array<string, mixed> $row
-     * @return array{logged_in: bool, customers_id: int, email: string, first_name: string, last_name: string}
-     */
-    private function shopperFromArchiveRow(array $row): array
-    {
-        $name = trim((string) ($row['customer_name'] ?? ''));
-        $parts = $name !== '' ? (preg_split('/\s+/', $name, 2) ?: []) : [];
-        $customersId = (int) ($row['customers_id'] ?? 0);
-        return [
-            'logged_in' => $customersId > 0 && empty($row['is_guest']),
-            'customers_id' => $customersId,
-            'email' => strtolower(trim((string) ($row['customer_email'] ?? ''))),
-            'first_name' => trim((string) ($parts[0] ?? '')),
-            'last_name' => trim((string) ($parts[1] ?? '')),
         ];
     }
 
@@ -509,7 +491,8 @@ final class TicketInboxService
         $name = trim(ticket_inbox_scalar($payload['customer_name'] ?? $payload['name'] ?? ''));
         $customersId = (int) ($payload['customers_id'] ?? 0);
         $loggedIn = !empty($payload['logged_in']) || $customersId > 0;
-        $emailVerified = !empty($payload['email_verified']) || $loggedIn;
+        // Vouches for the address in this payload only, not for one already stored.
+        $emailProven = !empty($payload['email_verified']) && $email !== '';
 
         /** @var list<array<string, mixed>> $messages */
         $messages = [];
@@ -553,7 +536,7 @@ final class TicketInboxService
                 'updated' => time(),
                 'status' => 'handed_off',
                 'handed_off' => true,
-            ]);
+            ], $emailProven);
             $row = ChatArchive::getBySessionId($sessionId);
         }
 
@@ -566,12 +549,7 @@ final class TicketInboxService
             throw new \RuntimeException('chat_not_found');
         }
 
-        $existingEmail = strtolower(trim((string) ($row['customer_email'] ?? '')));
-        if ($email === '') {
-            $email = $existingEmail;
-        }
-        $verifiedInArchive = !empty($row['email_verified']) || $existingEmail !== '';
-        if (!$loggedIn && !$emailVerified && !$verifiedInArchive && $email === '') {
+        if (!$loggedIn && !$emailProven && !ChatArchive::canAdminReply($row)) {
             return [
                 'ok' => false,
                 'error' => 'email_required',
@@ -583,7 +561,7 @@ final class TicketInboxService
         }
 
         if ($email !== '' || $name !== '' || $customersId > 0) {
-            ChatArchive::attachContact($sessionId, $email, $name, $customersId);
+            ChatArchive::attachContact($sessionId, $email, $name, $customersId, $emailProven);
         }
 
         $status = strtolower(trim((string) ($row['status'] ?? 'open')));
@@ -769,7 +747,7 @@ final class TicketInboxService
     private function shopperOwns(array $row, string $email): bool
     {
         $rowEmail = strtolower(trim((string) ($row['customer_email'] ?? '')));
-        if ($rowEmail === '' || strlen($rowEmail) !== strlen($email)) {
+        if (empty($row['email_verified']) || $rowEmail === '' || strlen($rowEmail) !== strlen($email)) {
             return false;
         }
         return hash_equals($rowEmail, $email);

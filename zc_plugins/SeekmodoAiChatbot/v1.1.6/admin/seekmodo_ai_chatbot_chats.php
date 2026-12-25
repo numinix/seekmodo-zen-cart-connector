@@ -590,18 +590,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $sid = (string) ($chatRow['session_id'] ?? '');
                 ChatAgent::syncSessionFromArchive($sid);
                 ChatAgent::stampSessionOpen($sid);
-                $name = trim((string) ($chatRow['customer_name'] ?? ''));
-                $parts = $name !== '' ? (preg_split('/\s+/', $name, 2) ?: []) : [];
-                $shopper = [
-                    'logged_in' => (int) ($chatRow['customers_id'] ?? 0) > 0 && empty($chatRow['is_guest']),
-                    'customers_id' => (int) ($chatRow['customers_id'] ?? 0),
-                    'email' => strtolower(trim((string) ($chatRow['customer_email'] ?? ''))),
-                    'first_name' => trim((string) ($parts[0] ?? '')),
-                    'last_name' => trim((string) ($parts[1] ?? '')),
-                ];
                 // Zen Cart admin can wait for the reply; run synchronously.
                 try {
-                    ChatAgent::continueAfterResume($sid, $shopper);
+                    ChatAgent::continueAfterResume($sid, ChatArchive::shopperFromRow($chatRow));
                 } catch (\Throwable $e) {
                     // Status is already open; shopper can still continue the chat.
                 }

@@ -150,8 +150,9 @@ final class TicketMail
             );
         } else {
             // Staff wrote → notify shopper (From/Reply-To = support mailbox)
-            if ($customerEmail === '' || !filter_var($customerEmail, FILTER_VALIDATE_EMAIL)) {
-                return ['ok' => false, 'error' => 'customer_email_missing'];
+            // The mail carries the transcript, so it only goes to a proven address.
+            if (!ChatArchive::canAdminReply($chat)) {
+                return ['ok' => false, 'error' => 'customer_email_unverified'];
             }
             $from = $supportEmail !== '' ? $supportEmail : (defined('EMAIL_FROM') ? (string) EMAIL_FROM : '');
             $result = ChatbotSmtpMailer::send(

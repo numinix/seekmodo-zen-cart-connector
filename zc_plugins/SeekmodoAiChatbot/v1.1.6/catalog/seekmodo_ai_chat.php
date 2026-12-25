@@ -811,7 +811,7 @@ function seekmodo_ai_chat_verify_session_owner(string $sessionId, array $shopper
         if ($chatId === $shopperId) {
             return $chat;
         }
-        if ($chatId < 1 && $chatEmail !== '' && $chatEmail === $shopperEmail) {
+        if ($chatId < 1 && $chatEmail !== '' && $chatEmail === $shopperEmail && !empty($chat['email_verified'])) {
             return $chat;
         }
         // Guest started this chat in the same PHP session, then logged in.
