@@ -138,3 +138,9 @@ if (!defined('TEXT_SEEKMODO_FILTERS_REMOVE')) {
 if (!defined('TEXT_SEEKMODO_FILTERS_NO_MATCH')) {
     define('TEXT_SEEKMODO_FILTERS_NO_MATCH', 'Keine Artikel entsprechen den ausgewählten Filtern.');
 }
+if (!defined('TEXT_SEEKMODO_FILTERS_YES')) {
+    define('TEXT_SEEKMODO_FILTERS_YES', 'Ja');
+}
+if (!defined('TEXT_SEEKMODO_FILTERS_NO')) {
+    define('TEXT_SEEKMODO_FILTERS_NO', 'Nein');
+}

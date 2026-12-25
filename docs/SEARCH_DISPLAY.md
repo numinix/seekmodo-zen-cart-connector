@@ -81,4 +81,4 @@ The link styles for `__option` and `__chip` need `.seekmodo-filters` in front,
 as in the example.
 
 The texts are the `TEXT_SEEKMODO_FILTERS_*` constants in the plugin's language
-files.
+files. A yes/no field such as `in_stock` shows `..._YES` and `..._NO`.

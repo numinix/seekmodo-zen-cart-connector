@@ -45,4 +45,6 @@ return [
     'TEXT_SEEKMODO_FILTERS_CLEAR' => 'Clear all filters',
     'TEXT_SEEKMODO_FILTERS_REMOVE' => 'Remove filter',
     'TEXT_SEEKMODO_FILTERS_NO_MATCH' => 'No products match the selected filters.',
+    'TEXT_SEEKMODO_FILTERS_YES' => 'Yes',
+    'TEXT_SEEKMODO_FILTERS_NO' => 'No',
 ];

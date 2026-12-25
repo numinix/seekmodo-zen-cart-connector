@@ -281,7 +281,13 @@ if (!function_exists('_numinix_seekmodo_display_filters_html')) {
                 $next = $selected;
                 $next[$field] = $on ? array_values(array_diff($chosen, [$value])) : array_merge($chosen, [$value]);
                 $href = _numinix_seekmodo_display_url($next);
-                $text = htmlspecialchars($value, ENT_QUOTES, 'UTF-8');
+                if ($value === 'true') {
+                    $text = _numinix_seekmodo_display_text('TEXT_SEEKMODO_FILTERS_YES', 'Yes');
+                } elseif ($value === 'false') {
+                    $text = _numinix_seekmodo_display_text('TEXT_SEEKMODO_FILTERS_NO', 'No');
+                } else {
+                    $text = htmlspecialchars($value, ENT_QUOTES, 'UTF-8');
+                }
                 $remove = '<span class="seekmodo-sr-only"> ('
                     . _numinix_seekmodo_display_text('TEXT_SEEKMODO_FILTERS_REMOVE', 'Remove filter') . ')</span>';
                 $options .= '<li><a class="seekmodo-filters__option' . ($on ? ' is-selected" aria-current="true' : '')

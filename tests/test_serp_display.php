@@ -196,6 +196,7 @@ function gatewayWith(array $display = [], array $banners = []): callable
                 'facet_counts' => [
                     ['field_name' => 'brand', 'counts' => $counts],
                     ['field_name' => 'attr.color', 'counts' => $all === [] ? [] : [['value' => 'Red "x" <i>', 'count' => 1]]],
+                    ['field_name' => 'in_stock', 'counts' => [['value' => 'true', 'count' => 5], ['value' => 'false', 'count' => 1]]],
                     ['field_name' => 'cost_price', 'counts' => [['value' => 'secret-cost', 'count' => 1]]],
                 ],
             ],
@@ -263,6 +264,12 @@ check('zero is written so that Zen Cart keeps it', _numinix_seekmodo_display_enc
 $GLOBALS['gateway'] = gatewayWith(['filters' => [['field' => 'x"y', 'label' => 'Bad']]]);
 $r = visit('keyword=hat');
 check('malformed field name is ignored', strpos($r['html'], 'seekmodo-filters"') === false);
+
+echo "Yes/no filter\n";
+$GLOBALS['gateway'] = gatewayWith(['filters' => [['field' => 'in_stock', 'label' => 'In stock']]]);
+$r = visit('keyword=sock&smf_in_stock=false');
+check('shoppers read Yes and No', strpos($r['html'], 'Yes</span> <span class="seekmodo-filters__count">(5)') !== false && strpos($r['html'], 'In stock: No<') !== false);
+check('the gateway still gets the indexed value', end($GLOBALS['sent'])['display_filters'] === ['in_stock' => ['false']]);
 
 echo "Bookmarked filter before the fields are known\n";
 resetCache();
