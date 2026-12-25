@@ -372,7 +372,7 @@ if (!function_exists('_numinix_seekmodo_display_css')) {
             . '.seekmodo-filters__list{max-height:var(--seekmodo-list-height,16rem);overflow-y:auto}'
             . '.seekmodo-filters .seekmodo-filters__option{display:flex;align-items:center;gap:.5rem;min-height:2.75rem;padding:.25rem .75rem;box-sizing:border-box;color:inherit;text-decoration:none}'
             . '.seekmodo-filters__option:hover .seekmodo-filters__value{text-decoration:underline}'
-            . '.seekmodo-filters__option::before{content:"";flex:none;width:.9rem;height:.9rem;border:1px solid currentColor;border-radius:2px;box-sizing:border-box}'
+            . '.seekmodo-filters__option::before{content:"";flex:none;width:.9rem;height:.9rem;border:1px solid currentColor;border-radius:min(2px,var(--seekmodo-radius,2px));box-sizing:border-box}'
             . '.seekmodo-filters__option.is-selected::before{background:var(--seekmodo-accent,currentColor);box-shadow:inset 0 0 0 2px var(--seekmodo-background,#fff)}'
             . '.seekmodo-filters__option.is-selected{font-weight:bold}'
             . '.seekmodo-filters__value{min-width:0;overflow-wrap:anywhere}'
@@ -456,6 +456,21 @@ if (!function_exists('numinix_seekmodo_display_place')) {
         }
         if ($loose !== '') {
             $inserts[] = [_numinix_seekmodo_display_anchor($page, $bodyAt), $loose];
+        }
+        // Zen Cart's "Sort by" form resubmits a fixed list of fields, which
+        // would drop the shopper's filters.
+        $keep = '';
+        foreach ($_GET as $key => $value) {
+            if (is_string($value) && (strncmp((string) $key, 'smf_', 4) === 0 || $key === 'seekmodo_skip_category_redirect')) {
+                $keep .= '<input type="hidden" name="' . htmlspecialchars((string) $key, ENT_QUOTES, 'UTF-8')
+                    . '" value="' . htmlspecialchars($value, ENT_QUOTES, 'UTF-8') . '">';
+            }
+        }
+        if ($keep !== '' && preg_match('/<select\b[^>]*\sname=["\']?disp_order\b[^>]*>/i', $page, $m, PREG_OFFSET_CAPTURE, $bodyAt) === 1) {
+            $form = strripos(substr($page, 0, $m[0][1]), '<form');
+            if ($form !== false && strpos(substr($page, $form, $m[0][1] - $form), 'smf_') === false) {
+                $inserts[] = [$m[0][1], $keep];
+            }
         }
         $cssAt = $bodyAt;
         if (preg_match('/<link\b[^>]*\brel=["\']?stylesheet|<\/head>/i', $page, $m, PREG_OFFSET_CAPTURE) === 1 && $m[0][1] < $bodyAt) {

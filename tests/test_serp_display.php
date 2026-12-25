@@ -322,6 +322,15 @@ check('output that is not a page is untouched', $r['html'] === '{"rows":[]}');
 $r = visit('keyword=shirt', ['page' => '<html><body><main><h1>A</h1><p>x</p></main></body></html>']);
 check('unknown theme: below the heading', strpos($r['html'], '<h1>A</h1><div id="seekmodo-banners">') !== false);
 
+$sorter = '<form name="sorter_form" method="get"><input type="hidden" name="keyword" value="shirt"><select name="disp_order"></select></form>';
+$r = visit('keyword=shirt&smf_brand=Levi~27s', ['theme' => $sorter]);
+check('sorting keeps the filters', strpos($r['html'], '<input type="hidden" name="smf_brand" value="Levi~27s"><select name="disp_order">') !== false);
+$own = str_replace('<select', '<input type="hidden" name="smf_brand" value="Acme"><select', $sorter);
+$r = visit('keyword=shirt&smf_brand=Acme', ['theme' => $own]);
+check('a sort form that already has them is untouched', substr_count($r['html'], 'name="smf_brand"') === 1);
+$r = visit('keyword=shirt', ['theme' => $sorter]);
+check('no filter: sort form unchanged', strpos($r['html'], $sorter) !== false);
+
 echo "Nothing to show\n";
 resetCache();
 $GLOBALS['gateway'] = static function (array $payload): array {
