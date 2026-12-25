@@ -335,7 +335,7 @@ $assert(
     'server-side search sends the local stock policy as a request-level override'
 );
 $assert(
-    strpos($searchLibSrc, 'sm_search_v5:') !== false && strpos($searchLibSrc, "'stock' =>") !== false,
+    strpos($searchLibSrc, 'sm_search_v6:') !== false && strpos($searchLibSrc, "'stock' =>") !== false,
     'search response cache key varies by local stock policy'
 );
 

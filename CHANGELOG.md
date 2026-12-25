@@ -2,9 +2,19 @@
 
 ## Unreleased
 
+## v1.5.0 — 2026-12-25
+
+Bundles **Seekmodo AI Chatbot v1.1.7**.
+
+### Added
+
+- **Search banners, result filters and a no-results message on the search results page.** What the merchant sets in Seekmodo now shows on the results page without editing theme files: banners above the products, filters with counts, and the merchant's own message when a search finds nothing. Filters are ordinary links, so they work without JavaScript, can be bookmarked, and keep working through paging and sorting. A theme can choose the position with an empty element such as `<div id="seekmodo-filters"></div>`. Needs a gateway that supports it; with an older gateway, or in off or shadow mode, the page does not change. See `docs/SEARCH_DISPLAY.md`.
+
 ### Fixed
 
-- **The chat's list of past chats and tickets no longer stops for every shopper on a busy store.** The widget asked for that list on every page view without a chat ID, and the rate limiter counted all of those requests as one shopper, so a store refused them after 3,600 a day. They now count per IP address, and the widget asks only when its panel opens (chatbot).
+- **Theme filters no longer show another search's cached results.** For up to five minutes, `?keyword=shirt&brand=12` could show the unfiltered result for "shirt", or the reverse, because the cache ignored filters registered with `numinix_seekmodo_register_filter_mapping()`.
+- **The chat's list of past chats and tickets no longer stops for every shopper on a busy store (chatbot v1.1.7).** The widget asked for that list on every page view without a chat ID, and the rate limiter counted all of those requests as one shopper, so a store refused them after 3,600 a day. They now count per IP address, and the widget asks only when its panel opens.
+- **The store no longer stops when Numinix MCP is on the server but not active (chatbot v1.1.7).** The chatbot loaded part of the inactive plugin from disk, which ended every storefront page in a PHP fatal error.
 
 ## v1.4.2 — 2026-12-25
 
