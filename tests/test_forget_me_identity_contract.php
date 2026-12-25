@@ -59,8 +59,8 @@ function assertTruthy(string $label, bool $cond, array &$errors, int &$passed): 
     echo "  FAIL {$label}\n";
 }
 
-require_once __DIR__ . '/../zc_plugins/Seekmodo/v1.4.1/catalog/includes/functions/numinix_seekmodo_shopper_lib.php';
-require_once __DIR__ . '/../zc_plugins/Seekmodo/v1.4.1/catalog/includes/functions/numinix_seekmodo_search_lib.php';
+require_once __DIR__ . '/../zc_plugins/Seekmodo/v1.4.2/catalog/includes/functions/numinix_seekmodo_shopper_lib.php';
+require_once __DIR__ . '/../zc_plugins/Seekmodo/v1.4.2/catalog/includes/functions/numinix_seekmodo_search_lib.php';
 
 echo "Case 1. session payload is pseudonymised before leaving the storefront\n";
 
@@ -122,7 +122,7 @@ assertEq('anonymous_second_source', 'session', $anon[1]['source'], $errors, $pas
 
 echo "Case 4. endpoint uses server-side identity only and self_serve actor kind\n";
 
-$endpoint = file_get_contents(__DIR__ . '/../zc_plugins/Seekmodo/v1.4.1/catalog/numinix_seekmodo_forget_me.php');
+$endpoint = file_get_contents(__DIR__ . '/../zc_plugins/Seekmodo/v1.4.2/catalog/numinix_seekmodo_forget_me.php');
 assertTruthy('endpoint_delegates_identity_mapping', strpos($endpoint, 'numinix_seekmodo_forget_identity_candidates()') !== false, $errors, $passed);
 assertTruthy('endpoint_uses_self_serve_actor', strpos($endpoint, "'actor_kind' => 'self_serve'") !== false, $errors, $passed);
 assertTruthy('endpoint_posts_csrf_token', strpos($endpoint, 'hash_equals($sessionToken, $postedToken)') !== false, $errors, $passed);

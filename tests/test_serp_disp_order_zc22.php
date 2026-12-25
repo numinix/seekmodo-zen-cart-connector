@@ -122,6 +122,17 @@ set_disp_order_request('keyword=dvd&disp_order=8', ['keyword' => 'dvd', 'disp_or
 $sql = _numinix_seekmodo_listing_order_sql($ids);
 assert_contains($sql, 'ORDER BY FIELD(p.products_id, 42,17,88)', 'disp_order equal to store default keeps relevance');
 
+// A choice that matches a non-blank store default is still the shopper's choice.
+foreach ($cases as $choice => $expected) {
+    set_disp_order_request('keyword=dvd&disp_order=' . $choice, ['keyword' => 'dvd', 'disp_order' => $choice]);
+    $GLOBALS['disp_order_default'] = $choice;
+    assert_contains(_numinix_seekmodo_listing_order_sql($ids), $expected, 'disp_order=' . $choice . ' is honored when it is the store default');
+}
+set_disp_order_request('keyword=dvd&disp_order=8', ['keyword' => 'dvd', 'disp_order' => '8']);
+$GLOBALS['disp_order_default'] = '3';
+assert_contains(_numinix_seekmodo_listing_order_sql($ids), 'ORDER BY p.products_sort_order ASC', 'disp_order=8 is honored when the store default is 3');
+unset($GLOBALS['disp_order_default']);
+
 // Zen Cart treats zero as reset/default.
 set_disp_order_request('keyword=dvd&disp_order=0', ['keyword' => 'dvd', 'disp_order' => '0']);
 $sql = _numinix_seekmodo_listing_order_sql($ids);

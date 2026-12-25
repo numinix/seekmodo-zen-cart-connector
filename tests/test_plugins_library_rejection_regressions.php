@@ -22,8 +22,8 @@ function rejectionCheck(bool $ok, string $label): void
     echo "FAIL: {$label}\n";
 }
 
-$connectorRoot = 'zc_plugins/Seekmodo/v1.4.1';
-$chatbotRoot = 'zc_plugins/SeekmodoAiChatbot/v1.1.5';
+$connectorRoot = 'zc_plugins/Seekmodo/v1.4.2';
+$chatbotRoot = 'zc_plugins/SeekmodoAiChatbot/v1.1.6';
 
 // 1. Zen Cart 2.2.3 types queryFactoryResult::$resource as mysqli_result|bool.
 $logLibPath = $connectorRoot . '/catalog/includes/functions/numinix_seekmodo_log_lib.php';
@@ -73,6 +73,13 @@ rejectionCheck(numinix_seekmodo_input_int(['probe' => ['array']], 'probe', 7) ==
 require_once $chatbotRoot . '/admin/includes/seekmodo_ai_chatbot_library.php';
 rejectionCheck(seekmodo_ai_chatbot_input_scalar(['probe' => ['array']], 'probe', 'fallback') === 'fallback', 'chatbot scalar helper treats array input as fallback');
 rejectionCheck(seekmodo_ai_chatbot_input_int(['probe' => ['array']], 'probe', 7) === 7, 'chatbot integer helper treats array input as fallback');
+// Zen Cart's admin sanitizer encodes unknown fields exactly like this before the page runs.
+$typed = 'p<a>&"s\'s &amp; more';
+define('DO_STRICT_SANITIZATION', true);
+$_POST = ['typed' => htmlspecialchars($typed, ENT_COMPAT, 'utf-8', true), 'list' => ['x']];
+rejectionCheck(seekmodo_ai_chatbot_posted_text('typed') === $typed, 'posted text is read as the admin typed it');
+rejectionCheck(seekmodo_ai_chatbot_posted_text('list', 'fallback') === 'fallback', 'posted text treats array input as fallback');
+$_POST = [];
 
 // Visitor-driven promotion counters are runtime cache state, not log writes.
 $promotionTestRoot = sys_get_temp_dir() . '/sm237-promotion-' . bin2hex(random_bytes(4));
@@ -198,20 +205,38 @@ rejectionCheck(($bundleDeclaration['schema'] ?? null) === 1, 'release-package.js
 rejectionCheck(($bundle['primaryPlugin'] ?? '') === 'Seekmodo', 'release-package.json names Seekmodo as the primary plugin');
 rejectionCheck(($bundle['plugins'] ?? null) === ['Seekmodo', 'SeekmodoAiChatbot'], 'release-package.json declares the exact connector plus chatbot bundle');
 
+// 8. The package belongs to every store: no single store's branding, and commands name this version.
+$foreignBranding = [];
+$staleCommands = [];
+foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($chatbotRoot, FilesystemIterator::SKIP_DOTS)) as $file) {
+    if ($file->getFilename() === 'CHANGELOG.md') {
+        continue;
+    }
+    $src = (string) file_get_contents($file->getPathname());
+    if (preg_match('~Keep (?:it )?Personal|genesis/images~i', $src) === 1) {
+        $foreignBranding[] = $file->getFilename();
+    }
+    if (preg_match('~SeekmodoAiChatbot/v(?!1\.1\.6/)\d~', $src) === 1) {
+        $staleCommands[] = $file->getFilename();
+    }
+}
+rejectionCheck($foreignBranding === [], 'chatbot carries no single store\'s branding' . ($foreignBranding ? ': ' . implode(', ', $foreignBranding) : ''));
+rejectionCheck($staleCommands === [], 'chatbot commands name the shipped version' . ($staleCommands ? ': ' . implode(', ', $staleCommands) : ''));
+
 $topChangelog = (string) file_get_contents('CHANGELOG.md');
 $versionedChangelog = (string) file_get_contents($connectorRoot . '/CHANGELOG.md');
 $chatbotChangelog = (string) file_get_contents($chatbotRoot . '/CHANGELOG.md');
 $connectorManifest = (string) file_get_contents($connectorRoot . '/manifest.php');
 $chatbotManifest = (string) file_get_contents($chatbotRoot . '/manifest.php');
 $releaseDate = '';
-if (preg_match('/^## v1\.4\.1 — (\d{4}-\d{2}-\d{2})\r?$/m', $topChangelog, $dateMatch) === 1) {
+if (preg_match('/^## v1\.4\.2 — (\d{4}-\d{2}-\d{2})\r?$/m', $topChangelog, $dateMatch) === 1) {
     $releaseDate = $dateMatch[1];
 }
-rejectionCheck($releaseDate !== '', 'top-level changelog carries a dated v1.4.1 release entry');
-rejectionCheck($releaseDate !== '' && strpos($versionedChangelog, '## v1.4.1 — ' . $releaseDate) !== false, 'versioned connector changelog uses the top-level v1.4.1 release date');
-rejectionCheck($releaseDate !== '' && strpos($connectorManifest, 'v1.4.1 (' . $releaseDate . '):') !== false, 'connector manifest uses the top-level v1.4.1 release date');
-rejectionCheck($releaseDate !== '' && strpos($chatbotChangelog, '## v1.1.5 — ' . $releaseDate) !== false, 'bundled chatbot changelog uses the connector release date');
-rejectionCheck($releaseDate !== '' && strpos($chatbotManifest, 'v1.1.5 (' . $releaseDate . '):') !== false, 'bundled chatbot manifest uses the connector release date');
+rejectionCheck($releaseDate !== '', 'top-level changelog carries a dated v1.4.2 release entry');
+rejectionCheck($releaseDate !== '' && strpos($versionedChangelog, '## v1.4.2 — ' . $releaseDate) !== false, 'versioned connector changelog uses the top-level v1.4.2 release date');
+rejectionCheck($releaseDate !== '' && strpos($connectorManifest, 'v1.4.2 (' . $releaseDate . '):') !== false, 'connector manifest uses the top-level v1.4.2 release date');
+rejectionCheck($releaseDate !== '' && strpos($chatbotChangelog, '## v1.1.6 — ' . $releaseDate) !== false, 'bundled chatbot changelog uses the connector release date');
+rejectionCheck($releaseDate !== '' && strpos($chatbotManifest, 'v1.1.6 (' . $releaseDate . '):') !== false, 'bundled chatbot manifest uses the connector release date');
 
 echo "\n{$passed} passed, {$errors} failed\n";
 exit($errors === 0 ? 0 : 1);

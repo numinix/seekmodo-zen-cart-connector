@@ -99,25 +99,19 @@ function zc_act_config_set(mysqli $db, string $prefix, string $key, string $valu
 
 function zc_act_storefront_get(string $baseUrl, string $path, string $user, string $password): array
 {
-    $headers = "User-Agent: numinix-zctest-auto-activation/1.0\r\n";
-    if ($user !== '') {
-        $headers .= 'Authorization: Basic ' . base64_encode($user . ':' . $password) . "\r\n";
-    }
-    $stream = stream_context_create([
-        'http' => [
-            'method' => 'GET',
-            'header' => $headers,
-            'timeout' => 30,
-            'ignore_errors' => true,
-        ],
+    // cURL, because allow_url_fopen is off on some fixture PHP versions.
+    $request = curl_init(rtrim($baseUrl, '/') . $path);
+    curl_setopt_array($request, [
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_FOLLOWLOCATION => true,
+        CURLOPT_TIMEOUT => 30,
+        CURLOPT_USERAGENT => 'numinix-zctest-auto-activation/1.0',
     ]);
-    $body = @file_get_contents(rtrim($baseUrl, '/') . $path, false, $stream);
-    $status = 0;
-    foreach ($http_response_header ?: [] as $line) {
-        if (preg_match('~^HTTP/\S+\s+(\d{3})~', $line, $m) === 1) {
-            $status = (int) $m[1];
-        }
+    if ($user !== '') {
+        curl_setopt($request, CURLOPT_USERPWD, $user . ':' . $password);
     }
+    $body = curl_exec($request);
+    $status = (int) curl_getinfo($request, CURLINFO_RESPONSE_CODE);
     return ['status' => $status, 'body' => is_string($body) ? $body : ''];
 }
 

@@ -131,7 +131,7 @@ it.
    Chatbot** from the same Plugin Manager list.
 
 After install, the row should read `Seekmodo v<latest> — Installed`
-(for example `Seekmodo v1.4.1 — Installed`).
+(for example `Seekmodo v1.4.2 — Installed`).
 
 > **Copying alone is not enough.** The plugin's storefront endpoints
 > are not active until you click **Install** (first time) or
@@ -290,7 +290,7 @@ After pairing, most merchant work happens in
 
 1. **Index the catalog.** Set `NUMINIX_SEEKMODO_MODE` to `active`
    (or `shadow`) in Zen Cart configuration. In Zen Cart admin open
-   **Tools → Connect to Seekmodo** and click **Push catalog now**.
+   **Tools → Connect to Seekmodo** and click **Run Full Reindex** under **Indexing & Sync**.
    Watch `logs/numinix_seekmodo_indexer.log`. CLI remains available
    from the plugin tree:
    `php zc_plugins/Seekmodo/v<X.Y.Z>/catalog/numinix_seekmodo_push_catalog.php --ack-quota`

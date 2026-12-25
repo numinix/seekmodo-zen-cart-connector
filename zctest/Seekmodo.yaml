@@ -4,7 +4,7 @@
 schema: 1
 plugin:
   key: Seekmodo
-  version: v1.4.1
+  version: v1.4.2
   package_root: zc_plugins
 package:
   include:
@@ -55,6 +55,12 @@ custom_tests:
     executor: local
     classification: plugin_defect
     timeout_seconds: 420
+  # v1.4.0 rejection: the Connect page in a real browser.
+  - name: connect-page-flow
+    script: zctest/connect_page_flow.py
+    executor: local
+    classification: plugin_defect
+    timeout_seconds: 300
   - name: auto-activation-flow
     script: zctest/auto_activation_flow.php
     executor: remote_php

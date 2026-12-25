@@ -4,7 +4,7 @@
 schema: 1
 plugin:
   key: SeekmodoAiChatbot
-  version: v1.1.5
+  version: v1.1.6
   package_root: zc_plugins
 package:
   include:
@@ -57,6 +57,21 @@ custom_tests:
   - name: knowledge-refresh-admin-flow
     script: zctest/knowledge_refresh_admin_flow.py
     timeout_seconds: 420
+  # v1.4.0 rejection: a typed email address must not be verified or linked to
+  # a customer, and the upgrade must clear chats older versions marked.
+  - name: chat-identity-flow
+    executor: remote_php
+    script: zctest/chat_identity_flow.php
+    timeout_seconds: 180
+  # Found while testing v1.1.6 as a store owner: the four cron commands and
+  # Rebuild KB stopped with a fatal error, and saved text came back encoded.
+  - name: chat-cli-tools
+    executor: remote_php
+    script: zctest/chat_cli_tools.php
+    timeout_seconds: 120
+  - name: chat-settings-flow
+    script: zctest/chat_settings_flow.py
+    timeout_seconds: 300
 noise_allowlist:
   - path_regex: '^(logs/myDEBUG-adm-[^/]+\.log|[^/]+/error_log|error_log)$'
     contains: 'Seekmodo AI Chatbot: knowledge.refresh failed (HTTP 500) for 1 URL(s)'

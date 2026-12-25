@@ -144,8 +144,12 @@ if (isset($_GET['token'])) {
     }
 
     $config = [];
-    if (isset($_GET['set_mode']) || isset($_GET['set_enhanced'])) {
+    if (isset($_GET['set_mode']) || isset($_GET['set_enhanced']) || isset($_GET['set_default_sort'])) {
         $db = zctest_sm_db(__DIR__);
+        if (isset($_GET['set_default_sort']) && is_string($_GET['set_default_sort'])) {
+            $sort = $_GET['set_default_sort'];
+            $config['default_sort'] = zctest_sm_update_config($db, 'PRODUCT_LISTING_DEFAULT_SORT_ORDER', $sort) ? $sort : null;
+        }
         if (isset($_GET['set_mode']) && is_string($_GET['set_mode'])) {
             $mode = strtolower(trim($_GET['set_mode']));
             if (!in_array($mode, ['off', 'shadow', 'enforce'], true)) {
