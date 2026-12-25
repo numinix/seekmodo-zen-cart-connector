@@ -726,16 +726,16 @@
       + '<div class="sm-toggle-row"><div><div class="sm-toggle-label">Ask AI <span class="sm-badge ' + (ch.ask_ai_enabled ? 'ok' : 'off') + '" style="margin-left:6px">' + (ch.ask_ai_enabled ? 'Enabled in Cloud' : 'Off in Cloud') + '</span></div>' + '<div class="sm-toggle-sub">Catalog-grounded answers with citations and add-to-cart. Managed in <a href="' + esc(boot.portalUrl) + '" target="_blank" rel="noopener">Seekmodo Cloud ↗</a>.</div></div></div>'
       + toggleRow('chat.shopper_chat_enabled', 'Enable Shopper Chat widget', 'Floating storefront chat launcher with human handoff.', 'chat', true)
       + toggleRow('chat.order_lookup_enabled', 'Enable Order Status Lookup', 'Allow shoppers to check order status inside chat.', 'chat', true)
-      + toggleRow('chat.auto_open', 'Auto-open greeting', 'Automatically open the chat launcher after a delay.', 'chat')
+      + toggleRow('chat.auto_open', 'Auto-open greeting', 'Automatically open the chat launcher after a delay.', 'chat', true)
       + '<div class="sm-grid sm-grid-2" style="margin-top:12px">'
-      + colorField('chat.accent_color', 'Widget Accent Color', 'chat', 'accent_color')
-      + '<div class="sm-field"><label class="sm-label">Widget Corner</label><select class="sm-select" data-bind="chat.corner" data-section="chat">'
+      + colorField('chat.accent_color', 'Widget Accent Color', 'chat', 'accent_color', true)
+      + '<div class="sm-field"><label class="sm-label">Widget Corner' + PREVIEW_ONLY + '</label><select class="sm-select" data-bind="chat.corner" data-section="chat">'
       + '<option value="bottom-right"' + (ch.corner === 'bottom-right' ? ' selected' : '') + '>Bottom right</option>'
       + '<option value="bottom-left"' + (ch.corner === 'bottom-left' ? ' selected' : '') + '>Bottom left</option></select></div></div>'
       + '<div class="sm-grid sm-grid-2">'
-      + '<div class="sm-field"><label class="sm-label">Auto-open Delay (seconds)</label><input class="sm-input" type="number" min="0" max="300" data-bind="chat.auto_open_seconds" data-section="chat" value="' + Number(ch.auto_open_seconds || 15) + '">' + errHtml('auto_open_seconds') + '</div>'
-      + '<div class="sm-field"><label class="sm-label">Avatar URL (optional)</label><input class="sm-input" type="text" placeholder="https://…" data-bind="chat.avatar_url" data-section="chat" value="' + esc(ch.avatar_url || '') + '">' + errHtml('avatar_url') + '</div></div>'
-      + '<div class="sm-field"><label class="sm-label">Greeting Message</label><input class="sm-input" type="text" data-bind="chat.greeting_text" data-section="chat" value="' + esc(ch.greeting_text || '') + '"></div>'
+      + '<div class="sm-field"><label class="sm-label">Auto-open Delay (seconds)' + PREVIEW_ONLY + '</label><input class="sm-input" type="number" min="0" max="300" data-bind="chat.auto_open_seconds" data-section="chat" value="' + Number(ch.auto_open_seconds || 15) + '">' + errHtml('auto_open_seconds') + '</div>'
+      + '<div class="sm-field"><label class="sm-label">Avatar URL (optional)' + PREVIEW_ONLY + '</label><input class="sm-input" type="text" placeholder="https://…" data-bind="chat.avatar_url" data-section="chat" value="' + esc(ch.avatar_url || '') + '">' + errHtml('avatar_url') + '</div></div>'
+      + '<div class="sm-field"><label class="sm-label">Greeting Message' + PREVIEW_ONLY + '</label><input class="sm-input" type="text" data-bind="chat.greeting_text" data-section="chat" value="' + esc(ch.greeting_text || '') + '"></div>'
       + '<div class="sm-field"><label class="sm-label">Escalation Email' + PREVIEW_ONLY + '</label><input class="sm-input" type="email" data-bind="chat.escalation_email" data-section="chat" value="' + esc(ch.escalation_email || '') + '">' + errHtml('escalation_email') + '</div>'
       + '<div class="sm-card-foot"><button class="sm-btn" type="button" data-restore="chat">Restore default</button><button class="sm-btn sm-btn-primary" type="button" data-save="chat"' + (state.busy ? ' disabled' : '') + '>' + saveBtnLabel + '</button></div></div>';
     return '<div class="sm-split-preview">' + left + previewColumn('chat') + '</div>';
