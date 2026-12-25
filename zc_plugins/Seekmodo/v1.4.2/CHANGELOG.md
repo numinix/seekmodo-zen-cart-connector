@@ -17,6 +17,8 @@ Bundles **Seekmodo AI Chatbot v1.1.6**, which contains a security fix. Upgrade b
 - **Settings messages say where the settings are.** The Connect page said settings were synced to the Seekmodo Gateway when they were saved only in the store.
 - **Array values sent to the Connect page no longer write PHP warnings.** They are refused, and a stored setting of the wrong type falls back to its default.
 - The Connect page has a doctype and language, and settings that only change the live preview are labelled "Preview only".
+- The Connect page keeps its save and error messages on screen, the Search Mode menu opens, and the sidebar is styled.
+- A chat request that saves twice no longer stops with a duplicate-entry database error (chatbot v1.1.6).
 
 ### Changed
 

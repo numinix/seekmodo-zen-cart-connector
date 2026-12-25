@@ -57,7 +57,7 @@
 .sm-admin-app *, .sm-admin-app *::before, .sm-admin-app *::after { box-sizing: border-box; }
 .sm-admin-app h1, .sm-admin-app h2, .sm-admin-app h3, .sm-admin-app h4 { margin: 0; color: var(--slate-900); font-family: var(--font); }
 .sm-admin-app p { margin: 0; }
-.sm-admin-app a { color: var(--emerald-700); text-decoration: none; }
+.sm-admin-app a:not(.sm-btn) { color: var(--emerald-700); text-decoration: none; }
 .sm-admin-app a:hover { text-decoration: underline; }
 .sm-admin-app code, .sm-admin-app .sm-mono { font-family: var(--mono); font-size: 12.5px; }
 
@@ -74,47 +74,34 @@
   max-height: 100vh;
   overflow-y: auto;
 }
-.sm-sb-head { padding: 20px 16px 14px; border-bottom: 1px solid var(--slate-200); }
-.sm-sb-brand { display: flex; gap: 10px; align-items: center; }
-.sm-sb-logo {
-  width: 38px; height: 38px; border-radius: 10px;
-  background: var(--gradient-brand); color: #fff;
-  display: grid; place-items: center; font-weight: 800; font-size: 18px; flex: none;
-}
-.sm-sb-title { font-weight: 700; font-size: 20px; line-height: 1.05; letter-spacing: -.025em; color: var(--charcoal); }
-.sm-sb-title .sm-modo { background: var(--gradient-text); -webkit-background-clip: text; background-clip: text; color: transparent; }
-.sm-sb-sub { font-size: 11px; color: var(--slate-500); margin-top: 2px; }
-.sm-sb-store {
-  margin-top: 14px; display: flex; align-items: center; gap: 9px;
+.sm-brand { display: flex; gap: 10px; align-items: center; padding: 20px 16px 0; }
+.sm-brand svg { flex: none; }
+.sm-wordmark { font-weight: 700; font-size: 20px; line-height: 1.05; letter-spacing: -.025em; color: var(--charcoal); }
+.sm-wordmark span { background: var(--gradient-text); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.sm-tenant {
+  margin: 14px 16px 0; display: flex; align-items: center; gap: 9px;
   background: var(--slate-50); border: 1px solid var(--slate-200);
-  border-radius: 12px; padding: 8px 10px; font-size: 12.5px; font-weight: 600; color: var(--charcoal);
+  border-radius: 12px; padding: 8px 10px;
 }
-.sm-sb-store .sm-avatar {
+.sm-tenant-av {
   width: 24px; height: 24px; border-radius: 7px; background: var(--charcoal);
   color: #fff; font-weight: 700; font-size: 10.5px; display: grid; place-items: center; flex: none;
 }
-.sm-sb-store > div { min-width: 0; }
-.sm-sb-store small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--slate-500); font-weight: 400; font-size: 11px; }
+.sm-tenant-name, .sm-tenant-sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sm-tenant-name { font-size: 12.5px; font-weight: 600; color: var(--charcoal); }
+.sm-tenant-sub { font-size: 11px; color: var(--slate-500); }
 
-.sm-sb-nav { padding: 6px 10px 16px; flex: 1; }
-.sm-sb-group { margin-top: 14px; }
-.sm-sb-group-label { font-size: 10.5px; letter-spacing: .09em; text-transform: uppercase; color: var(--slate-400); padding: 0 10px 6px; font-weight: 700; }
-.sm-sb-link {
-  display: flex; align-items: center; gap: 10px; width: 100%; text-align: left;
+.sm-nav-group { margin-top: 14px; font-size: 10.5px; letter-spacing: .09em; text-transform: uppercase; color: var(--slate-500); padding: 0 20px 6px; font-weight: 700; }
+.sm-nav-item {
+  display: flex; align-items: center; gap: 10px; margin: 0 10px; text-align: left; flex: none;
   min-height: 38px; padding: 8px 10px; border-radius: 10px; border: 0; background: transparent;
-  color: var(--slate-600); font-size: 13.5px; font-weight: 500; cursor: pointer;
+  color: var(--slate-600); font: inherit; font-size: 13.5px; font-weight: 500; cursor: pointer;
   transition: background-color .15s, color .15s;
 }
-.sm-sb-link:hover { background: var(--slate-50); color: var(--charcoal); }
-.sm-sb-link.active { background: var(--emerald-50); color: var(--emerald-700); font-weight: 600; }
-.sm-sb-link .sm-sb-dot { width: 7px; height: 7px; border-radius: 999px; margin-left: auto; background: var(--slate-300); }
-.sm-sb-link .sm-sb-dot.on { background: var(--emerald); }
+.sm-nav-item:last-child { margin-bottom: 16px; }
+.sm-nav-item:hover { background: var(--slate-50); color: var(--charcoal); }
+.sm-nav-item.active { background: var(--emerald-50); color: var(--emerald-700); font-weight: 600; }
 
-.sm-sb-foot {
-  padding: 12px 16px; border-top: 1px solid var(--slate-200);
-  font-size: 12px; display: flex; align-items: center; justify-content: space-between; color: var(--slate-500);
-}
-.sm-sb-foot .sm-ver { background: var(--slate-100); padding: 2px 7px; border-radius: 6px; font-family: var(--mono); font-size: 11px; color: var(--slate-700); }
 .sm-dot { display: inline-block; width: 8px; height: 8px; border-radius: 999px; background: var(--slate-400); margin-right: 6px; }
 .sm-dot.ok { background: var(--emerald); }
 .sm-dot.warn { background: var(--amber-500); }
@@ -123,14 +110,14 @@
 /* Content & Page Header */
 .sm-content { min-width: 0; padding: 28px 32px 64px; max-width: 1380px; width: 100%; }
 .sm-page-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 22px; }
-.sm-crumbs {
+.sm-breadcrumb {
   display: inline-flex; font-size: 11px; font-weight: 600; color: var(--emerald-700);
   background: var(--emerald-50); border: 1px solid rgba(16,185,129,.35);
   border-radius: 999px; padding: 2px 10px; margin-bottom: 8px;
 }
-.sm-page-title { font-size: 28px; line-height: 1.15; font-weight: 700; letter-spacing: -.025em; color: var(--charcoal); }
-.sm-page-intro { color: var(--slate-500); margin-top: 5px; max-width: 720px; font-size: 14px; }
-.sm-ph-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.sm-title { font-size: 28px; font-variant: normal; line-height: 1.15; font-weight: 700; letter-spacing: -.025em; color: var(--charcoal); }
+.sm-intro { color: var(--slate-500); margin-top: 5px; max-width: 720px; font-size: 14px; }
+.sm-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 
 /* Search Mode Pill */
 .sm-mode-pill {
@@ -139,7 +126,7 @@
   border: 1px solid var(--slate-200); background: #fff; font-size: 12.5px; font-weight: 600;
   color: var(--slate-700); box-shadow: var(--shadow-sm); cursor: pointer;
 }
-.sm-mode-chip { padding: 2px 9px; border-radius: 999px; font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }
+.sm-mode-tag { padding: 2px 9px; border-radius: 999px; font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }
 .sm-mode-off { background: var(--slate-200); color: var(--slate-700); }
 .sm-mode-shadow { background: var(--aqua-50); color: var(--aqua-700); }
 .sm-mode-active { background: var(--green-50); color: var(--green-700); }
@@ -149,10 +136,10 @@
   border: 1px solid var(--slate-200); border-radius: 12px; box-shadow: var(--shadow-md);
   padding: 6px; width: 270px; display: none; z-index: 60; text-align: left;
 }
-.sm-mode-pill.open .sm-mode-menu { display: block; }
+.sm-mode-menu.open { display: block; }
 .sm-mode-menu button { display: block; width: 100%; text-align: left; background: none; border: 0; padding: 8px 10px; border-radius: 8px; cursor: pointer; font: inherit; }
 .sm-mode-menu button:hover { background: var(--slate-100); }
-.sm-mode-menu button b { display: block; font-size: 13px; color: var(--slate-900); }
+.sm-mode-menu button strong { display: block; font-size: 13px; color: var(--slate-900); }
 .sm-mode-menu button span { font-size: 11.5px; color: var(--slate-500); font-weight: 400; }
 
 /* Buttons */
@@ -197,10 +184,10 @@
 
 /* Badges & Banners */
 .sm-badge { display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; font-weight: 600; padding: 2px 9px; border-radius: 999px; }
-.sm-badge-ok { background: var(--green-50); color: var(--green-700); }
-.sm-badge-warn { background: var(--amber-50); color: var(--amber-700); }
-.sm-badge-err { background: var(--red-50); color: var(--red-700); }
-.sm-badge-muted { background: var(--slate-100); color: var(--slate-600); }
+.sm-badge.ok { background: var(--green-50); color: var(--green-700); }
+.sm-badge.warn { background: var(--amber-50); color: var(--amber-700); }
+.sm-badge.err { background: var(--red-50); color: var(--red-700); }
+.sm-badge.off { background: var(--slate-100); color: var(--slate-600); }
 .sm-banner { padding: 12px 16px; border-radius: 12px; border: 1px solid var(--slate-200); background: var(--slate-50); margin-bottom: 18px; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .sm-banner.warn { background: var(--amber-50); border-color: #fde68a; color: var(--amber-700); }
 .sm-banner.err { background: var(--red-50); border-color: #fecaca; color: var(--red-700); }
@@ -221,8 +208,8 @@
 /* Toggle Row */
 .sm-toggle-row { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 10px 0; border-bottom: 1px solid var(--slate-100); }
 .sm-toggle-row:last-child { border-bottom: 0; }
-.sm-toggle-title { font-size: 13.5px; font-weight: 600; color: var(--slate-900); }
-.sm-toggle-desc { font-size: 12px; color: var(--slate-500); }
+.sm-toggle-label { font-size: 13.5px; font-weight: 600; color: var(--slate-900); }
+.sm-help, .sm-toggle-sub { font-size: 12px; color: var(--slate-500); }
 .sm-switch { position: relative; display: inline-block; width: 42px; height: 24px; flex: none; }
 .sm-switch input { opacity: 0; width: 0; height: 0; }
 .sm-slider { position: absolute; inset: 0; background: var(--slate-300); border-radius: 999px; cursor: pointer; transition: .18s; }
@@ -231,8 +218,8 @@
 .sm-switch input:checked + .sm-slider::before { transform: translateX(18px); }
 
 /* Color Field */
-.sm-color-row { display: flex; align-items: center; gap: 8px; }
-.sm-color-row input[type="color"] { width: 40px; height: 38px; border: 1px solid var(--slate-300); border-radius: 8px; padding: 2px; background: #fff; cursor: pointer; }
+.sm-color-wrap { display: flex; align-items: center; gap: 8px; }
+.sm-color-wrap input[type="color"] { flex: none; width: 40px; height: 38px; border: 1px solid var(--slate-300); border-radius: 8px; padding: 2px; background: #fff; cursor: pointer; }
 
 /* Layout Picker Grid */
 .sm-layout-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; margin-bottom: 16px; }

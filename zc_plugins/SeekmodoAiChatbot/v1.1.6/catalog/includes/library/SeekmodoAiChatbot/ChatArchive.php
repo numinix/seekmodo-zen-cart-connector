@@ -8,6 +8,9 @@ namespace SeekmodoAiChatbot;
  *
  * Session JSON files remain the live context for the model (and may expire).
  * This table keeps a searchable copy for Tools → Support Tickets.
+ *
+ * Zen Cart returns the first result again when a page load repeats a SELECT, so
+ * rows that this class also writes are read with ExecuteNoCache().
  */
 final class ChatArchive
 {
@@ -458,7 +461,7 @@ final class ChatArchive
         }
 
         $table = self::tableName();
-        $existing = $db->Execute(
+        $existing = $db->ExecuteNoCache(
             'SELECT chat_id, customer_email, customer_name, customers_id, email_verified, date_created, messages_json, status
                FROM ' . $table . "
               WHERE session_id = '" . $db->prepareInput($sessionId) . "'
@@ -624,7 +627,7 @@ final class ChatArchive
         }
 
         $table = self::tableName();
-        $existing = $db->Execute(
+        $existing = $db->ExecuteNoCache(
             'SELECT chat_id, customer_email, customer_name, customers_id, email_verified
                FROM ' . $table . "
               WHERE session_id = '" . $db->prepareInput($sessionId) . "'
@@ -1520,7 +1523,7 @@ final class ChatArchive
         if ($chatId < 1) {
             return null;
         }
-        $res = $db->Execute(
+        $res = $db->ExecuteNoCache(
             'SELECT * FROM ' . self::tableName() . ' WHERE chat_id = ' . (int) $chatId . ' LIMIT 1'
         );
         if (!$res || $res->EOF) {
@@ -1538,7 +1541,7 @@ final class ChatArchive
         if ($sessionId === '') {
             return null;
         }
-        $res = $db->Execute(
+        $res = $db->ExecuteNoCache(
             'SELECT * FROM ' . self::tableName()
             . " WHERE session_id = '" . $db->prepareInput($sessionId) . "' LIMIT 1"
         );
@@ -2108,7 +2111,7 @@ final class ChatArchive
         if ($email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
             return null;
         }
-        $res = $db->Execute(
+        $res = $db->ExecuteNoCache(
             'SELECT * FROM ' . self::tableName()
             . " WHERE customer_email = '" . $db->prepareInput($email) . "'"
             . " AND status IN ('open', 'handed_off')"
@@ -2381,7 +2384,7 @@ final class ChatArchive
         $folder = trim($folder) !== '' ? trim($folder) : 'INBOX';
         $table = self::inboundTableName();
         if ($uid > 0) {
-            $res = $db->Execute(
+            $res = $db->ExecuteNoCache(
                 'SELECT id FROM `' . str_replace('`', '``', $table) . '`'
                 . " WHERE folder = '" . $db->prepareInput($folder) . "' AND imap_uid = " . (int) $uid
                 . ' LIMIT 1'
@@ -2392,7 +2395,7 @@ final class ChatArchive
         }
         $messageId = trim($messageId);
         if ($messageId !== '') {
-            $res = $db->Execute(
+            $res = $db->ExecuteNoCache(
                 'SELECT id FROM `' . str_replace('`', '``', $table) . '`'
                 . " WHERE rfc_message_id = '" . $db->prepareInput($messageId) . "' LIMIT 1"
             );

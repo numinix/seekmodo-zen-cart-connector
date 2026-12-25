@@ -61,6 +61,9 @@ with sync_playwright() as p:
     pair_forms = root.locator('form:has(input[name="action"][value="pair"])').count()
     check(paired or pair_forms > 0, "an unpaired store sees the pairing form")
     page.screenshot(path=os.path.join(ARTIFACTS, "connect-overview.png"), full_page=True)
+    root.locator("#sm-mode-pill").click()
+    check(root.locator('.sm-mode-menu [data-mode="shadow"]').is_visible(), "Search Mode menu opens")
+    page.keyboard.press("Escape")
 
     for section in SECTIONS:
         root.locator(f'.sm-nav-item[data-nav="{section}"]').click()
@@ -77,7 +80,7 @@ with sync_playwright() as p:
         with page.expect_response(lambda r: "sm_api=1" in r.url) as saved:
             root.locator(f"label:has({switch})").click()
         check(saved.value.json().get("ok") is True, "tile switch saves")
-        page.wait_for_function("document.getElementById('sm-toast').textContent === 'Settings saved in this store'")
+        page.locator(".sm-toast.show", has_text="Settings saved in this store").wait_for()
         page.reload()
         check(root.locator(switch).is_checked() is expected, f"tile switch is {expected} after a reload")
     root.locator('.sm-nav-item[data-nav="settings"]').click()
@@ -85,7 +88,7 @@ with sync_playwright() as p:
     with page.expect_response(lambda r: "sm_api=1" in r.url) as saved:
         root.locator('[data-save="settings"]').click()
     check(saved.value.json().get("ok") is True, "Settings saves")
-    page.wait_for_function("document.getElementById('sm-toast').textContent === 'Settings saved in this store'")
+    page.locator(".sm-toast.show", has_text="Settings saved in this store").wait_for()
 
     # Arrays where one value belongs are refused, and stored settings stay as they were.
     call = """([action, payload]) => fetch(window.__SEEKMODO_ADMIN__.apiUrl, {

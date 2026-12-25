@@ -304,7 +304,7 @@
   }
 
   // Saved for the live preview, but no storefront script or style reads it yet.
-  var PREVIEW_ONLY = ' <span class="sm-badge" style="font-size:10px;margin-left:4px">Preview only</span>';
+  var PREVIEW_ONLY = ' <span class="sm-badge off" style="font-size:10px;margin-left:4px">Preview only</span>';
 
   function toggleRow(path, label, help, section, previewOnly) {
     var val = !!getPath(state.config, path);
@@ -479,7 +479,7 @@
       + '</select></div></div>'
       + '<div class="sm-kpi"><div class="sm-kpi-label">Connection</div><div class="sm-kpi-val">' + (boot.isPaired ? 'Paired' : 'Unpaired') + '</div><div class="sm-kpi-meta">' + esc(boot.tenantId || 'No tenant ID') + '</div></div>'
       + '<div class="sm-kpi"><div class="sm-kpi-label">Storefront Shims</div><div class="sm-kpi-val">' + shimsVal + '</div><div class="sm-kpi-meta">Zero core template edits</div></div>'
-      + '<div class="sm-kpi"><div class="sm-kpi-label">Billing Status</div><div class="sm-kpi-val">' + esc(boot.billingStatus === 'cancelled' ? 'Paused' : (boot.isPaired ? 'Active' : 'Unpaired')) + '</div><div class="sm-kpi-meta">Connector v' + esc(boot.currentVersion) + '</div></div>'
+      + '<div class="sm-kpi"><div class="sm-kpi-label">Billing Status</div><div class="sm-kpi-val">' + esc(boot.billingStatus === 'cancelled' ? 'Paused' : (boot.isPaired ? 'Active' : 'Unpaired')) + '</div><div class="sm-kpi-meta">Connector ' + esc(boot.currentVersion) + '</div></div>'
       + '</div>';
 
     html += '<div class="sm-card"><div class="sm-card-head"><div><h3 class="sm-card-title">Storefront Features</h3><p class="sm-card-sub">Toggle modules on/off or jump directly into each editor.</p></div></div>'
@@ -947,6 +947,8 @@
       + '<circle cx="14.5" cy="14.5" r="5.5" stroke="#fff" stroke-width="2.4"/>'
       + '<path d="M19 19l4.5 4.5" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/></svg>';
 
+    // Keep the message on screen when the page redraws after an action.
+    var toast = document.getElementById('sm-toast');
     root.innerHTML = '<div class="sm-shell">'
       + '<aside class="sm-sidebar">'
       + '<div class="sm-brand">' + logoSvg + '<div><div class="sm-wordmark">Seek<span>modo</span></div></div></div>'
@@ -956,7 +958,7 @@
       + '<div class="sm-page-head"><div><div class="sm-breadcrumb">' + esc(meta.group) + '</div><h1 class="sm-title">' + esc(meta.title) + '</h1><p class="sm-intro">' + esc(meta.intro) + '</p></div>'
       + '<div class="sm-actions">'
       + '<button class="sm-btn" type="button" id="sm-check-conn-btn">Check connection</button>'
-      + '<div class="sm-mode-pill" id="sm-mode-pill" role="button" tabindex="0" aria-haspopup="menu" aria-expanded="' + (state.modeMenuOpen ? 'true' : 'false') + '">Search Mode <span class="sm-mode-tag">' + esc(state.mode.toUpperCase()) + '</span>'
+      + '<div class="sm-mode-pill" id="sm-mode-pill" role="button" tabindex="0" aria-haspopup="menu" aria-expanded="' + (state.modeMenuOpen ? 'true' : 'false') + '">Search Mode <span class="sm-mode-tag sm-mode-' + esc(state.mode) + '">' + esc(state.mode.toUpperCase()) + '</span>'
       + '<div class="sm-mode-menu ' + (state.modeMenuOpen ? 'open' : '') + '" role="menu">'
       + ['off', 'shadow', 'active', 'enforce'].map(function (m) { return '<button type="button" role="menuitem" data-mode="' + m + '"><strong>' + m.toUpperCase() + '</strong></button>'; }).join('')
       + '</div></div></div></div>'
@@ -967,6 +969,7 @@
       + '<div class="sm-modal"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><h3 id="sm-modal-title" style="margin:0">Connection &amp; Health Check</h3>'
       + '<div style="display:flex;gap:8px"><button class="sm-btn" type="button" id="sm-modal-recheck">Re-check</button><button class="sm-btn" type="button" id="sm-modal-close">Close</button></div></div>'
       + '<div id="sm-modal-body"></div></div></div>';
+    if (toast) document.getElementById('sm-toast').replaceWith(toast);
 
     bindEvents();
   }
