@@ -73,10 +73,14 @@ with sync_playwright() as p:
     check("Compiled" in message and "failed" not in message, "Rebuild KB works from its button", message)
     page.screenshot(path=os.path.join(ARTIFACTS, "chat-settings-kb.png"))
 
+    page.goto(ADMIN + "index.php?cmd=seekmodo_ai_chatbot_chats&q=tea")
+    check(errors == [], "no script errors on the chatbot pages", errors)
+
+    # Last, and without the script error check: the fixture server's firewall refuses
+    # every file a page asks for while the page's address holds a script tag.
     page.goto(ADMIN + "index.php?cmd=seekmodo_ai_chatbot_chats&q=" + quote("</script><script>window.zctestInjected=1</script>"))
     check(page.evaluate("typeof window.zctestInjected") == "undefined", "chat search text cannot run as a script")
     check(page.evaluate("typeof window.SeekmodoChatConsoleConfig") == "object", "chat console starts with that search")
-    check(errors == [], "no script errors on the chatbot pages", errors)
     browser.close()
 
 print(f"\n{'OK' if failures == 0 else 'FAILED'}: {failures} failure(s)")
