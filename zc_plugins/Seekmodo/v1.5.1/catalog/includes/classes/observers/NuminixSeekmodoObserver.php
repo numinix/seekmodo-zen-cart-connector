@@ -444,7 +444,9 @@ class NuminixSeekmodoObserver extends \base
                 return false;
             }
         }
-        return true;
+        // The same goes for the theme's own registered filters (?brand=12).
+        return !function_exists('numinix_seekmodo_build_filter_by')
+            || numinix_seekmodo_build_filter_by() === null;
     }
 
     private function issueCategoryRedirect(string $url, string $keyword): void
