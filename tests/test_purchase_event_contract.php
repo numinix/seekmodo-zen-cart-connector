@@ -43,7 +43,7 @@ function numinix_seekmodo_event(array $event): ?array
     return ['ok' => true, 'recorded' => 1];
 }
 
-require_once __DIR__ . '/../zc_plugins/Seekmodo/v1.5.0/catalog/includes/functions/numinix_seekmodo_events_lib.php';
+require_once __DIR__ . '/../zc_plugins/Seekmodo/v1.5.1/catalog/includes/functions/numinix_seekmodo_events_lib.php';
 
 function assert_same($expected, $actual, string $label, array &$errors, int &$passed): void
 {

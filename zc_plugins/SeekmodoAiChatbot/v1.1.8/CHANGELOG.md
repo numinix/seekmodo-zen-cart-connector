@@ -1,6 +1,6 @@
 # Seekmodo AI Chatbot for Zen Cart — changelog
 
-## v1.1.8 — unreleased
+## v1.1.8 — 2026-12-26
 
 - Added: the chatbot answers from the pages of the store's own website. Seekmodo reads the site every night, and each shopper message now brings the matching passages, with their page links, to the assistant. This needs no setup. When Seekmodo has no page for the question, the folder that Rebuild KB fills is used as before.
 - Changed: the built-in rules fit any kind of shop. They told every store's assistant about engraving, gift wrap and photo uploads, and named policy topics most stores do not have. The assistant now sees only the topics the store's own MCP publishes; a gift store keeps its photo and gift wrap rules.

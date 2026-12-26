@@ -15,7 +15,7 @@ return [
     'pluginId' => 0, // Bundled component; no separate zen-cart.com listing.
     'minZcVersion' => '2.1.0',
     'zcVersions' => ['v210', 'v211', 'v221', 'v222', 'v223'],
-    'changelog' => 'v1.1.8 (unreleased): The chatbot answers from the pages of the store\'s own website, which Seekmodo reads every night, and its built-in rules fit any kind of shop. Upgrading replaces the old default Additional Prompt Rules unless the merchant edited them.',
+    'changelog' => 'v1.1.8 (2026-12-26): The chatbot answers from the pages of the store\'s own website, which Seekmodo reads every night, and its built-in rules fit any kind of shop. Upgrading replaces the old default Additional Prompt Rules unless the merchant edited them.',
     'github_repo' => 'https://github.com/numinix/seekmodo-zen-cart-connector',
     'pluginGroups' => [],
 ];
