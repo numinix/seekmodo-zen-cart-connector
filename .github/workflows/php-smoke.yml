@@ -112,7 +112,7 @@ jobs:
               php -l "$file" || true
               failures=$((failures + 1))
             fi
-          done < <(git ls-files 'zc_plugins/Seekmodo/v1.5.0/*.php' 'zc_plugins/SeekmodoAiChatbot/v1.1.7/*.php')
+          done < <(git ls-files 'zc_plugins/Seekmodo/v1.5.1/*.php' 'zc_plugins/SeekmodoAiChatbot/v1.1.8/*.php')
           echo "linted=$count failures=$failures"
           test "$count" -gt 0
           test "$failures" -eq 0
@@ -175,6 +175,7 @@ jobs:
           php tests/test_inbox_probe_encapsulated_url.php
           php tests/test_chatbot_knowledge_refresh.php
           php tests/test_chatbot_mcp_inactive.php
+          php tests/test_chatbot_store_knowledge.php
           php tests/test_chatbot_admin_language_loading.php
           php tests/test_release_manifest.php
           php tests/test_admin_portal_base.php

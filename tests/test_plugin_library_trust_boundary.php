@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 /**
- * Plugins Library trust-boundary invariants for the shipping v1.5.0/v1.1.7 trees.
+ * Plugins Library trust-boundary invariants for the shipping v1.5.1/v1.1.8 trees.
  * These are static regressions against the rejection findings: no dormant
  * third-party service client, no self-updater, no remote settings channel,
  * no external font/asset dependency, and no active core-file patch helper.
@@ -23,8 +23,8 @@ function boundaryCheck(bool $ok, string $label): void
 }
 
 $shippingRoots = [
-    'zc_plugins/Seekmodo/v1.5.0',
-    'zc_plugins/SeekmodoAiChatbot/v1.1.7',
+    'zc_plugins/Seekmodo/v1.5.1',
+    'zc_plugins/SeekmodoAiChatbot/v1.1.8',
 ];
 
 $allFiles = [];
@@ -70,10 +70,10 @@ foreach ([
     boundaryCheck(strpos($codeText, $needle) === false, $label);
 }
 
-$init = (string) file_get_contents('zc_plugins/Seekmodo/v1.5.0/catalog/includes/init_includes/init_numinix_seekmodo.php');
+$init = (string) file_get_contents('zc_plugins/Seekmodo/v1.5.1/catalog/includes/init_includes/init_numinix_seekmodo.php');
 boundaryCheck(strpos($init, 'numinix_bot_check_client.php') === false, 'connector init does not load dormant bot-check client');
 
-$installer = (string) file_get_contents('zc_plugins/Seekmodo/v1.5.0/Installer/ScriptedInstaller.php');
+$installer = (string) file_get_contents('zc_plugins/Seekmodo/v1.5.1/Installer/ScriptedInstaller.php');
 boundaryCheck(strpos($installer, "addConfigurationKeyCompat('NUMINIX_BOT_CHECK_BACKEND'") === false, 'installer does not seed dormant bot-check backend setting');
 boundaryCheck(strpos($installer, "configuration_key = 'NUMINIX_BOT_CHECK_BACKEND'") !== false, 'uninstall still removes legacy bot-check backend setting');
 $autoActivateInstallerBlock = strpos($installer, 'NUMINIX_SEEKMODO_AUTO_ACTIVATE') === false
@@ -81,7 +81,7 @@ $autoActivateInstallerBlock = strpos($installer, 'NUMINIX_SEEKMODO_AUTO_ACTIVATE
     : substr($installer, strpos($installer, 'NUMINIX_SEEKMODO_AUTO_ACTIVATE'), 500);
 boundaryCheck(strpos($autoActivateInstallerBlock, "'configuration_value' => 'false'") !== false, 'managed auto-activation opt-in is seeded off by default');
 
-$activator = (string) file_get_contents('zc_plugins/Seekmodo/v1.5.0/catalog/includes/library/Numinix/Seekmodo/PluginActivator.php');
+$activator = (string) file_get_contents('zc_plugins/Seekmodo/v1.5.1/catalog/includes/library/Numinix/Seekmodo/PluginActivator.php');
 foreach ([
     'plugins/manifest.json' => 'managed activation does not poll a release manifest',
     'copy(' => 'managed activation does not copy replacement code',
@@ -93,10 +93,10 @@ foreach ([
 boundaryCheck(strpos($activator, 'processUpgrade(') !== false, 'managed activation uses Zen Cart\'s scripted upgrade path');
 
 boundaryCheck(strpos($init, 'ajax_search.php') === false, 'connector init does not short-circuit legacy ajax_search.php');
-$pairing = (string) file_get_contents('zc_plugins/Seekmodo/v1.5.0/catalog/includes/library/Numinix/Seekmodo/Pairing.php');
+$pairing = (string) file_get_contents('zc_plugins/Seekmodo/v1.5.1/catalog/includes/library/Numinix/Seekmodo/Pairing.php');
 boundaryCheck(strpos($pairing, 'AJAX_SEARCH_ENABLED') === false, 'pairing does not mutate legacy Ajax Search setting');
 
-$client = (string) file_get_contents('zc_plugins/Seekmodo/v1.5.0/catalog/includes/library/Numinix/Seekmodo/Client.php');
+$client = (string) file_get_contents('zc_plugins/Seekmodo/v1.5.1/catalog/includes/library/Numinix/Seekmodo/Client.php');
 foreach ([
     'EnvProbe' => 'gateway client does not read environment diagnostics',
     'get_loaded_extensions' => 'gateway client does not collect loaded extensions',
@@ -106,7 +106,7 @@ foreach ([
     boundaryCheck(strpos($client, $needle) === false, $label);
 }
 
-$assetDir = 'zc_plugins/Seekmodo/v1.5.0/catalog/includes/templates/template_default/jscript';
+$assetDir = 'zc_plugins/Seekmodo/v1.5.1/catalog/includes/templates/template_default/jscript';
 $bundleFile = $assetDir . '/seekmodo_suggest.bundle.js';
 $mapFile = $assetDir . '/suggest.global.js.map';
 $provenanceFile = $assetDir . '/seekmodo_suggest.bundle.provenance.json';

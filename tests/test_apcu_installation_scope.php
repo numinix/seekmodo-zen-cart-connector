@@ -29,7 +29,7 @@ function scopeCheck(bool $ok, string $label): void
 }
 
 $root = dirname(__DIR__);
-$tree = $root . '/zc_plugins/Seekmodo/v1.5.0';
+$tree = $root . '/zc_plugins/Seekmodo/v1.5.1';
 $scopeFile = $tree . '/catalog/includes/library/Numinix/Seekmodo/InstallationScope.php';
 $clientFile = $tree . '/catalog/includes/library/Numinix/Seekmodo/Client.php';
 
@@ -43,7 +43,7 @@ scopeCheck(is_file($scopeFile), 'InstallationScope helper exists');
  */
 function scopedClientKeys(string $tenant, string $gateway, string $catalog, string $database = 'zctest_store_a', string $dbPrefix = 'zc_', string $dbServer = 'localhost'): ?array
 {
-    $tree = dirname(__DIR__) . '/zc_plugins/Seekmodo/v1.5.0';
+    $tree = dirname(__DIR__) . '/zc_plugins/Seekmodo/v1.5.1';
     $script = sys_get_temp_dir() . '/sm-scope-' . bin2hex(random_bytes(6)) . '.php';
     $code = "<?php\n"
         . "define('NUMINIX_SEEKMODO_TENANT_ID', " . var_export($tenant, true) . ");\n"
@@ -127,7 +127,7 @@ scopeCheck(strpos($pairing, 'apcu_fetch(self::FIRST_PUSH_THROTTLE_KEY') === fals
 $indexTrigger = (string) file_get_contents($tree . '/catalog/includes/library/Numinix/Seekmodo/IndexTrigger.php');
 scopeCheck(substr_count($indexTrigger, "InstallationScope::key('seekmodo_index_trigger_replay_'") === 2, 'signed index-trigger replay claims are installation-scoped');
 
-$chatbotReplay = (string) file_get_contents($root . '/zc_plugins/SeekmodoAiChatbot/v1.1.7/catalog/includes/functions/seekmodo_ai_chatbot_replay_guard.php');
+$chatbotReplay = (string) file_get_contents($root . '/zc_plugins/SeekmodoAiChatbot/v1.1.8/catalog/includes/functions/seekmodo_ai_chatbot_replay_guard.php');
 scopeCheck(strpos($chatbotReplay, "seekmodo_ai_chatbot_installation_cache_key('sm_ai_inbox_replay_'") !== false, 'chatbot inbox replay claims are installation-scoped');
 scopeCheck(strpos($chatbotReplay, "\$cacheKey = 'sm_ai_inbox_replay_'") === false, 'chatbot inbox replay no longer uses the fixed global key');
 

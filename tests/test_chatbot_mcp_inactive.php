@@ -10,7 +10,7 @@ declare(strict_types=1);
  */
 
 $observer = dirname(__DIR__)
-    . '/zc_plugins/SeekmodoAiChatbot/v1.1.7/catalog/includes/classes/observers/SeekmodoTicketMcpObserver.php';
+    . '/zc_plugins/SeekmodoAiChatbot/v1.1.8/catalog/includes/classes/observers/SeekmodoTicketMcpObserver.php';
 
 $store = sys_get_temp_dir() . '/seekmodo-mcp-inactive-' . bin2hex(random_bytes(6));
 $mcp = $store . '/zc_plugins/NuminixMcp/v1.0.16/catalog/includes/library/Numinix/Mcp';
