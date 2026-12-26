@@ -12,7 +12,6 @@ final class DefaultRules
     public const TEXT = <<<'TXT'
 - If a message contains several questions, answer each one.
 - Politely decline jokes and requests that have nothing to do with this store.
-- When asked about opening hours, give the hours. Do not say the store is closed.
 - When the shopper wants a person, offer the contact page or a support ticket before a phone number.
 TXT;
 

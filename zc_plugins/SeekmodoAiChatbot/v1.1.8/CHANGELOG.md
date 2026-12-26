@@ -4,8 +4,12 @@
 
 - Added: the chatbot answers from the pages of the store's own website. Seekmodo reads the site every night, and each shopper message now brings the matching passages, with their page links, to the assistant. This needs no setup. When Seekmodo has no page for the question, the folder that Rebuild KB fills is used as before.
 - Changed: the built-in rules fit any kind of shop. They told every store's assistant about engraving, gift wrap and photo uploads, and named policy topics most stores do not have. The assistant now sees only the topics the store's own MCP publishes; a gift store keeps its photo and gift wrap rules.
-- Changed: the default Additional Prompt Rules are four short rules. **Upgrading replaces the old default rules unless the merchant edited them.** Edited rules stay as they are.
+- Changed: the default Additional Prompt Rules are three short rules. **Upgrading replaces the old default rules unless the merchant edited them.** Edited rules stay as they are.
 - Fixed: the assistant no longer says a store does not offer something only because a search found nothing.
+- Fixed: the assistant no longer quotes the price of another product. When Seekmodo found no match, the store's own search ran without the product name and returned the newest products.
+- Fixed: the assistant no longer offers products without photo upload as products that support it.
+- Fixed: a price without a currency uses the store's default currency. It was shown as British pounds.
+- Fixed: the assistant no longer makes up opening hours the store does not publish.
 - Fixed: a question that names an ecommerce platform no longer gets unrelated products. A built-in list of platform names forced a product search.
 - Fixed: the chat no longer asks a guest to verify an email address for a support ticket on a store without a support email address.
 

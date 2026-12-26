@@ -4,8 +4,9 @@ declare(strict_types=1);
 /**
  * The chatbot answers from the store's own website, with rules that fit any
  * shop: each message brings the matching pages into the prompt, gift shop
- * rules appear only for a store that publishes those topics, and an upgrade
- * replaces the old default rules unless the merchant edited them. Run:
+ * rules appear only for a store that publishes those topics, the store's own
+ * search stands in when Seekmodo finds no product, and an upgrade replaces the
+ * old default rules unless the merchant edited them. Run:
  *
  *     php tests/test_chatbot_store_knowledge.php
  */
@@ -35,6 +36,17 @@ if ($_SERVER['REQUEST_URI'] === '/v1/policy.search') {
     ]]);
     return;
 }
+if (($body['params']['name'] ?? '') === 'product.search') {
+    // Like the real tool: only a name filters, and without one the newest products come back.
+    $name = $body['params']['arguments']['name'] ?? '';
+    $rows = array_values(array_filter([
+        ['products_id' => '3', 'products_name' => 'Site Security', 'products_price' => '500.0000', 'products_status' => '1'],
+        ['products_id' => '2', 'products_name' => 'Payment Module Pro', 'products_price' => '75.0000', 'products_status' => '0'],
+        ['products_id' => '1', 'products_name' => 'Payment Module', 'products_price' => '20.0000', 'products_status' => '1'],
+    ], static fn(array $row): bool => $name === '' || stripos($row['products_name'], $name) !== false));
+    echo json_encode(['jsonrpc' => '2.0', 'id' => 1, 'result' => ['structuredContent' => ['products' => $rows]]]);
+    return;
+}
 $topics = json_decode((string) file_get_contents(__DIR__ . '/topics.json'), true);
 echo json_encode(['jsonrpc' => '2.0', 'id' => 1, 'result' => ['structuredContent' => ['ok' => true, 'topics' => $topics]]]);
 PHP);
@@ -50,6 +62,7 @@ define('SEEKMODO_AI_CHATBOT_SEEKMODO_TENANT_ID', 'shop');
 define('SEEKMODO_AI_CHATBOT_SEEKMODO_SHARED_SECRET', 'secret');
 define('SEEKMODO_AI_CHATBOT_STORE_CONTEXT', 'Store name: Shop');
 define('TABLE_CONFIGURATION', 'configuration');
+define('DEFAULT_CURRENCY', 'CAD');
 spl_autoload_register(static function (string $class) use ($root): void {
     $file = $root . '/catalog/includes/library/' . str_replace('\\', '/', $class) . '.php';
     if (is_file($file)) {
@@ -64,12 +77,16 @@ function skCall(object $object, string $method, array $args = [])
     $m->setAccessible(true);
     return $m->invokeArgs($object, $args);
 }
-/** The agent and the prompt it would send for a conversation, for a store with these topics. */
+function skAgent(string $store, int $port): \SeekmodoAiChatbot\ChatAgent
+{
+    return new \SeekmodoAiChatbot\ChatAgent('k', 'm', '', new \SeekmodoAiChatbot\McpClient('http://127.0.0.1:' . $port . '/mcp', 't'), new \SeekmodoAiChatbot\KbStore($store . '/kb'), new \SeekmodoAiChatbot\SitemapProductIndex($store . '/kb'));
+}
+/** The prompt the agent would send for a conversation, for a store with these topics. */
 function skPrompt(string $store, int $port, array $topics, array $conversation): string
 {
     file_put_contents($store . '/topics.json', json_encode($topics));
     @unlink($store . '/cache/seekmodo_ai_chatbot/mcp-topics.json');
-    $agent = new \SeekmodoAiChatbot\ChatAgent('k', 'm', '', new \SeekmodoAiChatbot\McpClient('http://127.0.0.1:' . $port . '/mcp', 't'), new \SeekmodoAiChatbot\KbStore($store . '/kb'), new \SeekmodoAiChatbot\SitemapProductIndex($store . '/kb'));
+    $agent = skAgent($store, $port);
     $messages = array_map(static fn(string $text): array => ['role' => 'user', 'content' => $text], $conversation);
     $passages = new ReflectionProperty($agent, 'websitePassages');
     $passages->setAccessible(true);
@@ -80,7 +97,7 @@ function skPrompt(string $store, int $port, array $topics, array $conversation):
 $prompt = skPrompt($store, $port, [], ['How much are your care plans?']);
 $asked = json_decode((string) file_get_contents($store . '/asked.json'), true);
 skCheck(strpos($prompt, 'The Basic plan costs $90 a month.') !== false && strpos($prompt, 'https://shop.example/plans') !== false, 'the matching page and its address are in the prompt');
-skCheck($asked === ['q' => 'How much are your care plans?', 'per_page' => 5, 'full_text' => true], 'the lookup asks for the passage that answers the question');
+skCheck($asked === ['q' => 'How much are your care plans?', 'per_page' => 8, 'full_text' => true], 'the lookup asks for the passage that answers the question');
 skCheck(preg_match('/engrav|gift wrap|photo upload|jewellery|shopify/i', $prompt) === 0, 'a store without gift topics gets no gift shop or platform rules');
 
 skPrompt($store, $port, [], ['Do you sell a PayPal module?', 'How much is it?']);
@@ -96,6 +113,13 @@ file_put_contents($store . '/kb/kb-index.json', '[{"slug":"local","title":"Local
 file_put_contents($store . '/kb/local.md', 'nothing here but the local page');
 $prompt = skPrompt($store, $port, [], ['nothing known']);
 skCheck(strpos($prompt, 'nothing here but the local page') !== false, 'the Rebuild KB folder answers when Seekmodo has no page');
+
+// Seekmodo finds no product here, so the store's own search answers.
+$found = skCall(skAgent($store, $port), 'executeTool', ['seekmodo_product_search', ['query' => 'payment module']])['products'] ?? [];
+skCheck(array_column($found, 'products_id') === [1] && (float) $found[0]['price'] === 20.0, 'the store search looks for the product asked about, and leaves out disabled ones');
+skCheck(($found[0]['currency'] ?? '') === 'CAD', 'a price without a currency is in the store\'s own currency');
+$found = skCall(skAgent($store, $port), 'executeTool', ['seekmodo_product_search', ['photo_upload_only' => true]])['products'] ?? [];
+skCheck($found === [], 'products without photo upload are not offered as products with it');
 
 proc_terminate($server);
 proc_close($server);

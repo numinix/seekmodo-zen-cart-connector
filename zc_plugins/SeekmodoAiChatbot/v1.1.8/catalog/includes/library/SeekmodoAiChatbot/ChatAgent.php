@@ -1676,10 +1676,15 @@ final class ChatAgent
                 if ($seekmodoCategories !== [] && empty($seekmodo['empty'])) {
                     return $seekmodo;
                 }
+                // The store's own search matches names only. Without a name it
+                // lists the newest products, and it cannot filter on uploads.
+                if (trim($query) === '' || $filterBy !== null) {
+                    return $seekmodo;
+                }
                 // Hard fallback when Seekmodo is unavailable or the paired
                 // connector catalog is empty (common on dig/staging).
                 try {
-                    $mcpArgs = ['query' => $query];
+                    $mcpArgs = ['name' => trim($query)];
                     if ($limit > 0) {
                         $mcpArgs['limit'] = $limit;
                     }
@@ -1703,7 +1708,7 @@ final class ChatAgent
                     }
                     $pid = (int) ($row['products_id'] ?? $row['id'] ?? 0);
                     $name = trim((string) ($row['name'] ?? $row['products_name'] ?? ''));
-                    if ($pid <= 0 || $name === '') {
+                    if ($pid <= 0 || $name === '' || (string) ($row['products_status'] ?? '1') === '0') {
                         continue;
                     }
                     $mcpProducts[] = [
@@ -1711,7 +1716,7 @@ final class ChatAgent
                         'name' => $name,
                         'model' => (string) ($row['model'] ?? $row['products_model'] ?? ''),
                         'price' => $row['price'] ?? $row['products_price'] ?? null,
-                        'currency' => (string) ($row['currency'] ?? 'GBP'),
+                        'currency' => (string) ($row['currency'] ?? (defined('DEFAULT_CURRENCY') ? DEFAULT_CURRENCY : '')),
                         'url' => (string) ($row['url'] ?? $row['products_url'] ?? ''),
                         'image_url' => (string) ($row['image_url'] ?? $row['products_image'] ?? ''),
                         'description' => trim(strip_tags((string) ($row['description'] ?? $row['products_description'] ?? ''))),
@@ -4101,7 +4106,7 @@ TXT;
     {
         $response = $this->seekmodoSearch->gatewayPost('/v1/policy.search', [
             'q' => $query,
-            'per_page' => 5,
+            'per_page' => 8,
             'full_text' => true,
         ]);
         $passages = [];

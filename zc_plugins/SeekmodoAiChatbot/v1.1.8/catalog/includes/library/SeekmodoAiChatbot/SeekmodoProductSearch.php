@@ -588,7 +588,7 @@ final class SeekmodoProductSearch
             'name' => $name,
             'model' => (string) ($doc['model'] ?? $doc['sku'] ?? ''),
             'price' => is_numeric($price) ? (float) $price : $price,
-            'currency' => (string) ($doc['currency'] ?? 'GBP'),
+            'currency' => (string) ($doc['currency'] ?? $this->cfg('DEFAULT_CURRENCY')),
             'in_stock' => !empty($doc['in_stock']) || !empty($doc['purchasable']),
             'url' => $this->rewriteStorefrontUrl((string) ($doc['url'] ?? '')),
             'image_url' => $this->normalizeImageUrl((string) ($doc['image_url'] ?? '')),
