@@ -1,5 +1,9 @@
 # Seekmodo AI Chatbot for Zen Cart — changelog
 
+## v1.1.9 — 2026-12-26
+
+- Fixed: installing no longer stops with MySQL error 1366 on a store whose settings tables are latin1 and whose MySQL runs in strict mode. Some setting descriptions held an arrow character that latin1 cannot store.
+
 ## v1.1.8 — 2026-12-26
 
 - Added: the chatbot answers from the pages of the store's own website. Seekmodo reads the site every night, and each shopper message now brings the matching passages, with their page links, to the assistant. This needs no setup. When Seekmodo has no page for the question, the folder that Rebuild KB fills is used as before.

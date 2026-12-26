@@ -460,7 +460,7 @@ seekmodo_ai_chatbot_ensure_config_keys($db, [
     'SEEKMODO_AI_CHATBOT_WIDGET_ICON' => [
         'title' => 'Chatbot: Widget Agent Icon',
         'value' => '',
-        'description' => 'Image shown next to bot and agent replies in the chat widget. Upload via Tools → Seekmodo AI Chatbot settings. Stores a catalog-relative path or absolute URL.',
+        'description' => 'Image shown next to bot and agent replies in the chat widget. Upload via Tools > Seekmodo AI Chatbot settings. Stores a catalog-relative path or absolute URL.',
         'sort' => 73,
     ],
     'SEEKMODO_AI_CHATBOT_SESSION_MAX_AGE_HOURS' => [
