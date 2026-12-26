@@ -4,7 +4,11 @@
 
 ## v1.5.1 — 2026-12-26
 
-Bundles **Seekmodo AI Chatbot v1.1.8**. Search is the same as in v1.5.0.
+Bundles **Seekmodo AI Chatbot v1.1.8**.
+
+### Fixed
+
+- **Keyword redirects set in Seekmodo now work.** A search that matches a redirect rule opens the rule's page, such as "mug" opening the Mugs category. Before, the lookup always failed without a visible error, and the shopper saw the store's own search results. Redirects run only when Seekmodo serves the results, not in shadow mode, and add no request to an ordinary search. A merchant's rule wins over an automatic category match.
 
 ### Changed
 
