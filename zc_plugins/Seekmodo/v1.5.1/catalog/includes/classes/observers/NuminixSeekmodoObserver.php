@@ -366,6 +366,56 @@ class NuminixSeekmodoObserver extends \base
         if ($keyword === '') {
             return;
         }
+        if (!$this->mayRedirect()
+            || (function_exists('numinix_seekmodo_display_requested') && numinix_seekmodo_display_requested())
+        ) {
+            return;
+        }
+
+        $url = null;
+        if (function_exists('numinix_seekmodo_resolve_category_redirect')) {
+            try {
+                $url = numinix_seekmodo_resolve_category_redirect($keyword);
+            } catch (\Throwable $e) {
+                $this->debug('category_redirect_resolver_threw', [
+                    'msg' => $e->getMessage(),
+                ]);
+            }
+        }
+
+        // v1.3.9 — merchandising keyword redirect beats auto category redirect.
+        // Seekmodo is asked here only when a category would win otherwise;
+        // for other searches its answer names the redirect (onSearchResults).
+        if (function_exists('numinix_seekmodo_resolve_merchandising_redirect')) {
+            try {
+                $merchUrl = numinix_seekmodo_resolve_merchandising_redirect($keyword, (string) $url !== '');
+            } catch (\Throwable $e) {
+                $this->debug('merch_redirect_resolver_threw', [
+                    'msg' => $e->getMessage(),
+                ]);
+                $merchUrl = null;
+            }
+            if ($merchUrl !== null && $merchUrl !== '') {
+                $url = $merchUrl;
+            }
+        }
+        if ($url === null || $url === '') {
+            return;
+        }
+
+        $this->issueCategoryRedirect($url, $keyword);
+    }
+
+    /**
+     * Whether this request may leave the results page for a landing page.
+     */
+    private function mayRedirect(): bool
+    {
+        // Already sent here by a redirect whose target is a search page.
+        // Following another one could loop.
+        if (isset($_GET[self::QUERY_CATEGORY_REDIRECT_KW])) {
+            return false;
+        }
         // v1.1.1 fix-pack #2 -- the `<seekmodo-suggest>` dropdown stamps
         // `seekmodo_skip_category_redirect=1` on the view-all URL it
         // navigates to when the shopper clicked a keyword-style row
@@ -378,10 +428,7 @@ class NuminixSeekmodoObserver extends \base
         // renders even on the bare ?keyword=... shape the suggest
         // bundle emits.
         if (($_GET['seekmodo_skip_category_redirect'] ?? '') === '1') {
-            return;
-        }
-        if (function_exists('numinix_seekmodo_display_requested') && numinix_seekmodo_display_requested()) {
-            return;
+            return false;
         }
         // Don't redirect when the shopper has narrowed by structured
         // filter (category, manufacturer, price range, date range) --
@@ -394,42 +441,12 @@ class NuminixSeekmodoObserver extends \base
         foreach ($structuredKeys as $k) {
             $structuredValue = numinix_seekmodo_input_scalar($_GET, $k, '');
             if ($structuredValue !== '' && $structuredValue !== '0') {
-                return;
+                return false;
             }
         }
-
-        // v1.3.9 — merchandising keyword redirect beats auto category redirect.
-        if (function_exists('numinix_seekmodo_resolve_merchandising_redirect')) {
-            try {
-                $merchUrl = numinix_seekmodo_resolve_merchandising_redirect($keyword);
-            } catch (\Throwable $e) {
-                $this->debug('merch_redirect_resolver_threw', [
-                    'msg' => $e->getMessage(),
-                ]);
-                $merchUrl = null;
-            }
-            if ($merchUrl !== null && $merchUrl !== '') {
-                $this->issueCategoryRedirect($merchUrl, $keyword);
-            }
-        }
-
-        if (!function_exists('numinix_seekmodo_resolve_category_redirect')) {
-            return;
-        }
-
-        try {
-            $url = numinix_seekmodo_resolve_category_redirect($keyword);
-        } catch (\Throwable $e) {
-            $this->debug('category_redirect_resolver_threw', [
-                'msg' => $e->getMessage(),
-            ]);
-            return;
-        }
-        if ($url === null || $url === '') {
-            return;
-        }
-
-        $this->issueCategoryRedirect($url, $keyword);
+        // The same goes for the theme's own registered filters (?brand=12).
+        return !function_exists('numinix_seekmodo_build_filter_by')
+            || numinix_seekmodo_build_filter_by() === null;
     }
 
     private function issueCategoryRedirect(string $url, string $keyword): void
@@ -548,7 +565,7 @@ class NuminixSeekmodoObserver extends \base
                 ? numinix_seekmodo_parse_price_bound($_GET['pto'] ?? null)
                 : null,
         ];
-        if (($_GET['seekmodo_skip_category_redirect'] ?? '') === '1') {
+        if (!$this->mayRedirect()) {
             $params['skip_merchandising_redirect'] = true;
         }
 
@@ -573,6 +590,11 @@ class NuminixSeekmodoObserver extends \base
             ));
         if ($attemptGateway && function_exists('numinix_seekmodo_run_search')) {
             $envelope = numinix_seekmodo_run_search($params);
+        }
+        if (is_array($envelope) && isset($envelope['redirect'])
+            && $this->isSearchResultsPage($this->currentMainPage())
+        ) {
+            $this->issueCategoryRedirect($envelope['redirect'], $kw);
         }
         $display = is_array($envelope) ? ($envelope['display'] ?? null) : null;
         if (is_array($display) && $display['selected'] !== [] && empty($envelope['products'])) {

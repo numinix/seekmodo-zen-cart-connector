@@ -801,6 +801,9 @@ if (!function_exists('numinix_seekmodo_run_search')) {
                 // Theme filters from the registry (?brand=12) narrow the
                 // result too, so they must not share the unfiltered entry.
                 'fb' => (string) numinix_seekmodo_build_filter_by(),
+                // Products listed for a redirect term must not hide the
+                // redirect from the next shopper who searches for it.
+                'skip' => !empty($params['skip_merchandising_redirect']),
             ];
             if (numinix_seekmodo_display_requested()) {
                 $selected = numinix_seekmodo_display_selected(
@@ -855,6 +858,8 @@ if (!function_exists('numinix_seekmodo_run_search')) {
             if ($selected !== []) {
                 // The gateway filters, and keeps counting the values not picked.
                 $payload['display_filters'] = $selected;
+                // The shopper is narrowing the results, so list products.
+                $payload['skip_merchandising_redirect'] = true;
             }
         }
 
@@ -1038,6 +1043,10 @@ if (!function_exists('numinix_seekmodo_run_search')) {
         $display = _numinix_seekmodo_display_from_response($firstResp, $selected);
         if ($display !== null) {
             $normalized['display'] = $display;
+        }
+        $redirectUrl = trim((string) ($firstResp['redirect']['target_url'] ?? ''));
+        if ($redirectUrl !== '') {
+            $normalized['redirect'] = $redirectUrl;
         }
 
         // Store the normalized result + a slim copy of the gateway

@@ -8,7 +8,9 @@ if (!function_exists('numinix_seekmodo_installation_cache_key')) {
  *
  * Resolution order (v1.3.9+):
  *   1. Merchant-local NUMINIX_SEEKMODO_REDIRECT_RULES_JSON, when defined
- *   2. Gateway `resolve_redirect` tool (fallback)
+ *   2. Gateway `resolve_redirect` tool, only when Seekmodo serves results
+ *      (enforce) and the caller asks for it. Other searches need no extra
+ *      request: the search answer itself names the redirect.
  *
  * Remote redirect-rule pushes are intentionally disabled; service-side
  * merchandising affects gateway search results but does not rewrite local
@@ -20,9 +22,10 @@ if (!function_exists('numinix_seekmodo_installation_cache_key')) {
 
 if (!function_exists('numinix_seekmodo_resolve_merchandising_redirect')) {
     /**
+     * @param bool $askGateway Also look for a rule kept in Seekmodo.
      * @return string|null Absolute or site-relative target URL
      */
-    function numinix_seekmodo_resolve_merchandising_redirect(string $q): ?string
+    function numinix_seekmodo_resolve_merchandising_redirect(string $q, bool $askGateway = true): ?string
     {
         $q = trim($q);
         if ($q === '') {
@@ -37,12 +40,12 @@ if (!function_exists('numinix_seekmodo_resolve_merchandising_redirect')) {
             }
         }
 
-        if (!class_exists('\Numinix\Seekmodo\Client')) {
+        if (!$askGateway || numinix_seekmodo_effective_mode() !== 'enforce') {
             return null;
         }
         try {
-            $client = new \Numinix\Seekmodo\Client();
-            if (!$client->isEnabled()) {
+            $client = numinix_seekmodo_client();
+            if ($client === null) {
                 return null;
             }
             $resp = $client->callTool('resolve_redirect', ['q' => $q]);

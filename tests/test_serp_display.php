@@ -71,6 +71,27 @@ function numinix_seekmodo_build_enhanced_native_listing_sql(string $q): ?string
     return 'SELECT enhanced native';
 }
 
+/** The landing page's category, matched by name; and the lookup tool. */
+function numinix_seekmodo_resolve_category_redirect(string $q): ?string
+{
+    return $q === 'wedding' || $q === 'hen party' ? 'https://shop.test/category' : null;
+}
+function numinix_seekmodo_client(): object
+{
+    return new class {
+        public function callTool(string $name, array $args): ?array
+        {
+            $GLOBALS['lookups'][] = [$name, $args];
+            return ['redirect' => $args['q'] === 'wedding' ? ['target_url' => 'https://shop.test/weddings-sale'] : null];
+        }
+    };
+}
+function numinix_seekmodo_issue_redirect(string $url): void
+{
+    $GLOBALS['sent_to'] = $url;
+    throw new RuntimeException('the real one exits');
+}
+
 // --- Zen Cart functions, as in v2.1.0 ---------------------------------------
 function zen_get_all_get_params($exclude = []): string
 {
@@ -93,6 +114,7 @@ usort($trees, static function (string $a, string $b): int {
 });
 $catalog = end($trees) . '/catalog/includes/';
 require_once $catalog . 'functions/numinix_seekmodo_search_lib.php';
+require_once $catalog . 'functions/numinix_seekmodo_redirect_lib.php';
 require_once $catalog . 'classes/observers/NuminixSeekmodoObserver.php';
 
 const THEME = '<!DOCTYPE html><html><head><meta charset="utf-8"><link rel="stylesheet" href="theme.css"></head><body>'
@@ -124,7 +146,14 @@ function visit(string $query, array $opts = []): array
     );
     $GLOBALS['sent'] = [];
     $GLOBALS['listing_sql'] = 'SELECT native ORDER BY p.products_id';
+    $GLOBALS['lookups'] = [];
+    $GLOBALS['sent_to'] = '';
     $observer = new NuminixSeekmodoObserver();
+    $none = null;
+    $observer->update($observer, 'NOTIFY_HEADER_START_ADVANCED_SEARCH_RESULTS', $none);
+    if ($GLOBALS['sent_to'] !== '') {
+        return ['html' => '', 'redirect' => $GLOBALS['sent_to'], 'sql' => '', 'rows' => 0];
+    }
     $result = new stdClass();
     $result->sql_query = $GLOBALS['listing_sql'];
     // MySQL counts arrive as strings.
@@ -133,6 +162,9 @@ function visit(string $query, array $opts = []): array
     $sql = $GLOBALS['listing_sql'];
     $kw = (string) ($_GET['keyword'] ?? '');
     $observer->update($observer, 'NOTIFY_SEARCH_RESULTS', $sql, $kw, $result);
+    if ($GLOBALS['sent_to'] !== '') {
+        return ['html' => '', 'redirect' => $GLOBALS['sent_to'], 'sql' => '', 'rows' => 0];
+    }
     $out = ['html' => '', 'redirect' => '', 'sql' => $GLOBALS['listing_sql'], 'rows' => 0];
     // Zen Cart 2.2.3 header_php.php; 2.1.0 has the same tests without the cast.
     if ((int) $result->number_of_rows === 0) {
@@ -330,6 +362,49 @@ $r = visit('keyword=shirt&smf_brand=Acme', ['theme' => $own]);
 check('a sort form that already has them is untouched', substr_count($r['html'], 'name="smf_brand"') === 1);
 $r = visit('keyword=shirt', ['theme' => $sorter]);
 check('no filter: sort form unchanged', strpos($r['html'], $sorter) !== false);
+
+echo "Keyword redirects\n";
+resetCache();
+// Like the gateway: no products for a redirect term unless told to skip it.
+$plain = gatewayWith();
+$GLOBALS['gateway'] = static function (array $payload) use ($plain): array {
+    if ($payload['q'] === 'mug' && empty($payload['skip_merchandising_redirect'])) {
+        return ['results' => ['found' => 0, 'hits' => []], 'redirect' => ['target_url' => 'https://shop.test/mugs?a=1'], 'meta' => []];
+    }
+    return $plain($payload);
+};
+$GLOBALS['enhanced_native'] = 7;
+$r = visit('keyword=mug');
+check('a rule opens its page', $r['redirect'] === 'https://shop.test/mugs?a=1&sm_rd_kw=mug');
+check('with one request', count($GLOBALS['sent']) === 1 && $GLOBALS['lookups'] === []);
+$r = visit('keyword=mug&seekmodo_skip_category_redirect=1');
+check('"view all" lists the products', $r['redirect'] === '' && strpos($r['sql'], 'IN (1,2,3,4,5,6)') !== false);
+$r = visit('keyword=mug');
+check('and does not hide the redirect afterwards', $r['redirect'] === 'https://shop.test/mugs?a=1&sm_rd_kw=mug');
+$r = visit('keyword=mug&smf_brand=Acme');
+check('picking a filter stays on the results', $r['redirect'] === '' && strpos($r['sql'], 'IN (1,2)') !== false);
+$r = visit('keyword=mug&categories_id=4');
+check('searching inside a category stays on the results', $r['redirect'] === '' && $r['rows'] === 6);
+$r = visit('keyword=mug&type=12');
+check('a theme filter stays on the results', $r['redirect'] === '' && $r['rows'] === 6);
+$r = visit('keyword=wedding&type=12');
+check('also when a category matches', $r['redirect'] === '' && $r['rows'] === 6);
+$r = visit('keyword=mug&sm_rd_kw=cup');
+check('a redirect to a search page cannot loop', $r['redirect'] === '' && $r['rows'] === 6);
+$r = visit('keyword=shirt');
+check('other searches are not looked up', $r['redirect'] === '' && $GLOBALS['lookups'] === []);
+$r = visit('keyword=wedding');
+check('a rule beats the category match', $r['redirect'] === 'https://shop.test/weddings-sale?sm_rd_kw=wedding'
+    && $GLOBALS['lookups'] === [['resolve_redirect', ['q' => 'wedding']]]);
+$r = visit('keyword=hen party');
+check('no rule: the category match still works', $r['redirect'] === 'https://shop.test/category?sm_rd_kw=hen+party');
+$GLOBALS['mode'] = 'shadow';
+$r = visit('keyword=mug', ['native' => 9]);
+check('shadow: rules do not move shoppers', $r['redirect'] === '' && $r['rows'] === 7);
+$r = visit('keyword=wedding');
+check('shadow: rules are not looked up', $r['redirect'] === 'https://shop.test/category?sm_rd_kw=wedding' && $GLOBALS['lookups'] === []);
+$GLOBALS['mode'] = 'enforce';
+$GLOBALS['enhanced_native'] = 0;
 
 echo "Nothing to show\n";
 resetCache();
