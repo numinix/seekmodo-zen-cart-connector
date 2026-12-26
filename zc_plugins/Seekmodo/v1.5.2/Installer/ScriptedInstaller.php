@@ -84,7 +84,7 @@ class ScriptedInstaller extends ScriptedInstallBase
         $this->addConfigurationKeyCompat('NUMINIX_SEEKMODO_AUTO_PROMOTE', [
             'configuration_title' => 'Seekmodo: Auto-Promote',
             'configuration_value' => 'true',
-            'configuration_description' => 'Master switch for the auto-promotion state machine, which only runs when MODE=active. <b>true</b> (default) = connector advances bootstrap → shadow → enforce based on observed gateway health, and auto-demotes back to shadow on sustained failures. <b>false</b> = freeze the FSM at its current state (useful while debugging a flaky gateway).',
+            'configuration_description' => 'Master switch for the auto-promotion state machine, which only runs when MODE=active. <b>true</b> (default) = connector advances from bootstrap to shadow to enforce based on observed gateway health, and auto-demotes back to shadow on sustained failures. <b>false</b> = freeze the FSM at its current state (useful while debugging a flaky gateway).',
             'configuration_group_id' => $groupId,
             'sort_order' => 110,
             'set_function' => 'zen_cfg_select_option(array(\'true\', \'false\'),',
@@ -926,7 +926,7 @@ class ScriptedInstaller extends ScriptedInstallBase
         $db->Execute(
             "UPDATE " . TABLE_CONFIGURATION
             . " SET configuration_value = 'false',"
-            . " configuration_description = 'Hidden by default — use Tools → Connect to Seekmodo for guided local settings.'"
+            . " configuration_description = 'Hidden by default — use Tools > Connect to Seekmodo for guided local settings.'"
             . " WHERE configuration_key = 'CONFIGURATION_GROUP_VISIBLE_{$groupId}'"
             . " AND configuration_value <> 'false'"
         );
@@ -970,14 +970,14 @@ class ScriptedInstaller extends ScriptedInstallBase
         $db->Execute(
             "INSERT INTO " . TABLE_CONFIGURATION_GROUP . " (configuration_group_title, configuration_group_description, sort_order, visible)"
             . " VALUES ('" . zen_db_input(self::GROUP_TITLE) . "',"
-            . " 'Local runtime settings for the Seekmodo Search connector. Use Tools → Connect to Seekmodo for guided configuration; this group is hidden from the Zen Cart admin by default.',"
+            . " 'Local runtime settings for the Seekmodo Search connector. Use Tools > Connect to Seekmodo for guided configuration; this group is hidden from the Zen Cart admin by default.',"
             . " {$newSort}, 1)"
         );
         $newId = (int)$db->Insert_ID();
         $db->Execute(
             "INSERT INTO " . TABLE_CONFIGURATION . " (configuration_title, configuration_key, configuration_value, configuration_description, configuration_group_id, sort_order, set_function, date_added)"
             . " VALUES ('Display configuration group {$newId}?', 'CONFIGURATION_GROUP_VISIBLE_{$newId}', 'false',"
-            . " 'Hidden by default — use Tools → Connect to Seekmodo for guided local settings.', 6, 1,"
+            . " 'Hidden by default — use Tools > Connect to Seekmodo for guided local settings.', 6, 1,"
             . " 'zen_cfg_select_option(array(\\'true\\', \\'false\\'),', NOW())"
         );
         return $newId;

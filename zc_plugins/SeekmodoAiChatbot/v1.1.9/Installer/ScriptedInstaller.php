@@ -112,7 +112,7 @@ class ScriptedInstaller extends ScriptedInstallBase
         'SEEKMODO_AI_CHATBOT_WIDGET_ICON' => [
             'title' => 'Chatbot: Widget Agent Icon',
             'value' => '',
-            'description' => 'Image shown next to bot and agent replies in the chat widget. Upload via Tools → Seekmodo AI Chatbot settings. Stores a catalog-relative path or absolute URL.',
+            'description' => 'Image shown next to bot and agent replies in the chat widget. Upload via Tools > Seekmodo AI Chatbot settings. Stores a catalog-relative path or absolute URL.',
             'sort' => 73,
         ],
         'SEEKMODO_AI_CHATBOT_MAX_TOOL_ROUNDS' => [
@@ -136,7 +136,7 @@ class ScriptedInstaller extends ScriptedInstallBase
         'SEEKMODO_AI_CHATBOT_SUPPORT_EMAIL' => [
             'title' => 'Chatbot: Support Email',
             'value' => '',
-            'description' => 'Inbox that receives chatbot support tickets. Prefer configuring Tools → Support Ticket Mail (kept in sync with the mailbox address).',
+            'description' => 'Inbox that receives chatbot support tickets. Prefer configuring Tools > Support Ticket Mail (kept in sync with the mailbox address).',
             'sort' => 105,
         ],
         'SEEKMODO_AI_CHATBOT_MAIL_ENABLED' => [
@@ -243,13 +243,13 @@ class ScriptedInstaller extends ScriptedInstallBase
         'SEEKMODO_AI_CHATBOT_SEEKMODO_TENANT_HOST_MAP' => [
             'title' => 'Chatbot: Seekmodo Tenant Host Map (JSON)',
             'value' => '',
-            'description' => 'Optional JSON map of tenant_id → hostname when one install serves multiple Seekmodo tenants. Leave empty for single-tenant stores.',
+            'description' => 'Optional JSON map of tenant_id to hostname when one install serves multiple Seekmodo tenants. Leave empty for single-tenant stores.',
             'sort' => 150,
         ],
         'SEEKMODO_AI_CHATBOT_POST_CHAT_ANALYSIS_ENABLED' => [
             'title' => 'Post-Chat Analysis: Enabled',
             'value' => 'false',
-            'description' => 'Analyze resolved/idle chats with an LLM pass and propose typed improvement drafts for admin review (Tools → Chatbot Improvements, added by the Numinix MCP plugin). Never applies anything automatically.',
+            'description' => 'Analyze resolved/idle chats with an LLM pass and propose typed improvement drafts for admin review (Tools > Chatbot Improvements, added by the Numinix MCP plugin). Never applies anything automatically.',
             'sort' => 160,
             'set_function' => "zen_cfg_select_option(array('true', 'false'),",
         ],

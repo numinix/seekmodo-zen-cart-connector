@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+## v1.5.2 — 2026-12-26
+
+Bundles **Seekmodo AI Chatbot v1.1.9**.
+
+### Fixed
+
+- **A first install no longer stops on older databases.** On a store whose settings tables are latin1 and whose MySQL runs in strict mode, installing stopped with MySQL error 1366, because some setting descriptions held an arrow character that latin1 cannot store. Both plugins now write only characters those tables can hold. Stores that already run Seekmodo are not affected.
+
 ## v1.5.1 — 2026-12-26
 
 Bundles **Seekmodo AI Chatbot v1.1.8**.
