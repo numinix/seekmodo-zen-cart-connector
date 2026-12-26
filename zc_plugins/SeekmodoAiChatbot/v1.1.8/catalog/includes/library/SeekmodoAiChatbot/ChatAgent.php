@@ -1663,8 +1663,8 @@ final class ChatAgent
             case 'seekmodo_product_search':
                 $query = (string) ($arguments['query'] ?? '');
                 $limit = isset($arguments['limit']) ? (int) $arguments['limit'] : 8;
-                $filterBy = !empty($arguments['photo_upload_only']) ? 'supports_photo_upload:=true' : null;
-                $seekmodo = $this->seekmodoSearch->search($query, $limit, $filterBy);
+                $photoUploadOnly = !empty($arguments['photo_upload_only']);
+                $seekmodo = $this->seekmodoSearch->search($query, $limit, $photoUploadOnly);
                 $seekmodoCategories = [];
                 if (!empty($seekmodo['categories']) && is_array($seekmodo['categories'])) {
                     $seekmodoCategories = $seekmodo['categories'];
@@ -1678,7 +1678,7 @@ final class ChatAgent
                 }
                 // The store's own search matches names only. Without a name it
                 // lists the newest products, and it cannot filter on uploads.
-                if (trim($query) === '' || $filterBy !== null) {
+                if (trim($query) === '' || $photoUploadOnly) {
                     return $seekmodo;
                 }
                 // Hard fallback when Seekmodo is unavailable or the paired
@@ -3954,7 +3954,7 @@ final class ChatAgent
 {$storeContextBlock}
 Answering:
 - Use only what this store publishes: the website passages at the end of these instructions, Store context, and tool results. Store context is a short summary, so the store may offer things it does not mention.
-- Read the website passages first. When one answers the question, give the facts it states (names, prices, timelines, conditions) and link its page. Ignore passages about something else.
+- Read the website passages first. When one answers the question, give the facts it states (names, prices, timelines, conditions) and link its page, using the passage's own title as the link text. Ignore passages about something else.
 - When no passage answers it, call kb_search with other words, and seekmodo_product_search when it could be something this store sells. If you still have no answer, say you could not find it on this site and give the contact link.
 - Say this store does not offer, sell or support something only when a passage or tool result says so. An empty search means only that you did not find it.
 - Answer first. Ask at most one question, and only when the answer depends on it.

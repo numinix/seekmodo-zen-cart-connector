@@ -28,12 +28,11 @@ final class SeekmodoProductSearch
      *   hint?: string
      * }
      */
-    public function search(string $query, int $limit = 8, ?string $filterBy = null): array
+    public function search(string $query, int $limit = 8, bool $photoUploadOnly = false): array
     {
         $query = trim($query);
-        $filterBy = $filterBy !== null ? trim($filterBy) : null;
         if ($query === '') {
-            if ($filterBy === null || $filterBy === '') {
+            if (!$photoUploadOnly) {
                 return ['available' => true, 'error' => 'query is required'];
             }
             // Facet-only browse (e.g. "which products allow photo uploads")
@@ -55,8 +54,8 @@ final class SeekmodoProductSearch
             'ip' => $this->shopperIp(),
             'referer' => $this->privacyReferer((string) ($_SERVER['HTTP_REFERER'] ?? '')),
         ];
-        if ($filterBy !== null && $filterBy !== '') {
-            $params['filter_by'] = $filterBy;
+        if ($photoUploadOnly) {
+            $params['filter_by'] = 'supports_photo_upload:=true';
         }
 
         $response = $this->searchViaConnector($params);
@@ -102,7 +101,8 @@ final class SeekmodoProductSearch
                 continue;
             }
             $doc = $hit['document'] ?? $hit;
-            if (!is_array($doc)) {
+            // The gateway ignores a filter on a field the store's index does not have.
+            if (!is_array($doc) || ($photoUploadOnly && empty($doc['supports_photo_upload']))) {
                 continue;
             }
             $normalized = $this->normalizeDocument($doc);
@@ -118,7 +118,7 @@ final class SeekmodoProductSearch
             ? []
             : $this->resolveCategories($query, min(5, $limit));
 
-        $found = (int) ($response['results']['found'] ?? count($products));
+        $found = $products === [] ? 0 : (int) ($response['results']['found'] ?? count($products));
         $result = [
             'available' => true,
             'source' => $source,

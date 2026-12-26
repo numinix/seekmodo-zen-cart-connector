@@ -36,6 +36,12 @@ if ($_SERVER['REQUEST_URI'] === '/v1/policy.search') {
     ]]);
     return;
 }
+if ($_SERVER['REQUEST_URI'] === '/v1/search' && $body['q'] === '*') {
+    // A store whose index has no photo field: the gateway drops the filter and returns everything.
+    $docs = [['id' => '3', 'name' => 'Site Security'], ['id' => '4', 'name' => 'Photo Mug', 'supports_photo_upload' => true]];
+    echo json_encode(['results' => ['found' => 2, 'hits' => array_map(static fn(array $doc): array => ['document' => $doc], is_file(__DIR__ . '/photo-store') ? $docs : [$docs[0]])]]);
+    return;
+}
 if (($body['params']['name'] ?? '') === 'product.search') {
     // Like the real tool: only a name filters, and without one the newest products come back.
     $name = $body['params']['arguments']['name'] ?? '';
@@ -120,6 +126,9 @@ skCheck(array_column($found, 'products_id') === [1] && (float) $found[0]['price'
 skCheck(($found[0]['currency'] ?? '') === 'CAD', 'a price without a currency is in the store\'s own currency');
 $found = skCall(skAgent($store, $port), 'executeTool', ['seekmodo_product_search', ['photo_upload_only' => true]])['products'] ?? [];
 skCheck($found === [], 'products without photo upload are not offered as products with it');
+touch($store . '/photo-store');
+$found = skCall(skAgent($store, $port), 'executeTool', ['seekmodo_product_search', ['photo_upload_only' => true]])['products'] ?? [];
+skCheck(array_column($found, 'name') === ['Photo Mug'], 'a store with photo products gets only those');
 
 proc_terminate($server);
 proc_close($server);
