@@ -168,7 +168,7 @@ $initialInstalled = [
 $candidates = \Numinix\Seekmodo\PluginActivator::dueCandidates($initialInstalled, $pluginsRoot);
 activationCheck(count($candidates) === 2, 'stale connector and chatbot are both detected as activation candidates');
 activationCheck(($candidates[0]['plugin'] ?? '') === 'Seekmodo' && ($candidates[0]['version'] ?? '') === 'v1.5.0', 'connector activation is first and targets v1.5.0');
-activationCheck(($candidates[1]['plugin'] ?? '') === 'SeekmodoAiChatbot' && ($candidates[1]['version'] ?? '') === 'v1.1.7', 'bundled chatbot activation targets v1.1.7');
+activationCheck(($candidates[1]['plugin'] ?? '') === 'SeekmodoAiChatbot' && ($candidates[1]['version'] ?? '') === 'v1.1.8', 'bundled chatbot activation targets v1.1.8');
 activationCheck(
     \Numinix\Seekmodo\PluginActivator::dueCandidates(['Seekmodo' => ['version' => 'v1.5.0']], $pluginsRoot) === [],
     'an already-current connector is not reactivated'
@@ -199,8 +199,8 @@ $afterConnector = [
 $calls = [];
 $second = \Numinix\Seekmodo\PluginActivator::activateDuePlugins($db, $afterConnector, $pluginsRoot, $runner);
 activationCheck(count($second) === 1 && ($second[0]['ok'] ?? null) === true, 'next request activates the bundled chatbot');
-activationCheck($calls === [['SeekmodoAiChatbot', 'v1.1.7', 'v1.1.3']], 'chatbot activation receives its own version pair');
-activationCheck($db->activeVersions['SeekmodoAiChatbot'] === 'v1.1.7', 'successful activation moves chatbot plugin_control');
+activationCheck($calls === [['SeekmodoAiChatbot', 'v1.1.8', 'v1.1.3']], 'chatbot activation receives its own version pair');
+activationCheck($db->activeVersions['SeekmodoAiChatbot'] === 'v1.1.8', 'successful activation moves chatbot plugin_control');
 
 $lockyDb = new ActivationFakeDb(['Seekmodo' => 'v1.3.117']);
 $lockyDb->lockValue = 0;

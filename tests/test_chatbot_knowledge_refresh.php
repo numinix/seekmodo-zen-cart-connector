@@ -24,7 +24,7 @@ function krCheck(bool $ok, string $label): void
     echo "FAIL: {$label}\n";
 }
 
-$root = dirname(__DIR__) . '/zc_plugins/SeekmodoAiChatbot/v1.1.7';
+$root = dirname(__DIR__) . '/zc_plugins/SeekmodoAiChatbot/v1.1.8';
 
 define('IS_ADMIN_FLAG', true);
 define('HTTP_CATALOG_SERVER', 'http://shop.example');

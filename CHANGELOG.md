@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Changed
+
+- **The chatbot answers from the store's own website (chatbot v1.1.8).** Each shopper message brings the matching pages to the assistant, and its built-in rules fit any kind of shop. Upgrading replaces the old default Additional Prompt Rules unless the merchant edited them. See the chatbot's changelog.
+
 ## v1.5.0 — 2026-12-25
 
 Bundles **Seekmodo AI Chatbot v1.1.7**.
