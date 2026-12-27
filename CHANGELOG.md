@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+## v1.6.0 — 2026-12-27
+
+Bundles **Seekmodo AI Chatbot v1.1.11**.
+
+### Added
+
+- **Vehicle search for parts stores.** Shoppers pick a year, make and model, and suggestions and search results show only the parts that fit, plus parts that fit every vehicle. They can remove the vehicle or search all products at any time. Switch it on under Vehicle Fitment on the Connect to Seekmodo page. The picker appears once your product-to-vehicle list is loaded in Seekmodo.
+- **VIN lookup.** Shoppers can enter a VIN instead. It is off by default, because the VIN is sent to NHTSA, the US vehicle safety agency, to find the year, make and model.
+
+### Changed
+
+- **Search results pages load faster.** The store now asks Seekmodo only for the product details it uses, compressed, and keeps one connection open while a page loads. The gain is largest for searches that match more than 250 products. Results and their order are unchanged.
+- **Shadow mode no longer slows down long results.** A search that matched more than 250 products waited for every page, although only the first one is compared.
+- **The Vehicle Fitment page shows real counts.** It always showed 0 products with fitment. It now counts them in the store, with the number of vehicles.
+
 ## v1.5.4 — 2026-12-27
 
 Bundles **Seekmodo AI Chatbot v1.1.11**.

@@ -112,7 +112,7 @@ jobs:
               php -l "$file" || true
               failures=$((failures + 1))
             fi
-          done < <(git ls-files 'zc_plugins/Seekmodo/v1.5.4/*.php' 'zc_plugins/SeekmodoAiChatbot/v1.1.11/*.php')
+          done < <(git ls-files 'zc_plugins/Seekmodo/v1.6.0/*.php' 'zc_plugins/SeekmodoAiChatbot/v1.1.11/*.php')
           echo "linted=$count failures=$failures"
           test "$count" -gt 0
           test "$failures" -eq 0
@@ -142,7 +142,7 @@ jobs:
         with:
           php-version: "8.2"
           coverage: none
-          extensions: curl, mbstring
+          extensions: curl, mbstring, pdo_sqlite
       - name: Run trust-boundary and endpoint hardening regressions
         run: |
           php tests/test_plugin_library_trust_boundary.php
@@ -181,6 +181,7 @@ jobs:
           php tests/test_chatbot_admin_language_loading.php
           php tests/test_release_manifest.php
           php tests/test_admin_portal_base.php
+          php tests/test_vehicle_fitment.php
       - name: Run release packaging invariants
         run: python3 tests/test_build_release_packaging.py
 
