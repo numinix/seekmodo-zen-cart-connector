@@ -241,4 +241,27 @@ foreach (['short', '1FTFW1ET5DFC10I12', ''] as $vin) {
 }
 check($before, count($calls), 'an invalid VIN is not looked up');
 
+// Suggestions are off here, as they always are on the command line. The picker
+// must still show, or a remembered vehicle would filter with no way to remove it.
+class base
+{
+    public function attach(...$args): void
+    {
+    }
+}
+function numinix_seekmodo_endpoint_url(string $endpoint): string
+{
+    return '/index.php?seekmodo_endpoint=' . $endpoint;
+}
+require dirname($functions) . '/classes/observers/NuminixSeekmodoSuggestObserver.php';
+$head = static function (): string {
+    $page = null;
+    ob_start();
+    (new NuminixSeekmodoSuggestObserver())->update($page, 'NOTIFY_HTML_HEAD_END');
+    return (string) ob_get_clean();
+};
+check(true, str_contains($head(), 'Remove vehicle'), 'suggestions off: picker shown');
+$fitment = ['enabled' => false];
+check('', $head(), 'suggestions and fitment off: nothing printed');
+
 echo "PASS vehicle fitment ($count checks)\n";

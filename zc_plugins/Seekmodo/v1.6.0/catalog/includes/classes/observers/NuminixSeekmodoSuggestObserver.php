@@ -117,15 +117,17 @@ final class NuminixSeekmodoSuggestObserver extends base
             return $this->cachedHeadHtml;
         }
         $this->cachedHeadComputed = true;
+        // The picker does not depend on suggestions being on.
+        $this->cachedHeadHtml = $this->buildVehiclePickerHtml();
 
         if (!$this->isActive()) {
-            return $this->cachedHeadHtml; // empty
+            return $this->cachedHeadHtml;
         }
 
         $useLegacy = $this->useLegacy();
         $bundleSrc = $this->bundleSrc($useLegacy);
         if ($bundleSrc === '') {
-            return $this->cachedHeadHtml; // empty
+            return $this->cachedHeadHtml;
         }
 
         $out = "\n";
@@ -179,8 +181,7 @@ final class NuminixSeekmodoSuggestObserver extends base
         }
 
         $out .= $this->buildUiConfigHeadHtml();
-        $out .= $this->buildVehiclePickerHtml();
-        $this->cachedHeadHtml = $out;
+        $this->cachedHeadHtml = $out . $this->cachedHeadHtml;
 
         return $this->cachedHeadHtml;
     }
