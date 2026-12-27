@@ -929,23 +929,27 @@ class ChatbotWidgetObserver extends base
         }
 
         function formatMessage(text) {
-            let html = escapeHtml(text);
-            html = html.replace(/!\[([^\]]*)\]\((https?:\/\/[^)\s]+)\)/g, function (_, alt, url) {
-                const href = safeUrl(url);
-                if (!href) return _;
-                return '<a class="chatbot-image-link" href="' + href + '" target="_blank" rel="noopener noreferrer">'
-                    + '<img class="chatbot-product-image" src="' + href + '" alt="' + alt + '" loading="lazy">'
-                    + '</a>';
+            const attachments = [];
+            // \u001f delimits placeholders below, so it must not come from the message.
+            const prepared = String(text).replace(/\u001f/g, '').replace(/!\[([^\[\]]*)\]\((https?:\/\/[^)\s]+)\)|\[([^\[\]]+)\]\((https?:\/\/[^)\s]+)\)/g, function (match, alt, imageUrl, label, linkUrl) {
+                const href = escapeHtml(safeUrl(imageUrl || linkUrl));
+                if (!href) return match;
+                attachments.push(imageUrl
+                    ? '<a class="chatbot-image-link" href="' + href + '" target="_blank" rel="noopener noreferrer">'
+                        + '<img class="chatbot-product-image" src="' + href + '" alt="' + escapeHtml(alt) + '" loading="lazy">'
+                        + '</a>'
+                    : '<a href="' + href + '" target="_blank" rel="noopener noreferrer">'
+                        + escapeHtml(label).replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>') + '</a>');
+                return '\u001f' + (attachments.length - 1) + '\u001f';
             });
-            html = html.replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, function (_, label, url) {
-                const href = safeUrl(url);
-                if (!href) return _;
-                return '<a href="' + href + '" target="_blank" rel="noopener noreferrer">' + label + '</a>';
-            });
+            let html = escapeHtml(prepared);
             html = html.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
             html = html.replace(/(^|<br>|\n)(\d+)\.\s+/g, '$1<span class="chatbot-product-num">$2.</span> ');
             html = html.replace(/\n{2,}/g, '</p><p class="chatbot-gap">');
             html = html.replace(/\n/g, '<br>');
+            html = html.replace(/\u001f(\d+)\u001f/g, function (_, index) {
+                return attachments[index] || '';
+            });
             return '<p>' + html + '</p>';
         }
 
