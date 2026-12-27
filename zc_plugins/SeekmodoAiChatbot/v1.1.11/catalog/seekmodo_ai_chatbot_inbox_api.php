@@ -167,14 +167,12 @@ if (!is_array($payload)) {
 }
 
 $libBase = null;
-$candidates = [];
+$candidates = [__DIR__ . '/includes/library/SeekmodoAiChatbot'];
 if (defined('DIR_FS_CATALOG') && is_string(DIR_FS_CATALOG) && DIR_FS_CATALOG !== '') {
-    $candidates = array_merge(
-        $candidates,
-        glob(rtrim(str_replace('\\', '/', DIR_FS_CATALOG), '/') . '/zc_plugins/SeekmodoAiChatbot/v*/catalog/includes/library/SeekmodoAiChatbot') ?: []
-    );
+    $installed = glob(rtrim(str_replace('\\', '/', DIR_FS_CATALOG), '/') . '/zc_plugins/SeekmodoAiChatbot/v*/catalog/includes/library/SeekmodoAiChatbot') ?: [];
+    rsort($installed, SORT_NATURAL);
+    $candidates = array_merge($candidates, $installed);
 }
-$candidates[] = __DIR__ . '/includes/library/SeekmodoAiChatbot';
 $candidates[] = __DIR__ . '/../includes/library/SeekmodoAiChatbot';
 foreach ($candidates as $dir) {
     if (is_dir($dir) && is_file($dir . '/TicketInboxService.php')) {
