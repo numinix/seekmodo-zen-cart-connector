@@ -66,7 +66,7 @@ sections:
         level: 3
         text: Privacy and data processing
       - type: paragraph
-        text: "The plugin's purpose is to connect the store to Seekmodo. Product catalog data and shopper search queries are sent to the configured Seekmodo tenant so the service can answer and improve search. When the chatbot's store knowledge is active, Seekmodo also reads the public pages in the store's sitemap each night, so the chat can answer from them. Telemetry uses tenant-scoped pseudonymous session/IP tokens and coarse browser classes rather than raw IP addresses, raw browser strings, or PHP session ids. Purchase analytics can include order and line-total values required for conversion measurement. The storefront chat widget displays a notice before a shopper sends chat content to the merchant-configured AI/provider and support systems. Merchants should disclose these processors in their store privacy policy."
+        text: "The plugin's purpose is to connect the store to Seekmodo. Product catalog data and shopper search queries are sent to the configured Seekmodo tenant so the service can answer and improve search. When the chatbot's store knowledge is active, Seekmodo also reads the public pages in the store's sitemap each night, so the chat can answer from them. Telemetry uses tenant-scoped pseudonymous session/IP tokens and coarse browser classes rather than raw IP addresses, raw browser strings, or PHP session ids. If you switch on VIN lookup, a VIN that a shopper enters is sent from your server to NHTSA, the US vehicle safety agency, and the answer is cached for a day. The chosen vehicle is kept in a cookie on the shopper's device for 180 days. Purchase analytics can include order and line-total values required for conversion measurement. The storefront chat widget displays a notice before a shopper sends chat content to the merchant-configured AI/provider and support systems. Merchants should disclose these processors in their store privacy policy."
       - type: paragraph
         text: "A shopper-initiated forget-me request sends the current pseudonymous identities plus the legacy numeric customer identity needed to erase data written by pre-v1.3.115 releases. Ordinary search and click telemetry does not send the raw numeric customer id."
 
@@ -130,6 +130,27 @@ sections:
           - "Open <strong>Tools → Connect to Seekmodo → Installation Setup</strong> and confirm the encapsulated endpoint checks are green."
           - "Open <strong>Indexing &amp; Sync</strong> and confirm a catalog push has started or completed. If needed, use the local <strong>Run Full Reindex</strong> action."
           - "If chat is enabled, open the storefront widget, confirm the privacy notice is visible before the first message, and send a test message."
+
+  vehicle_fitment:
+    title: Vehicle fitment
+    nav_label: Vehicle fitment
+    blocks:
+      - type: paragraph
+        text: "For stores that sell vehicle parts. Shoppers choose a year, make and model, and suggestions and search results then show only the parts that fit, plus parts marked as fitting every vehicle. It needs a paired store with Seekmodo search active; in shadow mode the picker stays hidden."
+      - type: steps
+        steps:
+          - title: Send us your fitment list
+            body: "Email support@seekmodo.com a list that maps your product IDs or SKUs to year, make and model. We load it into your Seekmodo account."
+          - title: Switch it on
+            body: "In Zen Cart admin, open <strong>Tools → Connect to Seekmodo → Vehicle Fitment</strong>, switch on the picker, and choose where it appears. For <strong>Custom</strong>, add <code>&lt;div data-seekmodo-vehicle-picker&gt;&lt;/div&gt;</code> to your template."
+          - title: Upload the catalog once
+            body: "Run a full catalog push, so every product is uploaded with its vehicles. Later changes to the list are picked up by the delta indexer cron. After a very large change, the next full push finishes the job."
+          - title: Check it
+            body: "Choose a vehicle on the storefront and search. Only parts that fit should appear, and <strong>Search all products instead</strong> should bring the rest back."
+      - type: paragraph
+        text: "<strong>VIN lookup</strong> is a separate switch and is off by default. The VIN is sent from your server to NHTSA's free public service, which covers vehicles sold in the United States. If you switch it on, mention it in your store privacy policy."
+      - type: paragraph
+        text: "Parts that are not on your fitment list do not appear while a vehicle is chosen. If Seekmodo cannot be reached, the store lists all products and tells the shopper that the fit could not be checked."
 
   configuration:
     title: Configuration

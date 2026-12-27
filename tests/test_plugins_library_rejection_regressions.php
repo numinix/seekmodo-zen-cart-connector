@@ -22,7 +22,7 @@ function rejectionCheck(bool $ok, string $label): void
     echo "FAIL: {$label}\n";
 }
 
-$connectorRoot = 'zc_plugins/Seekmodo/v1.5.4';
+$connectorRoot = 'zc_plugins/Seekmodo/v1.6.0';
 $chatbotRoot = 'zc_plugins/SeekmodoAiChatbot/v1.1.11';
 
 // 1. Zen Cart 2.2.3 types queryFactoryResult::$resource as mysqli_result|bool.
@@ -232,9 +232,9 @@ $releaseDate = '';
 if (preg_match('/^## v1\.5\.4 — (\d{4}-\d{2}-\d{2})\r?$/m', $topChangelog, $dateMatch) === 1) {
     $releaseDate = $dateMatch[1];
 }
-rejectionCheck($releaseDate !== '', 'top-level changelog carries a dated v1.5.4 release entry');
-rejectionCheck($releaseDate !== '' && strpos($versionedChangelog, '## v1.5.4 — ' . $releaseDate) !== false, 'versioned connector changelog uses the top-level v1.5.4 release date');
-rejectionCheck($releaseDate !== '' && strpos($connectorManifest, 'v1.5.4 (' . $releaseDate . '):') !== false, 'connector manifest uses the top-level v1.5.4 release date');
+rejectionCheck($releaseDate !== '', 'top-level changelog carries a dated v1.6.0 release entry');
+rejectionCheck($releaseDate !== '' && strpos($versionedChangelog, '## v1.6.0 — ' . $releaseDate) !== false, 'versioned connector changelog uses the top-level v1.6.0 release date');
+rejectionCheck($releaseDate !== '' && strpos($connectorManifest, 'v1.6.0 (' . $releaseDate . '):') !== false, 'connector manifest uses the top-level v1.6.0 release date');
 // A chatbot version still listed under Unreleased has no date yet.
 $chatbotDate = strpos((string) strstr($topChangelog, "\n## v", true), 'chatbot v1.1.11') !== false ? 'unreleased' : $releaseDate;
 rejectionCheck($chatbotDate !== '' && strpos($chatbotChangelog, '## v1.1.11 — ' . $chatbotDate) !== false, 'bundled chatbot changelog uses the connector release date, or unreleased');
