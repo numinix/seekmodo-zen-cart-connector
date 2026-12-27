@@ -1,5 +1,9 @@
 # Seekmodo AI Chatbot for Zen Cart — changelog
 
+## v1.1.10 — 2026-12-27
+
+- Security fix. Update as soon as you can.
+
 ## v1.1.9 — 2026-12-26
 
 - Fixed: installing no longer stops with MySQL error 1366 on a store whose settings tables are latin1 and whose MySQL runs in strict mode. Some setting descriptions held an arrow character that latin1 cannot store.

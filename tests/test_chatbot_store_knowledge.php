@@ -20,7 +20,7 @@ function skCheck(bool $ok, string $label): void
 }
 
 $plugins = dirname(__DIR__) . '/zc_plugins/SeekmodoAiChatbot';
-$root = $plugins . '/v1.1.9';
+$root = $plugins . '/v1.1.10';
 $store = sys_get_temp_dir() . '/seekmodo-store-knowledge-' . bin2hex(random_bytes(6));
 mkdir($store . '/cache', 0777, true);
 

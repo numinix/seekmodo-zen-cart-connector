@@ -211,34 +211,28 @@
 
   /** Match storefront widget formatting: bold, links, product images. */
   function formatMessageMarkdown(text) {
-    var raw = text === null || text === undefined ? '' : String(text);
+    // \u001f delimits placeholders below, so it must not come from the message.
+    var raw = (text === null || text === undefined ? '' : String(text)).replace(/\u001f/g, '');
     var attachments = [];
-    function storeHtml(html) {
-      var token = '\u001f' + attachments.length + '\u001f';
-      attachments.push({ token: token, html: html });
-      return token;
-    }
 
-    var prepared = raw.replace(/!\[([^\]]*)\]\((https?:\/\/[^)\s]+)\)/g, function (match, alt, url) {
-      var href = safeMarkdownUrl(url);
+    var prepared = raw.replace(/!\[([^\[\]]*)\]\((https?:\/\/[^)\s]+)\)|\[([^\[\]]+)\]\((https?:\/\/[^)\s]+)\)/g, function (match, alt, imageUrl, label, linkUrl) {
+      var href = safeMarkdownUrl(imageUrl || linkUrl);
       if (!href) return match;
       var hrefHtml = escapeHtml(href);
-      return storeHtml('<a class="ogc-msg-image-link" href="' + hrefHtml + '" target="_blank" rel="noopener noreferrer">'
-        + '<img class="ogc-msg-product-image" src="' + hrefHtml + '" alt="' + escapeHtml(alt) + '" loading="lazy">'
-        + '</a>');
-    });
-    prepared = prepared.replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, function (match, label, url) {
-      var href = safeMarkdownUrl(url);
-      if (!href) return match;
-      return storeHtml('<a href="' + escapeHtml(href) + '" target="_blank" rel="noopener noreferrer">' + escapeHtml(label) + '</a>');
+      attachments.push(imageUrl
+        ? '<a class="ogc-msg-image-link" href="' + hrefHtml + '" target="_blank" rel="noopener noreferrer">'
+          + '<img class="ogc-msg-product-image" src="' + hrefHtml + '" alt="' + escapeHtml(alt) + '" loading="lazy">'
+          + '</a>'
+        : '<a href="' + hrefHtml + '" target="_blank" rel="noopener noreferrer">' + escapeHtml(label) + '</a>');
+      return '\u001f' + (attachments.length - 1) + '\u001f';
     });
 
     var html = escapeHtml(prepared);
     html = html.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
     html = html.replace(/\n{2,}/g, '</p><p class="ogc-msg-gap">');
     html = html.replace(/\n/g, '<br>');
-    attachments.forEach(function (attachment) {
-      html = html.split(attachment.token).join(attachment.html);
+    html = html.replace(/\u001f(\d+)\u001f/g, function (_, index) {
+      return attachments[index] || '';
     });
     return '<p class="ogc-msg-para">' + html + '</p>';
   }

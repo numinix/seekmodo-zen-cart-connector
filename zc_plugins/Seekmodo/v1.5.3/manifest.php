@@ -13,14 +13,14 @@
  * connector is off, unpaired, or the service cannot be reached.
  */
 return [
-    'pluginVersion' => 'v1.5.2',
+    'pluginVersion' => 'v1.5.3',
     'pluginName' => 'Seekmodo',
     'pluginDescription' => 'AI product search, typeahead, recommendations, vehicle fitment, Ask AI, and Shopper Chat for Zen Cart. Configurable from the Zen Cart admin with guided installation checks and one-click pairing via Admin &rarr; Tools &rarr; <b>Connect to Seekmodo</b>. Falls back to native Zen Cart search if the platform is unreachable.',
     'pluginAuthor' => 'Numinix',
     'pluginId' => 2441, // zen-cart.com downloads.php?do=file&id=2441
     'minZcVersion' => '2.1.0',
     'zcVersions' => ['v210', 'v211', 'v221', 'v222', 'v223'],
-    'changelog' => 'v1.5.2 (2026-12-26): A first install no longer stops on stores with older latin1 database tables. Bundles Seekmodo AI Chatbot v1.1.9.',
+    'changelog' => 'v1.5.3 (2026-12-27): Security fix in the bundled chatbot. Update as soon as you can. Bundles Seekmodo AI Chatbot v1.1.10.',
     'github_repo' => 'https://github.com/numinix/seekmodo-zen-cart-connector',
     'pluginGroups' => [],
 ];

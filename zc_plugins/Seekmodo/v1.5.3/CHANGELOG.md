@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+## v1.5.3 — 2026-12-27
+
+Bundles **Seekmodo AI Chatbot v1.1.10**.
+
+### Fixed
+
+- **Security fix in the bundled chatbot.** Every store that uses the chat should update as soon as it can. Search is unchanged.
+
 ## v1.5.2 — 2026-12-26
 
 Bundles **Seekmodo AI Chatbot v1.1.9**.
