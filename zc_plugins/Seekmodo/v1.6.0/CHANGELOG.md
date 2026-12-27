@@ -17,9 +17,13 @@ Bundles **Seekmodo AI Chatbot v1.1.12**.
 - **Shadow mode no longer slows down long results.** A search that matched more than 250 products waited for every page, although only the first one is compared.
 - **The Vehicle Fitment page shows real counts.** It always showed 0 products with fitment. It now counts them in the store, with the number of vehicles.
 
+## v1.5.5 — 2026-12-27
+
+Bundles **Seekmodo AI Chatbot v1.1.12**.
+
 ### Fixed
 
-- **Security fix in the bundled chatbot.** Every store that uses the chat should update as soon as it can.
+- **Security fix in the bundled chatbot.** Every store that uses the chat should update as soon as it can. Search is unchanged.
 
 ## v1.5.4 — 2026-12-27
 
