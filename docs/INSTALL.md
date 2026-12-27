@@ -131,7 +131,7 @@ it.
    Chatbot** from the same Plugin Manager list.
 
 After install, the row should read `Seekmodo v<latest> — Installed`
-(for example `Seekmodo v1.5.3 — Installed`).
+(for example `Seekmodo v1.5.4 — Installed`).
 
 > **Copying alone is not enough.** The plugin's storefront endpoints
 > are not active until you click **Install** (first time) or
@@ -236,7 +236,7 @@ secret without any copy-paste.
 
 1. In Zen Cart admin, go to **Tools → Connect to Seekmodo** (added by
    the plugin's `admin/numinix_seekmodo_connect.php` page).
-2. Click **Connect**. The page redirects you to
+2. Click **Pair with Seekmodo**. The page redirects you to
    `https://seekmodo.com/connect?install_token=...&callback=...` with
    a one-time token.
 3. Sign in to seekmodo.com (if you're not already), pick the tenant to

@@ -66,7 +66,7 @@ sections:
         level: 3
         text: Privacy and data processing
       - type: paragraph
-        text: "The plugin's purpose is to connect the store to Seekmodo. Product catalog data and shopper search queries are sent to the configured Seekmodo tenant so the service can answer and improve search. Telemetry uses tenant-scoped pseudonymous session/IP tokens and coarse browser classes rather than raw IP addresses, raw browser strings, or PHP session ids. Purchase analytics can include order and line-total values required for conversion measurement. The storefront chat widget displays a notice before a shopper sends chat content to the merchant-configured AI/provider and support systems. Merchants should disclose these processors in their store privacy policy."
+        text: "The plugin's purpose is to connect the store to Seekmodo. Product catalog data and shopper search queries are sent to the configured Seekmodo tenant so the service can answer and improve search. When the chatbot's store knowledge is active, Seekmodo also reads the public pages in the store's sitemap each night, so the chat can answer from them. Telemetry uses tenant-scoped pseudonymous session/IP tokens and coarse browser classes rather than raw IP addresses, raw browser strings, or PHP session ids. Purchase analytics can include order and line-total values required for conversion measurement. The storefront chat widget displays a notice before a shopper sends chat content to the merchant-configured AI/provider and support systems. Merchants should disclose these processors in their store privacy policy."
       - type: paragraph
         text: "A shopper-initiated forget-me request sends the current pseudonymous identities plus the legacy numeric customer identity needed to erase data written by pre-v1.3.115 releases. Ordinary search and click telemetry does not send the raw numeric customer id."
 
@@ -102,7 +102,7 @@ sections:
           - title: Install Seekmodo AI Chatbot (optional)
             body: "Find <strong>Seekmodo AI Chatbot</strong> and click <strong>Install</strong> if you plan to use shopper chat or ticket mail. It creates plugin-local tables and configuration only."
           - title: Confirm installation
-            body: "Plugin Manager should show Seekmodo {{VERSION}} and Seekmodo AI Chatbot v1.1.10 as installed. Open <strong>Tools → Connect to Seekmodo</strong> and confirm the installation checks are green."
+            body: "Plugin Manager should show Seekmodo {{VERSION}} and Seekmodo AI Chatbot v1.1.11 as installed. Open <strong>Tools → Connect to Seekmodo</strong> and confirm the installation checks are green."
       - type: heading
         level: 3
         text: Pair with Seekmodo
@@ -111,7 +111,7 @@ sections:
           - title: Open the local Connect page
             body: "In Zen Cart admin, open <strong>Tools → Connect to Seekmodo</strong>."
           - title: Start pairing
-            body: "Click <strong>Connect</strong>. The browser is redirected to seekmodo.com with a short-lived install token."
+            body: "Click <strong>Pair with Seekmodo</strong>. The browser is redirected to seekmodo.com with a short-lived install token."
           - title: Approve the tenant
             body: "Sign in, choose the tenant for this storefront, and approve the pairing. The explicit approval writes the tenant id and HMAC secret to Zen Cart and starts an initial catalog push. Pairing currently activates enforce mode so the service can be tested immediately; you can change the mode locally at any time."
           - title: Verify pairing
@@ -203,7 +203,7 @@ sections:
           - "Enable the widget only after pairing and configuring an LLM provider or hosted-chat entitlement."
           - "The widget displays a privacy notice before the shopper's first message."
           - "Chat transcripts are stored in the store database for merchant administration. Hosted mirror/analysis features are optional service behavior and are disabled or fail closed when the store is unpaired/unentitled."
-          - "Optional maintenance commands are plugin-local CLI scripts under <code>zc_plugins/SeekmodoAiChatbot/v1.1.10/tools/</code>; they refuse direct web execution."
+          - "Optional maintenance commands are plugin-local CLI scripts under <code>zc_plugins/SeekmodoAiChatbot/v1.1.11/tools/</code>; they refuse direct web execution."
 
   upgrade:
     title: Upgrade and uninstall
@@ -219,7 +219,7 @@ sections:
           - title: Copy the new version onto the store
             body: "Unzip the package and copy the new versioned directories into the store's <code>zc_plugins</code> directory, then open <strong>Modules → Plugin Manager</strong> and use the normal upgrade action for Seekmodo and then Seekmodo AI Chatbot when both are installed. Managed git/rsync deployments may instead explicitly enable <code>NUMINIX_SEEKMODO_AUTO_ACTIVATE</code>; then already-local versions are activated through the same scripted installer without any download or background self-update. The first v1.4.1 rollout still requires one manual Plugin Manager upgrade because older active versions do not contain the activator. Managed deploys must keep the currently active version tree alongside the new tree until activation completes."
           - title: Let legacy cleanup run
-            body: "Upgrades from pre-v1.3.115 remove marker-verified legacy endpoint copies, email-template copies, dashboard core edits, cron files, and .well-known artifacts created by old installers. Merchant-replaced or unknown files are left untouched."
+            body: "Upgrades from pre-v1.3.115 remove marker-verified legacy endpoint copies, email-template copies, dashboard core edits, cron files, and .well-known artifacts created by old installers. Merchant-replaced or unknown files are left untouched. Upgrading the chatbot from a version before v1.1.6 also clears the verified mark and customer link from existing chats, except tickets opened by email."
           - title: Review local settings and cron
             body: "Because endpoints are now encapsulated, review any custom cron or rewrite rules you created manually. Replace old catalog-root script paths with the plugin-local paths shown in the Usage section or use the signed Seekmodo index trigger."
       - type: heading

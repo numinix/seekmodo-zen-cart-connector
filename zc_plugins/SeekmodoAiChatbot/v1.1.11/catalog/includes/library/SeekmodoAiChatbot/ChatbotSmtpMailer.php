@@ -79,7 +79,18 @@ final class ChatbotSmtpMailer
             }
         }
 
+        // zen_mail() puts these values into the HTML email as they are, and uses
+        // the plain text when there is no HTML message.
         $html = (string) ($block['EMAIL_MESSAGE_HTML'] ?? '');
+        $block['EMAIL_MESSAGE_HTML'] = $html !== ''
+            ? self::withoutTemplateTags($html)
+            : nl2br(self::templateText($plainBody));
+        $block['EMAIL_TO_NAME'] = self::templateText($toName);
+        $block['EMAIL_TO_ADDRESS'] = self::templateText($toEmail);
+        $block['EMAIL_FROM_NAME'] = self::templateText($fromName);
+        $block['EMAIL_FROM_ADDRESS'] = self::templateText($fromEmail);
+        $block['EMAIL_SUBJECT'] = self::templateText($subject);
+
         $sent = zen_mail(
             $toName,
             $toEmail,
@@ -89,7 +100,7 @@ final class ChatbotSmtpMailer
             $fromEmail,
             $block,
             $module,
-            $html !== '' ? $html : '',
+            '',
             '',
             $replyToEmail
         );
@@ -97,6 +108,17 @@ final class ChatbotSmtpMailer
             return ['ok' => false, 'message_id' => '', 'error' => 'send_failed'];
         }
         return ['ok' => true, 'message_id' => $messageId];
+    }
+
+    private static function templateText(string $text): string
+    {
+        return self::withoutTemplateTags(htmlspecialchars($text, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'));
+    }
+
+    /** Core replaces $NAMES in the finished template, also inside message text. */
+    private static function withoutTemplateTags(string $html): string
+    {
+        return str_replace('$', '&#36;', $html);
     }
 
     public static function mintMessageId(int $chatId = 0): string
