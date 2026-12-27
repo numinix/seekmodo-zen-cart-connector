@@ -45,7 +45,7 @@ class BuildReleasePackagingTest(unittest.TestCase):
             ROOT
             / "zc_plugins"
             / "Seekmodo"
-            / "v1.5.3"
+            / "v1.5.4"
             / "catalog"
             / "includes"
             / "library"

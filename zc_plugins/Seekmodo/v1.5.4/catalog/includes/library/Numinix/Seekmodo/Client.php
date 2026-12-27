@@ -708,12 +708,16 @@ class Client
             }
         }
 
-        $ch = curl_init($url);
+        // Reused, so later calls in this request skip connecting again.
+        static $ch = null;
+        $ch = $ch ?: curl_init();
         if ($ch === false) {
             $this->breaker->record(self::circuitKey(), false, self::CIRCUIT_THRESHOLD, self::CIRCUIT_COOLDOWN_S);
             return null;
         }
         curl_setopt_array($ch, [
+            CURLOPT_URL => $url,
+            CURLOPT_ENCODING => '', // any compression this cURL supports
             CURLOPT_POST => true,
             CURLOPT_POSTFIELDS => $raw,
             CURLOPT_HTTPHEADER => $headers,
@@ -738,9 +742,6 @@ class Client
         $status = (int)curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
         $errNum = curl_errno($ch);
         $errStr = curl_error($ch);
-        if (PHP_VERSION_ID < 80000) { // curl_close() is a no-op since PHP 8.0 and deprecated in 8.5
-            curl_close($ch);
-        }
         $elapsedMs = (int)(microtime(true) * 1000) - $startMs;
 
         // Hard transport failures and 5xx count toward the breaker.

@@ -10,7 +10,7 @@ declare(strict_types=1);
  */
 $root = dirname(__DIR__) . '/zc_plugins';
 $files = [
-    'Seekmodo/v1.5.3/Installer/ScriptedInstaller.php',
+    'Seekmodo/v1.5.4/Installer/ScriptedInstaller.php',
     'SeekmodoAiChatbot/v1.1.10/Installer/ScriptedInstaller.php',
     // These two add missing settings rows when their admin page opens.
     'SeekmodoAiChatbot/v1.1.10/admin/seekmodo_ai_chatbot_settings.php',

@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+## v1.5.4 — 2026-12-27
+
+Bundles **Seekmodo AI Chatbot v1.1.10**.
+
+### Changed
+
+- **Search results pages load faster.** The store now asks Seekmodo only for the product details it uses, compressed, and keeps one connection open while a page loads. The gain is largest for searches that match more than 250 products. Results and their order are unchanged.
+- **Shadow mode no longer slows down long results.** A search that matched more than 250 products waited for every page, although only the first one is compared.
+
 ## v1.5.3 — 2026-12-27
 
 Bundles **Seekmodo AI Chatbot v1.1.10**.

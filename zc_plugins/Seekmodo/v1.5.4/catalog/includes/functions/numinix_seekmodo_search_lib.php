@@ -877,6 +877,9 @@ if (!function_exists('numinix_seekmodo_run_search')) {
         $pageSize = 250;
         $maxPages = 50;
         $payload['per_page'] = $pageSize;
+        // All that is read from a product below. Whole products made a
+        // 250-product answer hundreds of kilobytes.
+        $payload['hit_fields'] = 'id,products_id,name';
 
         $startMs = (int)(microtime(true) * 1000);
 
@@ -901,6 +904,11 @@ if (!function_exists('numinix_seekmodo_run_search')) {
             }
             if ($firstResp === null) {
                 $firstResp = $resp;
+                if ($mode === 'shadow') {
+                    // Only the first page is logged; do not keep the
+                    // shopper waiting for the others.
+                    break;
+                }
                 if ($mode === 'enforce') {
                     // The response names the configured fields. When the
                     // URL selects something else than was sent (first use,
