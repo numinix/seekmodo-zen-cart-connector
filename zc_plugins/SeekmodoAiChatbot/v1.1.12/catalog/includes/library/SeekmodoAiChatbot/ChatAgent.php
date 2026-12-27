@@ -1796,20 +1796,18 @@ final class ChatAgent
                             'orders_id' => $ordersId,
                             'customer_email' => $email,
                         ]);
-                        return [
-                            'ok' => true,
-                            'verify' => is_array($generic) ? $generic : [],
-                            'lines' => ['lines' => is_array($generic['products'] ?? null) ? $generic['products'] : []],
-                            'source' => 'order.get',
-                            'message' => 'Order loaded via generic MCP (store-specific order extensions not installed).',
-                        ];
+                        $own = $this->ownGenericOrder($generic);
+                        if ($own !== null) {
+                            return $own;
+                        }
                     } catch (ChatbotException $e2) {
-                        return [
-                            'ok' => false,
-                            'error' => 'order_not_found_for_account',
-                            'message' => 'Could not find that order on the logged-in account.',
-                        ];
+                        // Same answer as an order that belongs to someone else.
                     }
+                    return [
+                        'ok' => false,
+                        'error' => 'order_not_found_for_account',
+                        'message' => 'Could not find that order on the logged-in account.',
+                    ];
                 }
                 $safeLines = $lines;
                 if (isset($lines['lines']) && is_array($lines['lines'])) {
@@ -4165,6 +4163,47 @@ TXT;
             @file_put_contents($file, (string) json_encode($this->storeTopics), LOCK_EX);
         }
         return $this->storeTopics;
+    }
+
+    /**
+     * order.get returns any order in full, whoever placed it, so ownership is
+     * checked here and only what the shopper may see is passed on.
+     *
+     * @param array<string, mixed> $snapshot
+     * @return array<string, mixed>|null null when the order is not the shopper's
+     */
+    private function ownGenericOrder(array $snapshot): ?array
+    {
+        $order = is_array($snapshot['order'] ?? null) ? $snapshot['order'] : [];
+        $customersId = (int) ($order['customers_id'] ?? 0);
+        if ($customersId < 1 || $customersId !== $this->shopper['customers_id']) {
+            return null;
+        }
+        $pick = static function ($rows, array $fields): array {
+            $out = [];
+            foreach (is_array($rows) ? $rows : [] as $row) {
+                if (is_array($row)) {
+                    $out[] = array_intersect_key($row, array_flip($fields));
+                }
+            }
+            return $out;
+        };
+        $history = [];
+        foreach ($pick($snapshot['status_history'] ?? [], ['orders_status_id', 'date_added', 'customer_notified', 'comments']) as $row) {
+            // The store sent the shopper only the comments marked 1.
+            if ((int) ($row['customer_notified'] ?? 0) !== 1) {
+                unset($row['comments']);
+            }
+            unset($row['customer_notified']);
+            $history[] = $row;
+        }
+        return [
+            'ok' => true,
+            'verify' => $pick([$order], ['orders_id', 'orders_status', 'date_purchased', 'shipping_method', 'order_total', 'currency'])[0]
+                + ['status_history' => $history, 'owned_by_logged_in_customer' => true],
+            'lines' => ['lines' => $pick($snapshot['products'] ?? [], ['orders_products_id', 'products_id', 'products_name', 'products_model', 'products_quantity', 'final_price', 'attributes'])],
+            'source' => 'order.get',
+        ];
     }
 
     /**
