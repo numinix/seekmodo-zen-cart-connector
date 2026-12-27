@@ -11,10 +11,10 @@ declare(strict_types=1);
 $root = dirname(__DIR__) . '/zc_plugins';
 $files = [
     'Seekmodo/v1.6.0/Installer/ScriptedInstaller.php',
-    'SeekmodoAiChatbot/v1.1.11/Installer/ScriptedInstaller.php',
+    'SeekmodoAiChatbot/v1.1.12/Installer/ScriptedInstaller.php',
     // These two add missing settings rows when their admin page opens.
-    'SeekmodoAiChatbot/v1.1.11/admin/seekmodo_ai_chatbot_settings.php',
-    'SeekmodoAiChatbot/v1.1.11/admin/seekmodo_ai_chatbot_mail.php',
+    'SeekmodoAiChatbot/v1.1.12/admin/seekmodo_ai_chatbot_settings.php',
+    'SeekmodoAiChatbot/v1.1.12/admin/seekmodo_ai_chatbot_mail.php',
 ];
 $cp1252 = '/[^\x{00}-\x{7F}\x{A0}-\x{FF}\x{20AC}\x{201A}\x{0192}\x{201E}\x{2026}\x{2020}\x{2021}\x{02C6}\x{2030}\x{0160}\x{2039}\x{0152}\x{017D}'
     . '\x{2018}\x{2019}\x{201C}\x{201D}\x{2022}\x{2013}\x{2014}\x{02DC}\x{2122}\x{0161}\x{203A}\x{0153}\x{017E}\x{0178}]/u';

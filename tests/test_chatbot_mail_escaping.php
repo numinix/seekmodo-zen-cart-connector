@@ -4,7 +4,7 @@ declare(strict_types=1);
 // Chat text, names, and subjects must reach core's HTML email as text only,
 // and zen_mail() must get no attachment from the mailer.
 
-$library = dirname(__DIR__) . '/zc_plugins/SeekmodoAiChatbot/v1.1.11/catalog/includes/library/SeekmodoAiChatbot';
+$library = dirname(__DIR__) . '/zc_plugins/SeekmodoAiChatbot/v1.1.12/catalog/includes/library/SeekmodoAiChatbot';
 require_once $library . '/MailConfig.php';
 require_once $library . '/ChatbotSmtpMailer.php';
 require_once $library . '/TicketMail.php';
