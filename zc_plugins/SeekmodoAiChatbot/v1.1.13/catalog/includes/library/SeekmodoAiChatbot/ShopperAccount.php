@@ -22,19 +22,17 @@ final class ShopperAccount
         $customersId = (int) ($_SESSION['customer_id'] ?? 0);
         if ($customersId < 1
             || !empty($_SESSION['COWOA'])
+            || (defined('CHECKOUT_ONE_GUEST_CUSTOMER_ID') && $customersId === (int) CHECKOUT_ONE_GUEST_CUSTOMER_ID)
             || (function_exists('zen_in_guest_checkout') && zen_in_guest_checkout())
             || !isset($db) || !is_object($db) || !defined('TABLE_CUSTOMERS')
         ) {
             return null;
         }
         $row = $db->Execute(
-            'SELECT customers_email_address, customers_firstname, customers_lastname
-               FROM ' . TABLE_CUSTOMERS . '
-              WHERE customers_id = ' . $customersId . '
-              LIMIT 1'
+            'SELECT * FROM ' . TABLE_CUSTOMERS . ' WHERE customers_id = ' . $customersId . ' LIMIT 1'
         );
         $email = ($row && !$row->EOF) ? strtolower(trim((string) $row->fields['customers_email_address'])) : '';
-        if ($email === '') {
+        if ($email === '' || !empty($row->fields['COWOA_account'])) {
             return null;
         }
 
