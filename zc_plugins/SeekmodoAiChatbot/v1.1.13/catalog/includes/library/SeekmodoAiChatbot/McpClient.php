@@ -13,8 +13,8 @@ final class McpClient
     private int $timeout;
 
     /**
-     * Default 120s covers Customily re-export + stable CDN PDF waits on
-     * kip.order.engraving.update (15s was timing out mid-update).
+     * Default 120s covers store tools that rebuild a file while the shopper
+     * waits (15s was timing out mid-update).
      */
     public function __construct(string $endpointUrl, string $bearerToken, int $timeout = 120)
     {
@@ -32,6 +32,31 @@ final class McpClient
      */
     public function callTool(string $toolName, array $arguments = [], ?int $timeout = null): array
     {
+        return $this->parseResult($this->requestTool($toolName, $arguments, $timeout), $toolName);
+    }
+
+    /**
+     * Call a tool and return its answer, also when the answer is an error.
+     *
+     * @param array<string, mixed> $arguments
+     * @return array<string, mixed>
+     */
+    public function toolAnswer(string $toolName, array $arguments): array
+    {
+        $response = $this->requestTool($toolName, $arguments);
+        if (isset($response['error'])) {
+            return $this->parseResult($response, $toolName);
+        }
+        $content = self::content($response);
+        return empty($response['result']['isError']) ? $content : ['ok' => false] + $content;
+    }
+
+    /**
+     * @param array<string, mixed> $arguments
+     * @return array<string, mixed>
+     */
+    private function requestTool(string $toolName, array $arguments, ?int $timeout = null): array
+    {
         $payload = [
             'jsonrpc' => '2.0',
             'id' => 1,
@@ -42,8 +67,7 @@ final class McpClient
             ],
         ];
 
-        $response = $this->send($payload, $timeout ?? $this->timeout);
-        return $this->parseResult($response, $toolName);
+        return $this->send($payload, $timeout ?? $this->timeout);
     }
 
     /**
@@ -51,7 +75,7 @@ final class McpClient
      *
      * @return list<array<string, mixed>>
      */
-    public function listTools(): array
+    public function listTools(int $timeout): array
     {
         $payload = [
             'jsonrpc' => '2.0',
@@ -59,8 +83,11 @@ final class McpClient
             'method' => 'tools/list',
             'params' => [],
         ];
-        $response = $this->send($payload, $this->timeout);
-        return $response['result']['tools'] ?? [];
+        $tools = $this->send($payload, $timeout)['result']['tools'] ?? null;
+        if (!is_array($tools)) {
+            throw new ChatbotException('mcp_invalid_response', ['method' => 'tools/list']);
+        }
+        return $tools;
     }
 
     /**
@@ -195,11 +222,7 @@ final class McpClient
                 'message' => $errText !== '' ? $errText : 'tool_isError',
             ]);
         }
-        $content = $response['result']['structuredContent'] ?? [];
-        if (empty($content) && isset($response['result']['content'][0]['text'])) {
-            $parsed = json_decode($response['result']['content'][0]['text'], true);
-            $content = is_array($parsed) ? $parsed : [];
-        }
+        $content = self::content($response);
         if (is_array($content) && array_key_exists('ok', $content) && $content['ok'] === false) {
             throw new ChatbotException('mcp_tool_error', [
                 'tool' => $toolName,
@@ -207,5 +230,18 @@ final class McpClient
             ]);
         }
         return $content;
+    }
+
+    /**
+     * @param array<string, mixed> $response
+     * @return array<string, mixed>
+     */
+    private static function content(array $response): array
+    {
+        $content = $response['result']['structuredContent'] ?? [];
+        if (empty($content) && isset($response['result']['content'][0]['text'])) {
+            $content = json_decode((string) $response['result']['content'][0]['text'], true);
+        }
+        return is_array($content) ? $content : [];
     }
 }

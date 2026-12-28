@@ -46,7 +46,7 @@ if (!defined('SEEKMODO_AI_CHATBOT_ENCAPSULATED_ENDPOINT')) {
 
 // Health probes (Better Stack chat_health_ok) GET this endpoint. Answer before
 // preloading the plugin library so one PHP-8-only helper cannot 500 the probe
-// when MultiPHP has the vhost on ea-php74 (2026-11-19 KIP staging outage).
+// when MultiPHP has the vhost on ea-php74 (2026-11-19 staging outage).
 $seekmodoAiChatMethod = $_SERVER['REQUEST_METHOD'] ?? 'GET';
 if ($seekmodoAiChatMethod === 'GET' || $seekmodoAiChatMethod === 'HEAD') {
     header('Content-Type: application/json; charset=utf-8');
@@ -251,6 +251,10 @@ if ($action === 'list_chats') {
         $chats[] = seekmodo_ai_chat_public_chat_row($row);
     }
     echo json_encode(['chats' => $chats], JSON_UNESCAPED_UNICODE);
+    // Have the store's own tools ready before the first message.
+    if (!\SeekmodoAiChatbot\StoreTools::isListed()) {
+        \SeekmodoAiChatbot\ChatAgent::fromStoreConfig()->refreshStoreTools();
+    }
     exit;
 }
 
@@ -461,7 +465,7 @@ if (mt_rand(1, 40) === 1) {
 }
 
 try {
-    // Engraving updates re-export Customily PDFs and can exceed 15–30s.
+    // A store tool may rebuild a file, which can exceed 15–30s.
     @set_time_limit(180);
 
     if ($llmApiKey === '') {
@@ -578,48 +582,14 @@ function seekmodo_ai_chat_send_cors_headers(): void
  */
 function seekmodo_ai_chat_resolve_shopper(): array
 {
-    $guest = [
-        'logged_in' => false,
+    $account = \SeekmodoAiChatbot\ShopperAccount::current();
+
+    return ['logged_in' => $account !== null] + ($account ?? [
         'customers_id' => 0,
         'email' => '',
         'first_name' => '',
         'last_name' => '',
-    ];
-    $customersId = (int) ($_SESSION['customer_id'] ?? 0);
-    if ($customersId <= 0) {
-        return $guest;
-    }
-
-    global $db;
-    $email = '';
-    $firstName = '';
-    $lastName = '';
-    if (isset($db) && is_object($db) && defined('TABLE_CUSTOMERS')) {
-        $row = $db->Execute(
-            'SELECT customers_email_address, customers_firstname, customers_lastname
-               FROM ' . TABLE_CUSTOMERS . '
-              WHERE customers_id = ' . $customersId . '
-              LIMIT 1'
-        );
-        if ($row && !$row->EOF) {
-            $email = strtolower(trim((string) $row->fields['customers_email_address']));
-            $firstName = trim((string) $row->fields['customers_firstname']);
-            $lastName = trim((string) ($row->fields['customers_lastname'] ?? ''));
-        }
-    }
-
-    // Session claims login but email is missing — treat as guest (no private lookups).
-    if ($email === '') {
-        return $guest;
-    }
-
-    return [
-        'logged_in' => true,
-        'customers_id' => $customersId,
-        'email' => $email,
-        'first_name' => $firstName,
-        'last_name' => $lastName,
-    ];
+    ]);
 }
 
 /**
@@ -659,6 +629,7 @@ function seekmodo_ai_chat_preload_plugin_library(string $pluginCatalog): void
         'SitemapProductIndex.php',
         'SeekmodoProductSearch.php',
         'SeekmodoTenantChatTools.php',
+        'StoreTools.php',
         'SeekmodoEntitlementGate.php',
         'ModelCatalog.php',
         'StoreContext.php',

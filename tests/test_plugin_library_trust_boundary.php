@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 /**
- * Plugins Library trust-boundary invariants for the shipping v1.6.0/v1.1.12 trees.
+ * Plugins Library trust-boundary invariants for the shipping v1.6.0/v1.1.13 trees.
  * These are static regressions against the rejection findings: no dormant
  * third-party service client, no self-updater, no remote settings channel,
  * no external font/asset dependency, and no active core-file patch helper.
@@ -24,7 +24,7 @@ function boundaryCheck(bool $ok, string $label): void
 
 $shippingRoots = [
     'zc_plugins/Seekmodo/v1.6.0',
-    'zc_plugins/SeekmodoAiChatbot/v1.1.12',
+    'zc_plugins/SeekmodoAiChatbot/v1.1.13',
 ];
 
 $allFiles = [];

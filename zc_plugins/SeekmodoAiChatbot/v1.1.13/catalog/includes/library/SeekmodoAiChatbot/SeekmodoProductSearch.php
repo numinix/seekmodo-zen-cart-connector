@@ -60,8 +60,8 @@ final class SeekmodoProductSearch
 
         $response = $this->searchViaConnector($params);
         $source = 'seekmodo_connector';
-        // Dig/staging often pair a connector tenant (e.g. kip-dev) whose
-        // catalog is empty while the chatbot HMAC tenant (kip) still has
+        // Dig/staging often pair a connector tenant (e.g. store-dev) whose
+        // catalog is empty while the chatbot HMAC tenant (store) still has
         // the full index. Fall through to HMAC when the connector answers
         // but returns zero hits.
         if ($this->responseHasHits($response)) {

@@ -26,8 +26,8 @@ if (PHP_SAPI === 'cli-server') {
     return;
 }
 
-$library = dirname(__DIR__) . '/zc_plugins/SeekmodoAiChatbot/v1.1.12/catalog/includes/library/SeekmodoAiChatbot';
-foreach (['ChatbotException', 'McpClient', 'KbStore', 'SitemapProductIndex', 'SeekmodoProductSearch', 'SeekmodoTenantChatTools', 'ChatAgent'] as $class) {
+$library = dirname(__DIR__) . '/zc_plugins/SeekmodoAiChatbot/v1.1.13/catalog/includes/library/SeekmodoAiChatbot';
+foreach (['ChatbotException', 'McpClient', 'KbStore', 'SitemapProductIndex', 'SeekmodoProductSearch', 'SeekmodoTenantChatTools', 'StoreTools', 'ChatAgent'] as $class) {
     require_once $library . '/' . $class . '.php';
 }
 
@@ -40,7 +40,7 @@ function ownerCheck(bool $ok, string $what): void
     echo "PASS {$what}\n";
 }
 
-$port = random_int(20000, 40000);
+$port = random_int(20000, 32767);
 $null = ['file', PHP_OS_FAMILY === 'Windows' ? 'NUL' : '/dev/null', 'w'];
 $server = proc_open([PHP_BINARY, '-S', "127.0.0.1:{$port}", __FILE__], [1 => $null, 2 => $null], $pipes);
 register_shutdown_function(static function () use ($server): void {

@@ -139,6 +139,12 @@ if (!function_exists('numinix_seekmodo_current_customer_id')) {
         if (!isset($_SESSION['customer_id'])) {
             return null;
         }
+        // A guest checkout is not a signed-in account.
+        if (!empty($_SESSION['COWOA'])
+            || (function_exists('zen_in_guest_checkout') && zen_in_guest_checkout())
+        ) {
+            return null;
+        }
         $cid = (int) $_SESSION['customer_id'];
         return $cid > 0 ? $cid : null;
     }

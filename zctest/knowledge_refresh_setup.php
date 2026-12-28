@@ -104,5 +104,8 @@ foreach ($values as $key => $value) {
     echo ($ok ? 'PASS' : 'FAIL') . ": configuration key {$key} present and set\n";
     $failed += $ok ? 0 : 1;
 }
+// With the default GPL key, Zen Cart 2.2 asks GitHub for the latest editor version
+// on every editor page. A stalled answer would count as a slow admin save.
+$db->query("UPDATE {$table} SET configuration_value = 'zctest' WHERE configuration_key = 'TINYMCE_EDITOR_API_KEY'");
 echo "capture endpoint written: zctest_kr_capture.php\n";
 exit($failed === 0 ? 0 : 1);

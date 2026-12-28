@@ -4,7 +4,7 @@
 
 ## v1.6.0 — 2026-12-27
 
-Bundles **Seekmodo AI Chatbot v1.1.12**.
+Bundles **Seekmodo AI Chatbot v1.1.13**.
 
 ### Added
 
@@ -16,6 +16,18 @@ Bundles **Seekmodo AI Chatbot v1.1.12**.
 - **Search results pages load faster.** The store now asks Seekmodo only for the product details it uses, compressed, and keeps one connection open while a page loads. The gain is largest for searches that match more than 250 products. Results and their order are unchanged.
 - **Shadow mode no longer slows down long results.** A search that matched more than 250 products waited for every page, although only the first one is compared.
 - **The Vehicle Fitment page shows real counts.** It always showed 0 products with fitment. It now counts them in the store, with the number of vehicles.
+
+## v1.5.6 — 2026-12-28
+
+Bundles **Seekmodo AI Chatbot v1.1.13**.
+
+### Changed
+
+- **Stores can add their own chatbot tools through Numinix MCP 1.0.18.** The chatbot no longer carries order tools and rules that only fitted one gift store. See `docs/CUSTOM_MCP.md` in the chatbot folder.
+
+### Fixed
+
+- **Security fix in the bundled chatbot.** Every store that uses the chat should update as soon as it can.
 
 ## v1.5.5 — 2026-12-27
 
