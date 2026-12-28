@@ -15,7 +15,7 @@ return [
     'pluginId' => 0, // Bundled component; no separate zen-cart.com listing.
     'minZcVersion' => '2.1.0',
     'zcVersions' => ['v210', 'v211', 'v221', 'v222', 'v223'],
-    'changelog' => 'v1.1.13 (2026-12-28): Security fix. Update as soon as you can.',
+    'changelog' => 'v1.1.13 (2026-12-28): Security fix. Update as soon as you can. The chatbot can use tools the store registers with Numinix MCP.',
     'github_repo' => 'https://github.com/numinix/seekmodo-zen-cart-connector',
     'pluginGroups' => [],
 ];

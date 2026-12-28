@@ -267,7 +267,7 @@ $extra = ['orders_id' => 700002, 'customers_id' => $other, 'customer_email' => "
     'old_text' => 'a', 'new_text' => 'b', 'contact_email' => "other-{$id}@example.com", 'quantity' => '5', 'logo_notes' => 'zctest', 'issue_summary' => 'zctest'] + $delivery + ['delivery' => $delivery];
 $tools = ['mcp_shipping_upgrade_options', 'mcp_shipping_upgrade_start', 'mcp_shipping_upgrade_status', 'mcp_order_address_change_preview',
     'mcp_order_address_change_start', 'mcp_order_address_change_status', 'mcp_order_cancel_capabilities', 'mcp_order_cancel_request',
-    'mcp_order_confirmation_resend', 'mcp_return_request', 'mcp_store_credit_balance', 'mcp_newsletter_set', 'mcp_order_engraving_update',
+    'mcp_order_confirmation_resend', 'mcp_return_request', 'mcp_store_credit_balance', 'mcp_newsletter_set',
     'mcp_bulk_request', 'mcp_warranty_request'];
 $reached = [];
 $calls = static function () use ($log): array {

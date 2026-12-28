@@ -77,7 +77,7 @@ $tsHeader = (string) ($_SERVER['HTTP_X_SEEKMODO_TIMESTAMP'] ?? '');
 
 // Prefer the chatbot's Seekmodo pairing (cloud Inbox is a chatbot feature).
 // Fall back to the Seekmodo connector pair — some stores use different
-// tenant ids for search (e.g. kip-dev) vs chatbot (e.g. kip).
+// tenant ids for search (e.g. store-dev) vs chatbot (e.g. store).
 $authCandidates = [];
 $chatbotTenant = defined('SEEKMODO_AI_CHATBOT_SEEKMODO_TENANT_ID')
     ? trim((string) SEEKMODO_AI_CHATBOT_SEEKMODO_TENANT_ID) : '';
