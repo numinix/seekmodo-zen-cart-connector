@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import os
 import sys
+import time
 from urllib.parse import quote
 
 from playwright.sync_api import Error, Page, Route, sync_playwright
@@ -33,14 +34,15 @@ def fetch_with_retries(route: Route) -> None:
     """Zen Cart's admin loads jQuery from an outside host, which sometimes drops a request."""
     for _ in range(4):
         try:
-            response = route.fetch()
+            response = route.fetch(timeout=10000)
             if response.ok:
                 route.fulfill(response=response)
                 return
             reason: object = response.status
         except Error as error:
-            reason = error
+            reason = ascii(str(error).split("\n")[0])
         print(f"INFO: download of {route.request.url} failed -- {reason}")
+        time.sleep(2)
     route.abort()
 
 

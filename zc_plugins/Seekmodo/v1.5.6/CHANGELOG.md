@@ -6,6 +6,10 @@
 
 Bundles **Seekmodo AI Chatbot v1.1.13**.
 
+### Changed
+
+- **Stores can add their own chatbot tools through Numinix MCP 1.0.18.** The chatbot no longer carries order tools and rules that only fitted one gift store. See `docs/CUSTOM_MCP.md` in the chatbot folder.
+
 ### Fixed
 
 - **Security fix in the bundled chatbot.** Every store that uses the chat should update as soon as it can.

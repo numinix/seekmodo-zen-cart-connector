@@ -142,7 +142,8 @@ $version = (string) ($db->query("SELECT version FROM {$table('plugin_control')} 
 $check('the chatbot is installed', $version !== '');
 
 file_put_contents($log . '.php', str_replace('__LOG__', $log, $mcp));
-$port = random_int(20000, 40000);
+// Linux gives ports from 32768 up to outgoing connections.
+$port = random_int(20000, 32767);
 $null = ['file', '/dev/null', 'w'];
 $server = proc_open([PHP_BINARY, '-S', "127.0.0.1:{$port}", $log . '.php'], [1 => $null, 2 => $null], $pipes);
 register_shutdown_function(static function () use ($server): void {

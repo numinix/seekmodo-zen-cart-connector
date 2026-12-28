@@ -56,7 +56,7 @@ if (($body['params']['name'] ?? '') === 'product.search') {
 $topics = json_decode((string) file_get_contents(__DIR__ . '/topics.json'), true);
 echo json_encode(['jsonrpc' => '2.0', 'id' => 1, 'result' => ['structuredContent' => ['ok' => true, 'topics' => $topics]]]);
 PHP);
-$port = random_int(20000, 60000);
+$port = random_int(20000, 32767);
 $server = proc_open([PHP_BINARY, '-S', '127.0.0.1:' . $port, $store . '/server.php'], [1 => ['file', $store . '/out.log', 'w'], 2 => ['file', $store . '/err.log', 'w']], $pipes);
 for ($i = 0; $i < 50 && !($up = @fsockopen('127.0.0.1', $port)); $i++) {
     usleep(100000);
