@@ -167,6 +167,7 @@ jobs:
           php tests/test_installer_latin1_text.php
           php tests/test_chatbot_inbox_replay_guard.php
           php tests/test_chatbot_order_owner.php
+          php tests/test_chatbot_store_tools.php
           php tests/test_chatbot_privacy_minimization.php
           php tests/test_click_nonce.php
           php tests/test_forget_me_identity_contract.php
