@@ -1,5 +1,19 @@
 # Seekmodo AI Chatbot for Zen Cart — changelog
 
+## v1.1.13 — 2026-12-28
+
+### Added
+
+- The chatbot uses tools that the store registers with Numinix MCP and marks for shoppers, without any change to this plugin. Needs Numinix MCP 1.0.18. See `docs/CUSTOM_MCP.md`.
+
+### Changed
+
+- The rules and tools that only fitted one gift store are gone. That store now supplies them itself.
+
+### Fixed
+
+- **Security fix.** Update as soon as you can.
+
 ## v1.1.12 — 2026-12-27
 
 ### Fixed

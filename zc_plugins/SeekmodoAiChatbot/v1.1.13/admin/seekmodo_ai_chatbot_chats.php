@@ -34,6 +34,7 @@ seekmodo_ai_chatbot_require_library([
     'McpClient.php',
     'SeekmodoProductSearch.php',
     'SeekmodoTenantChatTools.php',
+    'StoreTools.php',
     'ChatAgent.php',
     'ChatArchive.php',
     'AdminPresence.php',
@@ -373,7 +374,7 @@ function seekmodo_ai_chatbot_build_reply_email_html(array $messages, string $adm
         ];
     }
 
-    // Match KIP email_template_default.html header inset (margin 0 21px) so cards
+    // Match email_template_default.html header inset (margin 0 21px) so cards
     // are not wider than the nav links and do not touch the .holder border.
     $html = '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;width:100%;max-width:100%;">'
         . '<tr><td style="padding:8px 21px 16px 21px;font-family:Verdana,Arial,Helvetica,sans-serif;font-size:14px;color:#333333;">';

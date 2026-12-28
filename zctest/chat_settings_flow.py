@@ -7,9 +7,10 @@ from __future__ import annotations
 
 import os
 import sys
+import time
 from urllib.parse import quote
 
-from playwright.sync_api import Page, sync_playwright
+from playwright.sync_api import Error, Page, Route, sync_playwright
 
 ADMIN = os.environ["ZCTEST_ADMIN_URL"].rstrip("/") + "/"
 ARTIFACTS = os.environ["ZCTEST_ARTIFACT_DIR"]
@@ -29,6 +30,22 @@ def submit(page: Page, action: str) -> None:
     page.wait_for_load_state("load")
 
 
+def fetch_with_retries(route: Route) -> None:
+    """Zen Cart's admin loads jQuery from an outside host, which sometimes drops a request."""
+    for _ in range(4):
+        try:
+            response = route.fetch(timeout=10000)
+            if response.ok:
+                route.fulfill(response=response)
+                return
+            reason: object = response.status
+        except Error as error:
+            reason = ascii(str(error).split("\n")[0])
+        print(f"INFO: download of {route.request.url} failed -- {reason}")
+        time.sleep(2)
+    route.abort()
+
+
 with sync_playwright() as p:
     browser = p.chromium.launch()
     options: dict = {"viewport": {"width": 1360, "height": 1000}, "ignore_https_errors": True}
@@ -39,6 +56,7 @@ with sync_playwright() as p:
         }
     page = browser.new_context(**options).new_page()
     page.set_default_timeout(60000)
+    page.route("https://code.jquery.com/**", fetch_with_retries)
     errors: list[str] = []
     page.on("pageerror", lambda error: errors.append(str(error)))
 

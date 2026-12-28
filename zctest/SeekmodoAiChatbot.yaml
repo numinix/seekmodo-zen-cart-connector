@@ -4,7 +4,7 @@
 schema: 1
 plugin:
   key: SeekmodoAiChatbot
-  version: v1.1.12
+  version: v1.1.13
   package_root: zc_plugins
 package:
   include:
@@ -63,6 +63,12 @@ custom_tests:
     executor: remote_php
     script: zctest/chat_identity_flow.php
     timeout_seconds: 180
+  # Each shopper reaches only their own orders, chats and portal token,
+  # through real chat requests as a customer, a visitor and checkout guests.
+  - name: chat-access-flow
+    executor: remote_php
+    script: zctest/chat_access_flow.php
+    timeout_seconds: 300
   # Found while testing v1.1.6 as a store owner: the four cron commands and
   # Rebuild KB stopped with a fatal error, and saved text came back encoded.
   - name: chat-cli-tools
@@ -82,3 +88,6 @@ noise_allowlist:
   - path_regex: '^[^/]+/error_log$'
     contains: 'PHP Warning:  PHP Startup: session.gc_divisor must be greater than 0 in Unknown on line 0'
     reason: the testbed host's PHP 8.4 php.ini sets session.gc_divisor = 0, so every command-line PHP 8.4 process there logs this at startup, before any script runs. The harness passes -d session.gc_divisor=1000 to its own processes; the Rebuild KB button starts PHP itself.
+  - path_regex: '^logs/myDEBUG-adm-[^/]+\.log$'
+    contains: '[url] => https://api.github.com/repos/tinymce/tinymce-dist/tags'
+    reason: Zen Cart 2.2's own editor pages ask GitHub for the latest TinyMCE version on every load and log a warning when that request stalls. The plugin makes no such request.

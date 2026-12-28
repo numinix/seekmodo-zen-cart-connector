@@ -57,19 +57,14 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
     return;
 }
 
-$customersId = (int) ($_SESSION['customer_id'] ?? 0);
-if ($customersId < 1 || !isset($db) || !is_object($db) || !defined('TABLE_CUSTOMERS')) {
+$account = \SeekmodoAiChatbot\ShopperAccount::current();
+if ($account === null) {
     http_response_code(401);
     echo json_encode(['ok' => false, 'error' => 'login_required']);
     return;
 }
-
-$row = $db->Execute(
-    'SELECT customers_email_address FROM ' . TABLE_CUSTOMERS
-    . ' WHERE customers_id = ' . $customersId . ' LIMIT 1'
-);
-$email = ($row && !$row->EOF) ? strtolower(trim((string) $row->fields['customers_email_address'])) : '';
-if ($email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+$email = $account['email'];
+if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
     http_response_code(403);
     echo json_encode(['ok' => false, 'error' => 'customer_email_missing']);
     return;

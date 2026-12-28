@@ -22,6 +22,7 @@ final class ChatAgent
     private SitemapProductIndex $sitemapIndex;
     private SeekmodoProductSearch $seekmodoSearch;
     private ?SeekmodoTenantChatTools $tenantChatTools = null;
+    private StoreTools $storeTools;
     private int $maxToolRounds;
     private string $kbPath;
     private string $additionalRules;
@@ -76,6 +77,7 @@ final class ChatAgent
             'first_name' => trim((string) ($shopper['first_name'] ?? '')),
             'last_name' => trim((string) ($shopper['last_name'] ?? '')),
         ];
+        $this->storeTools = new StoreTools($mcpClient, $this->shopper, self::orderMutationsEnabled());
     }
 
     /**
@@ -1145,6 +1147,11 @@ final class ChatAgent
         );
     }
 
+    public function refreshStoreTools(): void
+    {
+        $this->storeTools->refreshAfterResponse();
+    }
+
     /**
      * After Resume AI: if the transcript ends on a shopper message, generate
      * the assistant reply without waiting for another shopper send.
@@ -1640,8 +1647,12 @@ final class ChatAgent
             return [
                 'ok' => false,
                 'error' => 'order_mutations_disabled',
-                'message' => 'In-chat order changes are disabled. Use mcp_order_lookup and share self-service links (personalise_url / My Account) or open a support ticket.',
+                'message' => 'In-chat order changes are disabled. Use mcp_order_lookup and share self-service links (My Account) or open a support ticket.',
             ];
+        }
+
+        if ($this->storeTools->has($toolName)) {
+            return $this->storeTools->call($toolName, $arguments);
         }
 
         if (str_starts_with($toolName, 'seekmodo_x_')) {
@@ -1779,177 +1790,23 @@ final class ChatAgent
                 if ($ordersId <= 0) {
                     return ['ok' => false, 'error' => 'orders_id is required'];
                 }
-                // Never trust a client-supplied email — use the logged-in session only.
-                $email = $this->shopper['email'];
                 try {
-                    $verify = $this->mcpClient->callTool('kip.order.verify_customer', [
+                    // Never trust a client-supplied email — use the logged-in session only.
+                    $own = $this->ownGenericOrder($this->mcpClient->callTool('order.get', [
                         'orders_id' => $ordersId,
-                        'customer_email' => $email,
-                    ]);
-                    $lines = $this->mcpClient->callTool('kip.order.lines.list', [
-                        'orders_id' => $ordersId,
-                        'customer_email' => $email,
-                    ]);
+                        'customer_email' => $this->shopper['email'],
+                    ]));
+                    if ($own !== null) {
+                        return $own;
+                    }
                 } catch (ChatbotException $e) {
-                    try {
-                        $generic = $this->mcpClient->callTool('order.get', [
-                            'orders_id' => $ordersId,
-                            'customer_email' => $email,
-                        ]);
-                        $own = $this->ownGenericOrder($generic);
-                        if ($own !== null) {
-                            return $own;
-                        }
-                    } catch (ChatbotException $e2) {
-                        // Same answer as an order that belongs to someone else.
-                    }
-                    return [
-                        'ok' => false,
-                        'error' => 'order_not_found_for_account',
-                        'message' => 'Could not find that order on the logged-in account.',
-                    ];
-                }
-                $safeLines = $lines;
-                if (isset($lines['lines']) && is_array($lines['lines'])) {
-                    $safeLines = $lines;
-                    $engravingEditable = !empty($verify['engraving_editable']);
-                    $helper = defined('DIR_FS_CATALOG')
-                        ? DIR_FS_CATALOG . 'includes/library/kip_account_personalise.php'
-                        : '';
-                    if ($helper !== '' && is_file($helper)) {
-                        require_once $helper;
-                    }
-                    $safeLines['lines'] = array_map(
-                        static function ($line) use ($engravingEditable, $ordersId) {
-                            if (!is_array($line)) {
-                                return $line;
-                            }
-                            unset($line['customily_meta'], $line['production_url']);
-                            $opId = (int) ($line['orders_products_id'] ?? 0);
-                            $hasEngraving = !empty($line['engravings']) && is_array($line['engravings']);
-                            $personaliseUrl = '';
-                            if ($engravingEditable && $hasEngraving && $opId > 0 && $ordersId > 0) {
-                                if (function_exists('kip_account_personalise_url')) {
-                                    $personaliseUrl = kip_account_personalise_url($ordersId, $opId);
-                                } elseif (function_exists('zen_href_link')) {
-                                    $personaliseUrl = str_replace('&amp;', '&', (string) zen_href_link(
-                                        'account_order_personalise',
-                                        'order_id=' . $ordersId . '&orders_products_id=' . $opId,
-                                        'SSL'
-                                    ));
-                                }
-                            }
-                            if ($personaliseUrl !== '') {
-                                $line['personalise_url'] = $personaliseUrl;
-                            }
-                            return $line;
-                        },
-                        $lines['lines']
-                    );
+                    // Same answer as an order that belongs to someone else.
                 }
                 return [
-                    'ok' => true,
-                    'verify' => $this->publicOrderVerify($verify),
-                    'lines' => $safeLines,
+                    'ok' => false,
+                    'error' => 'order_not_found_for_account',
+                    'message' => 'Could not find that order on the logged-in account.',
                 ];
-
-            case 'mcp_order_engraving_update':
-                if (!$this->shopper['logged_in'] || $this->shopper['email'] === '') {
-                    return [
-                        'ok' => false,
-                        'error' => 'login_required',
-                        'message' => 'Engraving changes require the shopper to be logged in.',
-                    ];
-                }
-                $ordersId = (int) ($arguments['orders_id'] ?? 0);
-                $oldText = trim((string) ($arguments['old_text'] ?? ''));
-                $newText = trim((string) ($arguments['new_text'] ?? ''));
-                if ($ordersId <= 0 || $oldText === '' || $newText === '') {
-                    return [
-                        'ok' => false,
-                        'error' => 'invalid_params',
-                        'message' => 'orders_id, old_text, and new_text are required.',
-                    ];
-                }
-                $payload = [
-                    'orders_id' => $ordersId,
-                    'customer_email' => $this->shopper['email'],
-                    'old_text' => $oldText,
-                    'new_text' => $newText,
-                    'regenerate_pdf' => true,
-                ];
-                if (!empty($arguments['product_name_contains'])) {
-                    $payload['product_name_contains'] = (string) $arguments['product_name_contains'];
-                }
-                if (!empty($arguments['orders_products_id'])) {
-                    $payload['orders_products_id'] = (int) $arguments['orders_products_id'];
-                }
-                try {
-                    $result = $this->mcpClient->callTool('kip.order.engraving.update', $payload);
-                } catch (ChatbotException $e) {
-                    $ctx = $e->context();
-                    $curlError = strtolower((string) ($ctx['curl_error'] ?? ''));
-                    $timedOut = $e->getMessage() === 'mcp_request_failed'
-                        && (str_contains($curlError, 'timed out') || str_contains($curlError, 'timeout'));
-                    return [
-                        'ok' => false,
-                        'error' => $timedOut ? 'engraving_update_timeout' : 'engraving_update_failed',
-                        'message' => $timedOut
-                            ? 'The engraving update is taking longer than expected (Customily PDF re-export). Ask the shopper to wait a moment, then look up the order again before opening a ticket — the change may still have completed.'
-                            : 'Could not update the engraving on this order.',
-                        'detail' => [
-                            'exception' => $e->getMessage(),
-                            'curl_error' => (string) ($ctx['curl_error'] ?? ''),
-                        ],
-                    ];
-                }
-                if (!empty($result['error'])) {
-                    $detail = is_array($result['detail'] ?? null) ? $result['detail'] : [];
-                    $errorName = (string) $result['error'];
-                    if ($errorName === 'order_not_editable') {
-                        $statusName = (string) ($detail['orders_status_name'] ?? 'already processed');
-                        return [
-                            'ok' => false,
-                            'error' => 'order_not_editable',
-                            'orders_status_name' => $statusName,
-                            'message' => (string) ($detail['message'] ?? (
-                                'This order cannot be modified because it is already ' . $statusName . '.'
-                            )),
-                        ];
-                    }
-                    if ($errorName === 'engraving_too_long') {
-                        $max = (int) ($detail['max_length'] ?? 0);
-                        $actual = (int) ($detail['actual_length'] ?? 0);
-                        return [
-                            'ok' => false,
-                            'error' => 'engraving_too_long',
-                            'max_length' => $max,
-                            'actual_length' => $actual,
-                            'message' => $max > 0
-                                ? ('That personalisation text is too long for this field (max ' . $max . ' characters'
-                                    . ($actual > 0 ? ', got ' . $actual : '')
-                                    . '). Ask the shopper for a shorter version.')
-                                : 'That personalisation text is too long for this field. Ask the shopper for a shorter version.',
-                            'detail' => $detail,
-                        ];
-                    }
-                    return [
-                        'ok' => false,
-                        'error' => $errorName,
-                        'message' => 'Could not update the engraving on this order.',
-                        'detail' => $detail,
-                    ];
-                }
-                $pdfRegen = is_array($result['pdf_regeneration'] ?? null) ? $result['pdf_regeneration'] : null;
-                if (is_array($pdfRegen) && array_key_exists('ok', $pdfRegen) && empty($pdfRegen['ok'])) {
-                    return [
-                        'ok' => false,
-                        'error' => 'pdf_regeneration_failed',
-                        'message' => 'The engraving text was updated, but the production PDF could not be regenerated. A team member must regenerate the PDF before dispatch.',
-                        'result' => $this->publicEngravingUpdateResult($result),
-                    ];
-                }
-                return ['ok' => true, 'result' => $this->publicEngravingUpdateResult($result), 'message' => 'Engraving updated successfully. Confirm the new text to the shopper. If result.pdf_url is present, share that exact Markdown link.'];
 
             case 'mcp_email_verification_send':
                 return $this->sendEmailVerification($arguments);
@@ -3918,13 +3775,12 @@ final class ChatAgent
                 $availableToolNames[$toolName] = true;
             }
         }
-        $hasEngravingTools = isset($availableToolNames['mcp_order_engraving_update']);
         $hasAddressChangeTools = isset($availableToolNames['mcp_order_address_change_start'])
             || isset($availableToolNames['mcp_order_address_change_preview']);
         $hasShippingUpgradeTools = isset($availableToolNames['mcp_shipping_upgrade_options']);
         $hasCancelTools = isset($availableToolNames['mcp_order_cancel_request'])
             || isset($availableToolNames['mcp_order_cancel_capabilities']);
-        $hasGiftOrderFlows = $hasEngravingTools || $hasAddressChangeTools || $hasShippingUpgradeTools || $hasCancelTools;
+        $hasOrderChangeFlows = $hasAddressChangeTools || $hasShippingUpgradeTools || $hasCancelTools;
         $hasNxSupportTicket = false;
         foreach (array_keys($availableToolNames) as $toolName) {
             if (strpos($toolName, 'support_ticket') !== false) {
@@ -3933,10 +3789,9 @@ final class ChatAgent
             }
         }
 
-        if ($hasGiftOrderFlows) {
+        if ($hasOrderChangeFlows) {
             $ambiguousIntent = "- If the shopper asks to \"change an order\" / \"change something\" / \"the process to change an order\" without saying what, briefly list only the options that match tools available in this session"
                 . ($hasAddressChangeTools ? ' (delivery address)' : '')
-                . ($hasEngravingTools ? ' (personalisation/engraving text)' : '')
                 . ($hasCancelTools ? ' (cancel)' : '')
                 . ($hasShippingUpgradeTools ? ' (faster delivery)' : '')
                 . ", then ask which they mean before starting a flow or explaining a full process.\n"
@@ -3995,17 +3850,12 @@ Orders / account help:
 - NEVER claim you changed an order unless the relevant tool returned ok=true. If it returned ok=true, confirm using the tool's customer_summary / message. Never contradict a successful tool result.
 TXT;
 
-        if ($hasGiftOrderFlows) {
+        if ($hasOrderChangeFlows) {
             $guidance .= <<<TXT
 
-Personalisation / gift-order flows (only because mutation tools are listed this session):
-- Before helping with personalisation/order edits, ALWAYS call mcp_order_lookup first and inspect verify.orders_status_name and verify.engraving_editable. Also read lines[].engravings / attributes for the current text, current_length, and character_limit when present. Call mcp_kb_topic_get (order-edit) for general "can I edit my order?" questions.
-- Engraving editability is decided ONLY by verify.engraving_editable. Tracking can exist on still-editable orders (including test tracking) — never treat has_tracking as "already processed".
-- If engraving_editable is false (for example status Printed, Dispatched, Shipped, Delivered), tell the shopper the order has already been processed/shipped and cannot be modified online. Do not offer an account personalisation editor link; offer a support ticket if they still need help.
-- If engraving_editable is true, share a Markdown link to lines[].personalise_url when present (My Account live-preview editor) so the shopper can edit themselves. Never invent a personalise_url — only use the exact URL returned from mcp_order_lookup.
-- When mcp_order_engraving_update IS available and the shopper wants you to change text in chat: honour character_limit, pass old_text/new_text from lookup, and never invent a different limit. When sharing a production PDF after an update, ONLY use result.pdf_url exactly as returned.
+Order changes (only because mutation tools are listed this session):
+- Before helping with order edits, ALWAYS call mcp_order_lookup first. Call mcp_kb_topic_get (order-edit) for general "can I edit my order?" questions.
 - Agent-only procedure (do not narrate these steps to the shopper; summarise in plain language and ask for what you need):
-  - Personalisation edits (default): mcp_order_lookup → if editable, Markdown-link personalise_url; if not editable, explain status and offer support. Use mcp_order_engraving_update only when that tool is available and the shopper wants the change applied in chat.
   - Shipping upgrades: only when mcp_shipping_upgrade_* tools are available — options → start → status after payment. Otherwise explain they may need support for a faster method, or open a ticket.
   - Address changes: call mcp_kb_topic_get (order-address-change). Prefer My Account order history self-service when mutation tools are unavailable; when address-change tools are available, preview/start then confirm. If tools refuse or the order has shipped, offer a support ticket.
   - Order cancel: call mcp_kb_topic_get (order-cancel). When cancel tools are available, use capabilities then request. When not available, offer a support ticket — never invent refunds.
@@ -4019,6 +3869,8 @@ Order help (no order-change tools are listed this session):
 - Use a store-specific order, license or download tool when one is listed, otherwise mcp_order_lookup. When you cannot resolve the issue, send the shopper to human support.
 TXT;
         }
+
+        $guidance .= $this->storeTools->guidance();
 
         if ($hasNxSupportTicket) {
             $guidance .= "\n- Prefer the store-specific support ticket tool when listed (for example a Zammad ticket tool) over open_support_ticket when the shopper needs a human. Share only the ticket number and portal URL the tool returns.\n";
@@ -4207,89 +4059,6 @@ TXT;
     }
 
     /**
-     * @param array<string, mixed> $verify
-     * @return array<string, mixed>
-     */
-    private function publicOrderVerify(array $verify): array
-    {
-        // Keep chat responses limited to status/id/tracking for the logged-in owner.
-        $tracking = trim((string) ($verify['tracking_reference'] ?? ''));
-        $trackingUrl = trim((string) ($verify['tracking_url'] ?? ''));
-        return [
-            'orders_id' => (int) ($verify['orders_id'] ?? 0),
-            'orders_status' => (int) ($verify['orders_status'] ?? 0),
-            'orders_status_name' => (string) ($verify['orders_status_name'] ?? ''),
-            'engraving_editable' => !empty($verify['engraving_editable']),
-            'has_customily_line' => !empty($verify['has_customily_line']),
-            'has_native_engraving_line' => !empty($verify['has_native_engraving_line']),
-            'pdf_available' => !empty($verify['pdf_available']),
-            'production_stage' => (string) ($verify['production_stage'] ?? ''),
-            'has_tracking' => $tracking !== '',
-            'tracking_reference' => $tracking,
-            'tracking_url' => $trackingUrl,
-            'owned_by_logged_in_customer' => true,
-        ];
-    }
-
-    /**
-     * Expose only the admin-linked PDF URL to the model (not Customily CDN URLs).
-     *
-     * @param array<string, mixed> $result
-     * @return array<string, mixed>
-     */
-    private function publicEngravingUpdateResult(array $result): array
-    {
-        $pdfRegen = is_array($result['pdf_regeneration'] ?? null) ? $result['pdf_regeneration'] : [];
-        $pdfUrl = $this->encodePdfUrlForChat((string) ($pdfRegen['pdf_url'] ?? ''));
-        $public = [
-            'ok' => !empty($result['ok']),
-            'orders_id' => (int) ($result['orders_id'] ?? 0),
-            'orders_products_id' => (int) ($result['orders_products_id'] ?? 0),
-            'old_text' => (string) ($result['old_text'] ?? ''),
-            'new_text' => (string) ($result['new_text'] ?? ''),
-            'source' => (string) ($result['source'] ?? ''),
-            'pdf_url' => $pdfUrl,
-            'pdf_regenerated' => !empty($pdfRegen['ok']) || $pdfUrl !== '',
-        ];
-        if ((string) ($pdfRegen['error'] ?? '') !== '') {
-            $public['pdf_error'] = (string) $pdfRegen['error'];
-        }
-
-        return $public;
-    }
-
-    /**
-     * Ensure Converted_to_pdf "#" filenames are safe to paste into Markdown links.
-     */
-    private function encodePdfUrlForChat(string $url): string
-    {
-        $url = trim($url);
-        if ($url === '' || strpos($url, '#') === false) {
-            return $url;
-        }
-        $parts = parse_url($url);
-        if (!is_array($parts) || empty($parts['scheme']) || empty($parts['host'])) {
-            return str_replace('#', '%23', $url);
-        }
-        $path = (string) ($parts['path'] ?? '/');
-        $encodedPath = implode('/', array_map(
-            static function (string $segment): string {
-                return rawurlencode(rawurldecode($segment));
-            },
-            explode('/', ltrim($path, '/'))
-        ));
-        $out = $parts['scheme'] . '://' . $parts['host'];
-        if (!empty($parts['port'])) {
-            $out .= ':' . $parts['port'];
-        }
-        $out .= '/' . $encodedPath;
-        if (!empty($parts['query'])) {
-            $out .= '?' . $parts['query'];
-        }
-        return $out;
-    }
-
-    /**
      * @return list<array<string, mixed>>
      */
     private function buildToolDefinitions(): array
@@ -4395,37 +4164,13 @@ TXT;
                 'type' => 'function',
                 'function' => [
                     'name' => 'mcp_order_lookup',
-                    'description' => 'Look up an order for the currently logged-in shopper only. Returns status name, engraving_editable, Royal Mail tracking when available, lines[].engravings (text/current_length/character_limit), and lines[].personalise_url for editable personalisation lines (account live-preview editor). Ownership is checked against the storefront login session.',
+                    'description' => 'Look up an order for the currently logged-in shopper only. Returns its status, its products and tracking when available. Ownership is checked against the storefront login session.',
                     'parameters' => [
                         'type' => 'object',
                         'properties' => [
                             'orders_id' => ['type' => 'integer', 'description' => 'The order number'],
                         ],
                         'required' => ['orders_id'],
-                    ],
-                ],
-            ],
-            [
-                'type' => 'function',
-                'function' => [
-                    'name' => 'mcp_order_engraving_update',
-                    'description' => 'Update engraving/personalisation text on a logged-in shopper\'s editable order. Call mcp_order_lookup first and honour lines[].engravings[].character_limit. Use only when verify.engraving_editable is true — tracking alone does not block edits. Fails with engraving_too_long when new_text exceeds the field limit, or if the order is Printed, Dispatched, Shipped, or Delivered. Never use this to change order status.',
-                    'parameters' => [
-                        'type' => 'object',
-                        'properties' => [
-                            'orders_id' => ['type' => 'integer', 'description' => 'The order number'],
-                            'old_text' => ['type' => 'string', 'description' => 'Current engraving text to replace'],
-                            'new_text' => ['type' => 'string', 'description' => 'Replacement engraving text (must fit character_limit from mcp_order_lookup when set)'],
-                            'product_name_contains' => [
-                                'type' => 'string',
-                                'description' => 'Optional product name fragment to target the correct line',
-                            ],
-                            'orders_products_id' => [
-                                'type' => 'integer',
-                                'description' => 'Optional order line id from mcp_order_lookup',
-                            ],
-                        ],
-                        'required' => ['orders_id', 'old_text', 'new_text'],
                     ],
                 ],
             ],
@@ -4916,7 +4661,16 @@ TXT;
 
         $tools = array_merge($tools, $this->tenantChatTools()->definitions());
 
-        return self::filterToolsByOrderMutationPolicy($tools);
+        $storeTools = $this->storeTools->definitions();
+        foreach ($tools as $i => $tool) {
+            $name = $tool['function']['name'];
+            if (isset($storeTools[$name])) {
+                $tools[$i] = $storeTools[$name];
+                unset($storeTools[$name]);
+            }
+        }
+
+        return array_merge(self::filterToolsByOrderMutationPolicy($tools), array_values($storeTools));
     }
 
     /**
@@ -4940,7 +4694,6 @@ TXT;
     private static function orderMutationToolNames(): array
     {
         return [
-            'mcp_order_engraving_update',
             'mcp_shipping_upgrade_options',
             'mcp_shipping_upgrade_start',
             'mcp_shipping_upgrade_status',
