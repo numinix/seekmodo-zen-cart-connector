@@ -1,5 +1,11 @@
 # Seekmodo AI Chatbot for Zen Cart — changelog
 
+## v1.1.13 — 2026-12-28
+
+### Fixed
+
+- **Security fix.** Update as soon as you can.
+
 ## v1.1.12 — 2026-12-27
 
 ### Fixed

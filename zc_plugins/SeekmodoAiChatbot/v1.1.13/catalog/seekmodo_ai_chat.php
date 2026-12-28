@@ -578,48 +578,14 @@ function seekmodo_ai_chat_send_cors_headers(): void
  */
 function seekmodo_ai_chat_resolve_shopper(): array
 {
-    $guest = [
-        'logged_in' => false,
+    $account = \SeekmodoAiChatbot\ShopperAccount::current();
+
+    return ['logged_in' => $account !== null] + ($account ?? [
         'customers_id' => 0,
         'email' => '',
         'first_name' => '',
         'last_name' => '',
-    ];
-    $customersId = (int) ($_SESSION['customer_id'] ?? 0);
-    if ($customersId <= 0) {
-        return $guest;
-    }
-
-    global $db;
-    $email = '';
-    $firstName = '';
-    $lastName = '';
-    if (isset($db) && is_object($db) && defined('TABLE_CUSTOMERS')) {
-        $row = $db->Execute(
-            'SELECT customers_email_address, customers_firstname, customers_lastname
-               FROM ' . TABLE_CUSTOMERS . '
-              WHERE customers_id = ' . $customersId . '
-              LIMIT 1'
-        );
-        if ($row && !$row->EOF) {
-            $email = strtolower(trim((string) $row->fields['customers_email_address']));
-            $firstName = trim((string) $row->fields['customers_firstname']);
-            $lastName = trim((string) ($row->fields['customers_lastname'] ?? ''));
-        }
-    }
-
-    // Session claims login but email is missing — treat as guest (no private lookups).
-    if ($email === '') {
-        return $guest;
-    }
-
-    return [
-        'logged_in' => true,
-        'customers_id' => $customersId,
-        'email' => $email,
-        'first_name' => $firstName,
-        'last_name' => $lastName,
-    ];
+    ]);
 }
 
 /**

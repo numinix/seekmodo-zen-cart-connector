@@ -4,7 +4,7 @@
 schema: 1
 plugin:
   key: SeekmodoAiChatbot
-  version: v1.1.12
+  version: v1.1.13
   package_root: zc_plugins
 package:
   include:
@@ -63,6 +63,12 @@ custom_tests:
     executor: remote_php
     script: zctest/chat_identity_flow.php
     timeout_seconds: 180
+  # Each shopper reaches only their own orders, chats and portal token,
+  # through real chat requests as a customer, a visitor and checkout guests.
+  - name: chat-access-flow
+    executor: remote_php
+    script: zctest/chat_access_flow.php
+    timeout_seconds: 300
   # Found while testing v1.1.6 as a store owner: the four cron commands and
   # Rebuild KB stopped with a fatal error, and saved text came back encoded.
   - name: chat-cli-tools
