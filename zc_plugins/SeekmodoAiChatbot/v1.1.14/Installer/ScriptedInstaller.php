@@ -69,7 +69,7 @@ class ScriptedInstaller extends ScriptedInstallBase
         'SEEKMODO_AI_CHATBOT_ALLOW_ORDER_MUTATIONS' => [
             'title' => 'Chatbot: Allow In-Chat Order Mutations',
             'value' => 'false',
-            'description' => 'When true, the chatbot may change editable orders in chat (engraving text, address, shipping upgrade, cancel). When false (default), it only looks up orders and shares My Account self-service edit links.',
+            'description' => 'When true, the chatbot may change editable orders in chat (address, shipping upgrade, cancel). When false (default), it only looks up orders.',
             'sort' => 55,
             'set_function' => "zen_cfg_select_option(array('true', 'false'),",
         ],
@@ -296,6 +296,12 @@ class ScriptedInstaller extends ScriptedInstallBase
             $this->ensureConfigurationKey($key, $meta, $groupId);
         }
 
+        // Remove web-accessible root endpoints, admin copies, email-template
+        // copies, and the legacy index_dashboard.php edit left by pre-v1.1.2
+        // installers. Deletions are marker-gated; merchant replacements are
+        // left untouched.
+        $this->cleanupLegacyExternalArtifacts();
+
         return true;
     }
 
@@ -320,11 +326,6 @@ class ScriptedInstaller extends ScriptedInstallBase
         $result = $this->executeInstall();
         $this->clearUnprovenChatContacts($previousVersion);
         $this->replaceUneditedRules();
-        // Remove web-accessible root endpoints, admin copies, email-template
-        // copies, and the legacy index_dashboard.php edit left by pre-v1.1.2
-        // installers. Deletions are marker-gated; merchant replacements are
-        // left untouched.
-        $this->cleanupLegacyExternalArtifacts();
         return $result;
     }
 
@@ -497,6 +498,12 @@ class ScriptedInstaller extends ScriptedInstallBase
     private function deregisterAdminPages(): void
     {
         $pages = ['seekmodoAiChatbotSettings', 'seekmodoAiChatbotChats', 'seekmodoAiChatbotTickets', 'seekmodoAiChatbotMail'];
+        // Zen Cart keeps the permissions admin profiles had for these pages.
+        if (defined('TABLE_ADMIN_PAGES_TO_PROFILES')) {
+            $this->dbConn->Execute(
+                'DELETE FROM ' . TABLE_ADMIN_PAGES_TO_PROFILES . " WHERE page_key IN ('" . implode("', '", $pages) . "')"
+            );
+        }
         if (function_exists('zen_deregister_admin_pages')) {
             zen_deregister_admin_pages($pages);
             return;
@@ -600,14 +607,16 @@ class ScriptedInstaller extends ScriptedInstallBase
         }
 
         foreach (['seekmodo_ai_chat.php', 'seekmodo_ai_chatbot_inbox_api.php', 'seekmodo_ai_chatbot_portal_token.php'] as $file) {
-            $this->deleteFileIfMarked($catalog . '/' . $file, ['Seekmodo AI Chatbot', 'seekmodo_ai_chatbot', 'seekmodo_ai_chat']);
+            $this->deleteFileIfMarked($catalog . '/' . $file, ['Seekmodo AI Chatbot', 'SeekmodoAiChatbot', 'seekmodo_ai_chat']);
         }
 
         $emailDir = defined('DIR_FS_EMAIL_TEMPLATES')
             ? rtrim(str_replace('\\', '/', (string) DIR_FS_EMAIL_TEMPLATES), '/')
             : $catalog . '/email';
+        // The old templates never name the plugin. Their footer names the shop
+        // they were made for, so a copy a merchant made their own is kept.
         foreach (['email_template_seekmodo_ai_chatbot_reply.html', 'email_template_seekmodo_ai_chatbot_support.html'] as $file) {
-            $this->deleteFileIfMarked($emailDir . '/' . $file, ['Seekmodo', 'seekmodo_ai_chatbot']);
+            $this->deleteFileIfMarked($emailDir . '/' . $file, ['Keep it Personal</strong> &mdash; personalised &amp; engraved gifts, made in the UK']);
         }
 
         $adminRoots = [];

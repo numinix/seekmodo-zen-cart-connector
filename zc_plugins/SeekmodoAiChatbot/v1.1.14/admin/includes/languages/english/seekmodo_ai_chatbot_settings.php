@@ -52,7 +52,7 @@ if (!defined('TEXT_SEEKMODO_AI_CHATBOT_ALLOW_ORDER_MUTATIONS')) {
     define('TEXT_SEEKMODO_AI_CHATBOT_ALLOW_ORDER_MUTATIONS', 'Allow In-Chat Order Mutations');
 }
 if (!defined('TEXT_SEEKMODO_AI_CHATBOT_ALLOW_ORDER_MUTATIONS_HELP')) {
-    define('TEXT_SEEKMODO_AI_CHATBOT_ALLOW_ORDER_MUTATIONS_HELP', 'Leave false so the bot shares My Account self-service edit links instead of changing orders in chat. Default is false on new installs and upgrades.');
+    define('TEXT_SEEKMODO_AI_CHATBOT_ALLOW_ORDER_MUTATIONS_HELP', 'Leave false so the bot only looks up orders and never changes them in chat. Default is false on new installs and upgrades.');
 }
 if (!defined('TEXT_SEEKMODO_AI_CHATBOT_SYSTEM_PROMPT')) {
     define('TEXT_SEEKMODO_AI_CHATBOT_SYSTEM_PROMPT', 'System Prompt');

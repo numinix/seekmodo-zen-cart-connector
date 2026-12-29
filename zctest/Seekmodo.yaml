@@ -4,7 +4,7 @@
 schema: 1
 plugin:
   key: Seekmodo
-  version: v1.5.6
+  version: v1.5.7
   package_root: zc_plugins
 package:
   include:
@@ -40,6 +40,26 @@ lifecycle:
   upgrade_required: true
   uninstall_requires_zero_log_changes: true
 custom_tests:
+  # v1.5.6 rejection: three files of the version in the Plugins Library stayed
+  # in the store. Pass --upgrade-from-ref v1.3.105 so the real files are there.
+  - name: legacy-store-files-before-upgrade
+    stage: before_upgrade
+    script: zctest/legacy_store_files.php
+    args: [Seekmodo, before_upgrade]
+    executor: remote_php
+    timeout_seconds: 120
+  - name: legacy-store-files-after-upgrade
+    stage: after_upgrade
+    script: zctest/legacy_store_files.php
+    args: [Seekmodo, after_upgrade]
+    executor: remote_php
+    timeout_seconds: 120
+  - name: legacy-store-files-after-uninstall
+    stage: after_uninstall
+    script: zctest/legacy_store_files.php
+    args: [Seekmodo, after_uninstall]
+    executor: remote_php
+    timeout_seconds: 120
   - name: moderation-gateway-setup
     script: zctest/moderation_gateway_setup.php
     executor: remote_php

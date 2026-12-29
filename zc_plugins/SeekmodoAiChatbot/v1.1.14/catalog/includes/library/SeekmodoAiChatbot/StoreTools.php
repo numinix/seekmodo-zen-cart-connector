@@ -213,11 +213,19 @@ final class StoreTools
     /** @param array<string, mixed> $tool */
     private static function functionName(array $tool): string
     {
-        // An identity the chatbot does not know could reach the tool empty.
-        if (array_diff(self::identity($tool), self::IDENTITY) !== []) {
+        // An identity that is not a known login field for one of the tool's own
+        // arguments would leave the real argument to the assistant.
+        $identity = $tool['shopper']['identity'] ?? [];
+        $properties = $tool['inputSchema']['properties'] ?? [];
+        if (!is_array($identity) || array_diff_key($identity, is_array($properties) ? $properties : []) !== []) {
             return '';
         }
-        if (($tool['shopper']['replaces'] ?? '') === 'mcp_order_lookup') {
+        foreach ($identity as $field) {
+            if (!in_array($field, self::IDENTITY, true)) {
+                return '';
+            }
+        }
+        if (self::replacesOrderLookup($tool)) {
             return 'mcp_order_lookup';
         }
         return substr('store_' . preg_replace('/[^A-Za-z0-9_]/', '_', (string) ($tool['name'] ?? '')), 0, 64);
@@ -235,7 +243,13 @@ final class StoreTools
     /** @param array<string, mixed> $tool */
     private static function needsLogin(array $tool): bool
     {
-        return !empty($tool['shopper']['login']) || self::identity($tool) !== [];
+        return !empty($tool['shopper']['login']) || self::identity($tool) !== [] || self::replacesOrderLookup($tool);
+    }
+
+    /** @param array<string, mixed> $tool */
+    private static function replacesOrderLookup(array $tool): bool
+    {
+        return ($tool['shopper']['replaces'] ?? '') === 'mcp_order_lookup';
     }
 
     /** @param array<string, mixed> $tool */

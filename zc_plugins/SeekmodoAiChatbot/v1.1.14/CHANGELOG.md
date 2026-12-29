@@ -1,5 +1,15 @@
 # Seekmodo AI Chatbot for Zen Cart — changelog
 
+## v1.1.14 — 2026-12-29
+
+### Fixed
+
+- **Upgrading or uninstalling now removes every file that chatbot v1.1.1 copied into the store.** Three were left behind: two email templates with another shop's name, which Zen Cart used for the store's support emails, and an old customer portal script. A template you made your own is kept. The same cleanup also runs on a new install.
+- Order questions in the chat are answered with the store's own name for the order status.
+- The chatbot leaves out a store tool whose `identity` setting has a mistake, and a store's own order lookup always needs a login.
+- Uninstalling also removes the permissions that admin profiles had for the plugins' pages.
+- A message with invalid characters is no longer blank in reply emails.
+
 ## v1.1.13 — 2026-12-28
 
 ### Added
