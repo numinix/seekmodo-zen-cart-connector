@@ -70,6 +70,11 @@ custom_tests:
     executor: remote_php
     classification: plugin_defect
     timeout_seconds: 720
+  - name: suggest-box-flow
+    script: zctest/suggest_box_flow.py
+    executor: local
+    classification: plugin_defect
+    timeout_seconds: 180
   - name: moderation-storefront-flow
     script: zctest/moderation_storefront_flow.py
     executor: local

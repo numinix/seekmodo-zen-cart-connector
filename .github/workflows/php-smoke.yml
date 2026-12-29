@@ -164,6 +164,7 @@ jobs:
           php tests/test_chat_rate_limiter.php
           php tests/test_uninstall_cleanup_contract.php
           php tests/test_legacy_store_files.php
+          php tests/test_background_session.php
           php tests/test_installer_core_compatibility.php
           php tests/test_installer_latin1_text.php
           php tests/test_chatbot_inbox_replay_guard.php

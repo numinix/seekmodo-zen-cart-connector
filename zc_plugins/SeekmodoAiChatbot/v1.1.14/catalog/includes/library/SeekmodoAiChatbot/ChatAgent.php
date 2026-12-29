@@ -2859,6 +2859,23 @@ final class ChatAgent
     }
 
     /**
+     * Open the shopper's session as it is stored now, to change it. Close it
+     * with session_write_close() straight after the change.
+     */
+    public static function openSession(): void
+    {
+        if (session_status() === PHP_SESSION_ACTIVE) {
+            session_abort();
+        }
+        // Zen Cart repeats the first answer to an identical query.
+        if (isset($GLOBALS['queryCache']) && is_object($GLOBALS['queryCache'])) {
+            $GLOBALS['queryCache']->reset('ALL');
+        }
+        session_cache_limiter('');
+        session_start();
+    }
+
+    /**
      * Add an MCP fee product to the session cart; remove other pending fees with the same model prefix.
      */
     private function addMcpFeeProductToCart(int $productsId, string $modelPrefix): bool
@@ -2866,9 +2883,7 @@ final class ChatAgent
         if ($productsId < 1) {
             return false;
         }
-        if (session_status() !== PHP_SESSION_ACTIVE && function_exists('session_start')) {
-            session_start();
-        }
+        self::openSession();
         if (!isset($_SESSION['cart']) || !is_object($_SESSION['cart'])) {
             return false;
         }

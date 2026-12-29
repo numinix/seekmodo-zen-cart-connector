@@ -333,6 +333,63 @@ foreach ([
     $check("{$who}: no portal token", !isset($answer['json']['token']) && in_array($answer['status'], [401, 403], true), $answer['raw']);
 }
 
+// The widget asks for the chat's status on every page. Hold that request open
+// while the shopper adds a product: the cart must still have it afterwards.
+$product = $db->query("SELECT p.products_id FROM {$table('products')} p
+    LEFT JOIN {$table('products_attributes')} a ON a.products_id = p.products_id
+    WHERE p.products_status = 1 AND p.products_type = 1 AND p.products_price > 0 AND p.products_quantity > 1 AND p.products_quantity_order_min = 1
+      AND p.product_is_call = 0 AND p.product_is_free = 0 AND a.products_id IS NULL ORDER BY p.products_id LIMIT 1")->fetch_assoc();
+$jar = $log . '.cookies';
+$visit = static function (string $query, ?array $body = null) use ($base, $jar, $context) {
+    // From 2.2.3 Zen Cart takes cart links from the store's own pages only.
+    $curl = curl_init($base . '/index.php?' . $query);
+    curl_setopt_array($curl, [CURLOPT_RETURNTRANSFER => true, CURLOPT_FOLLOWLOCATION => true, CURLOPT_TIMEOUT => 60, CURLOPT_COOKIEFILE => $jar, CURLOPT_COOKIEJAR => $jar, CURLOPT_REFERER => $base . '/', CURLOPT_USERAGENT => 'Mozilla/5.0 (zctest chat access)']);
+    if ($body !== null) {
+        curl_setopt_array($curl, [CURLOPT_POST => true, CURLOPT_POSTFIELDS => json_encode($body), CURLOPT_HTTPHEADER => ['Content-Type: application/json']]);
+    }
+    if ((string) ($context['basic_user'] ?? '') !== '') {
+        curl_setopt($curl, CURLOPT_USERPWD, $context['basic_user'] . ':' . ($context['basic_password'] ?? ''));
+    }
+    return $curl;
+};
+$page = static function (string $query) use ($visit): string {
+    $curl = $visit($query);
+    $html = (string) curl_exec($curl);
+    unset($curl);
+    return $html;
+};
+// An empty cart page can name the product too, so look for the cart line.
+$inCart = static fn (): bool => preg_match('/<input[^>]*name="products_id\[\]"[^>]*value="' . (int) $product['products_id'] . '"/', $page('main_page=shopping_cart')) === 1;
+$page('main_page=index');
+$background = curl_multi_init();
+$status = $visit('seekmodo_ai_chatbot_endpoint=chat', ['action' => 'chat_status', 'session_id' => "zctest_{$id}_beside"]);
+curl_setopt($status, CURLOPT_COOKIEJAR, null);
+curl_multi_add_handle($background, $status);
+$wait = static function (float $seconds) use ($background, &$running): void {
+    for ($end = microtime(true) + $seconds; microtime(true) < $end && $running !== 0;) {
+        curl_multi_exec($background, $running);
+        usleep(20000);
+    }
+};
+$running = null;
+$db->query("LOCK TABLES {$chats} WRITE");
+$wait(2);
+$check('the chat request is still running', $running === 1);
+$page("main_page=index&action=buy_now&products_id={$product['products_id']}");
+$held = $inCart();
+$wait(0.1);
+$check('the product is in the cart while the chat request runs', $held && $running === 1);
+$db->query('UNLOCK TABLES');
+$wait(30);
+$check('the chat request answers', (json_decode((string) curl_multi_getcontent($status), true) ?? null) === ['chat_found' => false], (string) curl_multi_getcontent($status));
+$check('a chat request does not undo a change to the cart', $inCart());
+// Starting a chat is the one thing the chat adds to the session.
+$new = $visit('seekmodo_ai_chatbot_endpoint=chat', ['session_id' => "zctest_{$id}_beside", 'action' => 'decline_offline_ticket']);
+curl_exec($new);
+unset($new);
+$check('starting a chat keeps the cart', $inCart());
+@unlink($jar);
+
 unlink($root . '/' . $file);
 @unlink($log);
 unlink($log . '.orders');

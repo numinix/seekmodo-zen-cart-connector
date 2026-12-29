@@ -259,6 +259,11 @@ if ($status !== 200) {
     zctest_sm_json(['error' => 'zctest_gateway_error'], $status);
 }
 
+if ($mode === 'slow' && $path === '/v1/suggest') {
+    // Just inside the connector's 1.5 second limit.
+    usleep(1200000);
+}
+
 if ($path === '/v1/search') {
     $ids = [];
     $rawIds = is_file($stateDir . '/product_ids.json') ? file_get_contents($stateDir . '/product_ids.json') : '';
@@ -314,14 +319,31 @@ if ($path === '/v1/search') {
 }
 
 if ($path === '/v1/suggest') {
+    // The fixture products answer for their own shared word only.
+    $products = [];
+    $request = json_decode($body, true);
+    if (is_array($request) && stripos((string) ($request['q'] ?? ''), 'sortprobe') !== false) {
+        $base = 'https://' . ($_SERVER['HTTP_HOST'] ?? '') . rtrim(dirname($_SERVER['SCRIPT_NAME'] ?? '/'), '/');
+        foreach ((zctest_sm_read_fixture_meta($stateDir)['products'] ?? []) as $product) {
+            $products[] = [
+                'id' => (string) $product['id'],
+                'name' => (string) $product['name'],
+                'price' => (float) $product['price'],
+                'currency' => 'USD',
+                'url' => $base . '/index.php?main_page=product_info&products_id=' . (int) $product['id'],
+                'in_stock' => true,
+                'purchasable' => true,
+            ];
+        }
+    }
     zctest_sm_json([
-        'keywords' => [],
-        'products' => [],
+        'keywords' => $products === [] ? [] : [['keyword' => 'sortprobe', 'search_count' => 3]],
+        'products' => $products,
         'categories' => [],
         'recent' => [],
         'trending' => [],
         'did_you_mean' => null,
-        'meta' => ['surface_id' => 'suggest', 'total' => 0, 'counts' => new stdClass()],
+        'meta' => ['surface_id' => 'suggest', 'total' => count($products), 'counts' => ['products' => count($products)]],
     ]);
 }
 
