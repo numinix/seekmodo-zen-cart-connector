@@ -38,7 +38,7 @@ mkdir($store . '/cache', 0777, true);
 define('DIR_FS_CATALOG', $store . '/');
 define('TABLE_CUSTOMERS', 'customers');
 
-$library = dirname(__DIR__) . '/zc_plugins/SeekmodoAiChatbot/v1.1.13/catalog/includes/library/SeekmodoAiChatbot';
+$library = dirname(__DIR__) . '/zc_plugins/SeekmodoAiChatbot/v1.1.14/catalog/includes/library/SeekmodoAiChatbot';
 spl_autoload_register(static function (string $class) use ($library): void {
     $file = $library . '/' . basename(str_replace('\\', '/', $class)) . '.php';
     if (is_file($file)) {
@@ -119,6 +119,20 @@ toolCheck(strpos($invoke($agent($member), 'effectiveSystemPrompt'), '- store_rew
 $cache = $store . '/cache/seekmodo_ai_chatbot/mcp-store-tools.json';
 (new StoreTools(new McpClient('http://127.0.0.1:1/', 'token', 1), $guest, false))->refresh();
 toolCheck($tools($guest)->has('store_fit_guide'), 'the last list stays while the store does not answer');
+$lookup = static function (array $shopper): array {
+    return ['name' => 'store.order.lookup', 'inputSchema' => ['properties' => ['customers_id' => [], 'orders_id' => []]], 'mutates' => false, 'shopper' => $shopper];
+};
+foreach ([
+    'identity written as a list' => ['identity' => ['customers_id']],
+    'identity for an argument the tool does not have' => ['identity' => ['customer_id' => 'customers_id']],
+    'identity that is not a mapping' => ['identity' => 'customers_id'],
+] as $mistake => $shopper) {
+    file_put_contents($cache, json_encode([$lookup($shopper)]));
+    toolCheck($tools($member)->definitions() === [], "a tool is left out with an {$mistake}");
+}
+file_put_contents($cache, json_encode([$lookup(['replaces' => 'mcp_order_lookup'])]));
+toolCheck($tools($guest)->definitions() === [] && $tools($guest)->call('mcp_order_lookup', ['orders_id' => '5'])['error'] === 'login_required', "a store's own order lookup needs a login even when it does not ask for one");
+toolCheck($names($tools($member)) === ['mcp_order_lookup'], 'and is there for a logged-in shopper');
 file_put_contents($cache, '[]');
 toolCheck($tools($member)->definitions() === [] && $tools($member)->guidance() === '', 'a store without tools of its own adds nothing');
 

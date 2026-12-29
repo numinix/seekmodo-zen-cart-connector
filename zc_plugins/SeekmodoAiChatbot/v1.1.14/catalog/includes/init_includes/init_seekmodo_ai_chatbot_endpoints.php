@@ -18,6 +18,15 @@ if ($endpoint === '') {
     return;
 }
 
+// Zen Cart stores a session as one record and saves all of it when a request
+// ends. The chat runs beside the shopper's own page loads, so saving it here
+// could undo what one of those just did, such as emptying the cart after an
+// order. Chat requests only read the session; ChatAgent::openSession() is for
+// the few that change it.
+if (session_status() === PHP_SESSION_ACTIVE) {
+    session_abort();
+}
+
 $map = [
     'chat' => 'seekmodo_ai_chat.php',
     'inbox-api' => 'seekmodo_ai_chatbot_inbox_api.php',

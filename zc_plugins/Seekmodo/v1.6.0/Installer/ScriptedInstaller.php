@@ -690,6 +690,12 @@ class ScriptedInstaller extends ScriptedInstallBase
             zen_deregister_admin_pages('numinixSeekmodoConnect');
             zen_deregister_admin_pages('numinixSeekmodoUpdates');
         }
+        // Zen Cart keeps the permissions admin profiles had for these pages.
+        if (defined('TABLE_ADMIN_PAGES_TO_PROFILES')) {
+            $this->dbConn->Execute(
+                'DELETE FROM ' . TABLE_ADMIN_PAGES_TO_PROFILES . " WHERE page_key IN ('numinixSeekmodoConnect', 'numinixSeekmodoUpdates')"
+            );
+        }
         $this->removeLegacyChatTicketAdminPages();
         $this->cleanupLegacyExternalArtifacts();
         $this->cleanupRuntimeArtifacts();
@@ -729,7 +735,16 @@ class ScriptedInstaller extends ScriptedInstallBase
         }
 
         foreach (['suggest.php', 'suggest', '.htaccess'] as $file) {
-            $this->removeOwnedLegacyFile($root . '/v1/' . $file, ['Seekmodo', 'numinix_seekmodo']);
+            $this->removeOwnedLegacyFile($root . '/v1/' . $file, ['Seekmodo', '# Parent of /v1/suggest']);
+        }
+        // v1.3.92 to v1.3.100 used a folder here, which later versions renamed.
+        foreach (array_merge([$root . '/v1/suggest'], glob($root . '/v1/suggest.dirbak.*') ?: []) as $dir) {
+            if (is_dir($dir) && !is_link($dir)) {
+                foreach (['index.php', '.htaccess'] as $file) {
+                    $this->removeOwnedLegacyFile($dir . '/' . $file, ['Seekmodo']);
+                }
+                $this->removeEmptyDirectory($dir);
+            }
         }
         $this->removeEmptyDirectory($root . '/v1');
 

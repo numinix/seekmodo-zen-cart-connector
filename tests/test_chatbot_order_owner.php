@@ -26,7 +26,7 @@ if (PHP_SAPI === 'cli-server') {
     return;
 }
 
-$library = dirname(__DIR__) . '/zc_plugins/SeekmodoAiChatbot/v1.1.13/catalog/includes/library/SeekmodoAiChatbot';
+$library = dirname(__DIR__) . '/zc_plugins/SeekmodoAiChatbot/v1.1.14/catalog/includes/library/SeekmodoAiChatbot';
 foreach (['ChatbotException', 'McpClient', 'KbStore', 'SitemapProductIndex', 'SeekmodoProductSearch', 'SeekmodoTenantChatTools', 'StoreTools', 'ChatAgent'] as $class) {
     require_once $library . '/' . $class . '.php';
 }
@@ -49,6 +49,23 @@ register_shutdown_function(static function () use ($server): void {
 for ($i = 0; $i < 50 && !($up = @fsockopen('127.0.0.1', $port)); $i++) {
     usleep(100000);
 }
+
+define('TABLE_ORDERS_STATUS', 'orders_status');
+$db = new class {
+    public function Execute(string $sql): object
+    {
+        return new class {
+            public bool $EOF = false;
+            /** @var array<string, mixed> */
+            public array $fields = ['orders_status_id' => '2', 'orders_status_name' => 'Shipped'];
+
+            public function MoveNext(): void
+            {
+                $this->EOF = true;
+            }
+        };
+    }
+};
 
 $lookup = static function (int $ordersId) use ($port): array {
     $agent = new SeekmodoAiChatbot\ChatAgent(
@@ -78,6 +95,7 @@ ownerCheck($lookup(558) === $missing, 'an unknown order gets the same answer');
 $own = $lookup(556);
 ownerCheck($own['ok'] === true && $own['verify']['orders_id'] === 556, "the shopper's own order is shown");
 ownerCheck($own['lines']['lines'] === [['orders_products_id' => 1, 'products_name' => 'Mug', 'products_quantity' => 2]], 'with its lines');
+ownerCheck($own['verify']['orders_status_name'] === 'Shipped' && $own['verify']['status_history'][0]['orders_status_name'] === 'Shipped', "with the store's name for its status");
 $text = json_encode($own);
 ownerCheck(strpos($text, 'On its way') !== false, 'with comments the store sent the shopper');
 ownerCheck(!preg_match('/Staff only|Private Road|4111|10\.0\.0\.1|internal/', $text), 'without staff notes, addresses or payment details');

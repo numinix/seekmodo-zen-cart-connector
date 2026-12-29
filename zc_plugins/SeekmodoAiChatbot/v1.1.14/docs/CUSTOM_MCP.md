@@ -85,9 +85,9 @@ Every key is optional. Return `[]` for a tool that any visitor may use.
 | Key | Meaning |
 |-----|---------|
 | `login` | `true`: only for a shopper who is logged in to an account. Guest checkout does not count. |
-| `identity` | Arguments the chatbot fills in from the login, as argument name => `email`, `customers_id`, `first_name` or `last_name`. The assistant never sees or sets them. A tool with `identity` always needs a login. |
+| `identity` | Arguments the chatbot fills in from the login, as argument name => `email`, `customers_id`, `first_name` or `last_name`. The assistant never sees or sets them. A tool with `identity` always needs a login. The chatbot leaves the tool out when an argument here is not in its `inputSchema()`. |
 | `changes_order` | `false` on a tool that changes something other than an order. Any other tool that changes something is offered only while the chatbot's order changes setting is on. |
-| `replaces` | `mcp_order_lookup`: answer order questions with this tool instead of the chatbot's own order lookup. |
+| `replaces` | `mcp_order_lookup`: answer order questions with this tool instead of the chatbot's own order lookup. It always needs a login. |
 | `instructions` | When and how the assistant should use the tool. Name other tools by their MCP names. |
 
 ## Rules that keep shoppers' data safe

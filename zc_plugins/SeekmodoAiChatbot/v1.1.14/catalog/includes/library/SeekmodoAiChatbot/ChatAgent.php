@@ -2859,6 +2859,23 @@ final class ChatAgent
     }
 
     /**
+     * Open the shopper's session as it is stored now, to change it. Close it
+     * with session_write_close() straight after the change.
+     */
+    public static function openSession(): void
+    {
+        if (session_status() === PHP_SESSION_ACTIVE) {
+            session_abort();
+        }
+        // Zen Cart repeats the first answer to an identical query.
+        if (isset($GLOBALS['queryCache']) && is_object($GLOBALS['queryCache'])) {
+            $GLOBALS['queryCache']->reset('ALL');
+        }
+        session_cache_limiter('');
+        session_start();
+    }
+
+    /**
      * Add an MCP fee product to the session cart; remove other pending fees with the same model prefix.
      */
     private function addMcpFeeProductToCart(int $productsId, string $modelPrefix): bool
@@ -2866,9 +2883,7 @@ final class ChatAgent
         if ($productsId < 1) {
             return false;
         }
-        if (session_status() !== PHP_SESSION_ACTIVE && function_exists('session_start')) {
-            session_start();
-        }
+        self::openSession();
         if (!isset($_SESSION['cart']) || !is_object($_SESSION['cart'])) {
             return false;
         }
@@ -3846,6 +3861,7 @@ Orders / account help:
 - If lookup fails ownership verification, say you could not find that order on their account; do not reveal whether the order exists for someone else.
 - When the shopper asks for shipping/tracking status, call mcp_order_lookup and use verify.has_tracking, verify.tracking_reference, and verify.tracking_url when those fields exist.
 - If has_tracking is true, share the tracking number and the Markdown tracking link. If false, say tracking is not available yet (often before dispatch).
+- When has_tracking is absent, give the order's status by name (orders_status_name) and any tracking number or link in the status_history comments. If there is none, say the order does not show a tracking number.
 - NEVER invent order status changes or refunds. Only report what tools return. If a tool refuses or the order cannot be changed, escalate via support ticket.
 - NEVER claim you changed an order unless the relevant tool returned ok=true. If it returned ok=true, confirm using the tool's customer_summary / message. Never contradict a successful tool result.
 TXT;
@@ -4040,6 +4056,7 @@ TXT;
             }
             return $out;
         };
+        $statusNames = self::orderStatusNames();
         $history = [];
         foreach ($pick($snapshot['status_history'] ?? [], ['orders_status_id', 'date_added', 'customer_notified', 'comments']) as $row) {
             // The store sent the shopper only the comments marked 1.
@@ -4047,15 +4064,34 @@ TXT;
                 unset($row['comments']);
             }
             unset($row['customer_notified']);
-            $history[] = $row;
+            $history[] = $row + ['orders_status_name' => $statusNames[(int) ($row['orders_status_id'] ?? 0)] ?? ''];
         }
         return [
             'ok' => true,
             'verify' => $pick([$order], ['orders_id', 'orders_status', 'date_purchased', 'shipping_method', 'order_total', 'currency'])[0]
-                + ['status_history' => $history, 'owned_by_logged_in_customer' => true],
+                + ['orders_status_name' => $statusNames[(int) ($order['orders_status'] ?? 0)] ?? '', 'status_history' => $history, 'owned_by_logged_in_customer' => true],
             'lines' => ['lines' => $pick($snapshot['products'] ?? [], ['orders_products_id', 'products_id', 'products_name', 'products_model', 'products_quantity', 'final_price', 'attributes'])],
             'source' => 'order.get',
         ];
+    }
+
+    /** @return array<int, string> order status id => name in the shopper's language */
+    private static function orderStatusNames(): array
+    {
+        global $db;
+        if (!isset($db) || !is_object($db) || !defined('TABLE_ORDERS_STATUS')) {
+            return [];
+        }
+        $names = [];
+        $rows = $db->Execute(
+            'SELECT orders_status_id, orders_status_name FROM ' . TABLE_ORDERS_STATUS
+            . ' WHERE language_id = ' . (int) ($_SESSION['languages_id'] ?? 1)
+        );
+        while ($rows && !$rows->EOF) {
+            $names[(int) $rows->fields['orders_status_id']] = (string) $rows->fields['orders_status_name'];
+            $rows->MoveNext();
+        }
+        return $names;
     }
 
     /**

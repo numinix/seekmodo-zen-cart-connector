@@ -436,7 +436,7 @@ seekmodo_ai_chatbot_ensure_config_keys($db, [
     'SEEKMODO_AI_CHATBOT_ALLOW_ORDER_MUTATIONS' => [
         'title' => 'Chatbot: Allow In-Chat Order Mutations',
         'value' => 'false',
-        'description' => 'When true, the chatbot may change editable orders in chat (engraving text, address, shipping upgrade, cancel). When false (default), it only looks up orders and shares My Account self-service edit links.',
+        'description' => 'When true, the chatbot may change editable orders in chat (address, shipping upgrade, cancel). When false (default), it only looks up orders.',
         'sort' => 55,
     ],
     'SEEKMODO_AI_CHATBOT_SESSION_IDLE_MINUTES' => [

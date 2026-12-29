@@ -66,10 +66,53 @@ if (!function_exists('numinix_seekmodo_endpoint_absolute_url')) {
     }
 }
 
+if (!function_exists('numinix_seekmodo_endpoint_session')) {
+    /**
+     * Keep an endpoint from undoing what the shopper's own page loads did.
+     *
+     * Zen Cart stores a session as one record and saves all of it when a
+     * request ends. An endpoint can run beside a page load, so saving its
+     * older copy could bring back an ordered cart or drop a new item. Call
+     * this once before the endpoint runs and once before it ends: only the
+     * values it changed are saved, onto the session as it is stored by then.
+     */
+    function numinix_seekmodo_endpoint_session(): void
+    {
+        static $before = null;
+        if (session_status() !== PHP_SESSION_ACTIVE) {
+            return;
+        }
+        if ($before === null) {
+            $before = $_SESSION;
+            return;
+        }
+        $after = $_SESSION;
+        $start = $before;
+        $before = null;
+        session_abort();
+        $changed = array_filter($after, static function ($value, $key) use ($start): bool {
+            return !array_key_exists($key, $start) || $start[$key] !== $value;
+        }, ARRAY_FILTER_USE_BOTH);
+        $removed = array_diff_key($start, $after);
+        if (($changed === [] && $removed === []) || headers_sent()) {
+            return;
+        }
+        // Zen Cart repeats the first answer to an identical query.
+        if (isset($GLOBALS['queryCache']) && is_object($GLOBALS['queryCache'])) {
+            $GLOBALS['queryCache']->reset('ALL');
+        }
+        session_cache_limiter('');
+        session_start();
+        $_SESSION = array_diff_key(array_replace($_SESSION, $changed), $removed);
+        session_write_close();
+    }
+}
+
 if (!function_exists('numinix_seekmodo_endpoint_json')) {
     /** Emit a JSON response and stop the request. */
     function numinix_seekmodo_endpoint_json(array $payload, int $status = 200): void
     {
+        numinix_seekmodo_endpoint_session();
         if (!headers_sent()) {
             http_response_code($status);
             header('Content-Type: application/json; charset=utf-8');
