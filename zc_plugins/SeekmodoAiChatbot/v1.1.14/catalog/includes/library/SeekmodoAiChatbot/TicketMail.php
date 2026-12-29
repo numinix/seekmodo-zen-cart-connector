@@ -86,7 +86,7 @@ final class TicketMail
             $html .= '<div style="margin:0 21px 12px;padding:12px 14px;border-radius:8px;background:' . $bg . ';">'
                 . '<div style="font-size:12px;font-weight:600;color:#555;margin-bottom:6px;">' . htmlspecialchars($label, ENT_QUOTES, 'UTF-8') . '</div>'
                 . '<div style="font-size:14px;line-height:1.45;color:#222;white-space:pre-wrap;">'
-                . htmlspecialchars($content, ENT_QUOTES, 'UTF-8') . '</div></div>';
+                . htmlspecialchars($content, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . '</div></div>';
         }
         return $html !== '' ? $html : '<p style="margin:0 21px;">(No messages.)</p>';
     }

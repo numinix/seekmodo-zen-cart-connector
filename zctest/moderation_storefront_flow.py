@@ -22,6 +22,7 @@ import json
 import os
 import re
 import sys
+import threading
 import time
 from urllib.parse import urlencode
 
@@ -249,6 +250,30 @@ assert_serp_html("enforce relevance", html, beacon_required=True)
 check("distinctSortCount" in html, "enforce: relevance sort-menu injection is present on rewritten results")
 rows = capture().get("captures") or []
 validate_search_captures("enforce relevance", rows, keyword)
+
+# --- A suggestion request must not undo a change to the cart --------------
+# Zen Cart saves the whole session when a request ends, so a slow request that
+# started before the shopper added a product could drop the product again.
+beta = products["beta"]
+capture(mode="slow")
+for attempt in range(3):
+    beside = threading.Thread(target=requests.post, args=(BASE + "index.php?seekmodo_endpoint=rich-suggest",), kwargs={
+        "json": {"q": f"{keyword} {attempt}"}, "cookies": session.cookies.copy(), "headers": dict(session.headers), "auth": session.auth, "timeout": 30,
+    })
+    beside.start()
+    time.sleep(0.4)
+    # From 2.2.3 Zen Cart takes cart links from the store's own pages only.
+    session.get(BASE + "index.php", params={"main_page": "index", "action": "buy_now", "products_id": str(beta["id"])},
+                headers={"Referer": BASE}, timeout=30)
+    overlapped = beside.is_alive()
+    beside.join()
+    if overlapped:
+        break
+capture(mode="ok")
+check(overlapped, "the product was added while a suggestion request ran")
+cart = session.get(BASE + "index.php", params={"main_page": "shopping_cart"}, timeout=30).text
+# An empty cart page can name the product too, so look for the cart line.
+check(re.search(rf'<input[^>]*name="products_id\[\]"[^>]*value="{int(beta["id"])}"', cart) is not None, "a suggestion request does not undo a change to the cart")
 
 # --- Defect 2: Zen Cart 2.2 disp_order choices must reorder results -------
 series = tuple(int(part) for part in ZC_VERSION.split(".")[:2] if part.isdigit())

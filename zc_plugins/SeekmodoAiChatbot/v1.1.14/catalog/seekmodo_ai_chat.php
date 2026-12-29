@@ -234,13 +234,6 @@ if (empty($rateDecision['ok'])) {
 
 $shopper = seekmodo_ai_chat_resolve_shopper();
 
-// Read-only chat calls run on every page view. Release the storefront
-// session before the archive lookup so a slow chat request cannot block
-// the next page load from this browser.
-if (in_array($action, ['list_chats', 'list_tickets'], true) && function_exists('session_write_close')) {
-    session_write_close();
-}
-
 if ($action === 'list_chats') {
     $rows = \SeekmodoAiChatbot\ChatArchive::listForShopper(
         (int) ($shopper['customers_id'] ?? 0),
@@ -273,9 +266,6 @@ if ($action === 'list_tickets') {
 
 if ($action === 'chat_status') {
     $chat = seekmodo_ai_chat_verify_session_owner($sessionId, $shopper);
-    if (function_exists('session_write_close')) {
-        session_write_close();
-    }
     if ($chat === null) {
         // A new chat has no archive row until the shopper's first
         // message, and the open widget polls before that. Answer 200 so
@@ -359,11 +349,6 @@ if ($action === 'reopen_chat') {
 $sessionGuard = seekmodo_ai_chat_ensure_owned_session($sessionId, $shopper);
 $sessionId = $sessionGuard['session_id'];
 $sessionForcedReset = !empty($sessionGuard['session_reset']);
-// Ownership is recorded. The reply can take up to the MCP timeout, and
-// that must not keep the shopper's page loads waiting on this session.
-if (function_exists('session_write_close')) {
-    session_write_close();
-}
 
 $llmProvider = \SeekmodoAiChatbot\Llm\LlmClient::configuredProvider();
 $llmApiKey = \SeekmodoAiChatbot\Llm\LlmClient::apiKeyFor($llmProvider);
@@ -721,13 +706,15 @@ function seekmodo_ai_chat_public_chat_row(array $row): array
 
 function seekmodo_ai_chat_session_claim(string $sessionId): void
 {
-    if ($sessionId === '') {
+    if ($sessionId === '' || seekmodo_ai_chat_session_claimed($sessionId)) {
         return;
     }
+    \SeekmodoAiChatbot\ChatAgent::openSession();
     if (!isset($_SESSION['seekmodo_ai_owned_sessions']) || !is_array($_SESSION['seekmodo_ai_owned_sessions'])) {
         $_SESSION['seekmodo_ai_owned_sessions'] = [];
     }
     $_SESSION['seekmodo_ai_owned_sessions'][$sessionId] = time();
+    session_write_close();
 }
 
 function seekmodo_ai_chat_session_claimed(string $sessionId): bool

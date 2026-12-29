@@ -2,9 +2,9 @@
 
 ## Unreleased
 
-## v1.6.0 — 2026-12-28
+## v1.6.0 — 2026-12-29
 
-Bundles **Seekmodo AI Chatbot v1.1.13**.
+Bundles **Seekmodo AI Chatbot v1.1.14**.
 
 ### Added
 
@@ -16,6 +16,20 @@ Bundles **Seekmodo AI Chatbot v1.1.13**.
 - **Search results pages load faster.** The store now asks Seekmodo only for the product details it uses, compressed, and keeps one connection open while a page loads. The gain is largest for searches that match more than 250 products. Results and their order are unchanged.
 - **Shadow mode no longer slows down long results.** A search that matched more than 250 products waited for every page, although only the first one is compared.
 - **The Vehicle Fitment page shows real counts.** It always showed 0 products with fitment. It now counts them in the store, with the number of vehicles.
+
+## v1.5.7 — 2026-12-29
+
+Bundles **Seekmodo AI Chatbot v1.1.14**.
+
+### Fixed
+
+- **Upgrading or uninstalling now removes every file that chatbot v1.1.1 copied into the store.** Three were left behind: two email templates with another shop's name, which Zen Cart used for the store's support emails, and an old customer portal script. A template you made your own is kept. The same cleanup also runs on a new install.
+- The same goes for the `v1/suggest` folder that connector v1.3.92 to v1.3.100 made in the store.
+- **A chat or search request in the background no longer undoes what the shopper just did.** When one overlapped another page load, it could bring back the cart of an order that had just been placed, send the shopper to the home page instead of the order confirmation, or drop a product that had just been added.
+- Order questions in the chat are answered with the store's own name for the order status.
+- The chatbot leaves out a store tool whose `identity` setting has a mistake, and a store's own order lookup always needs a login.
+- Uninstalling also removes the permissions that admin profiles had for the plugins' pages.
+- A message with invalid characters is no longer blank in reply emails.
 
 ## v1.5.6 — 2026-12-28
 
