@@ -23,6 +23,7 @@ Bundles **Seekmodo AI Chatbot v1.1.15**.
 - **A slow search suggestion or first chat answer can no longer undo a login.** When its response arrives after the login response, it does not send the browser back to the pre-login session or empty that session's cart.
 - **A chat resumed after a break keeps the request's language and currency.** Support-ticket email no longer runs without them when the stored session has expired.
 - **Chat follows the vehicle the shopper picked.** When vehicle fitment is on, chat product search uses the same fitment filter as storefront search and no longer offers a part made for another vehicle.
+- **Restock order sync is accepted for signed-in customers.** The store sent the shorter shopper-correlation token where Seekmodo requires a separate opaque customer key, so the order batch was rejected. Guest orders still send no customer key.
 - **Policy answers link the store's actual policy page even when the local knowledge backup answers.** The backup previously carried the policy text without the page address, and the chat now corrects a wrong invented page address when the answer names that policy page.
 
 ## v1.5.7 — 2026-12-29

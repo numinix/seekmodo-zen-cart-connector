@@ -243,6 +243,51 @@ zc_mod_check(file_put_contents($stateDir . '/meta.json', json_encode($meta, JSON
 zc_mod_check(file_put_contents($stateDir . '/product_ids.json', json_encode($relevanceIds)) !== false, 'gateway relevance product order written');
 zc_mod_check(file_put_contents($stateDir . '/product_id', (string) $relevanceIds[0]) !== false, 'legacy gateway product id written');
 
+$ordersTable = $prefix . 'orders';
+$ordersProductsTable = $prefix . 'orders_products';
+$customersTable = $prefix . 'customers';
+
+$customerInsert = "INSERT INTO {$customersTable}"
+    . " (customers_gender, customers_firstname, customers_lastname, customers_email_address, customers_password)"
+    . " VALUES ('m', 'ZCTest', 'Restock', 'zctest-restock@example.invalid', 'zctest-not-a-login')";
+zc_mod_check((bool) $db->query($customerInsert), 'controlled restock customer inserted');
+$restockCustomerId = (int) $db->insert_id;
+
+function zc_mod_insert_restock_order(mysqli $db, string $ordersTable, string $ordersProductsTable, int $customerId, bool $guest, array $spec): int
+{
+    $name = $guest ? 'ZCTest Guest' : 'ZCTest Restock';
+    $email = $guest ? 'zctest-restock-guest@example.invalid' : 'zctest-restock@example.invalid';
+    $sql = "INSERT INTO {$ordersTable}"
+        . " (customers_id, customers_name, customers_email_address, delivery_name, billing_name, date_purchased,"
+        . " orders_status, currency, currency_value, order_total, payment_method, payment_module_code,"
+        . " shipping_module_code, language_code)"
+        . " VALUES (" . (int) $customerId . ","
+        . " '" . $db->real_escape_string($name) . "',"
+        . " '" . $db->real_escape_string($email) . "',"
+        . " '" . $db->real_escape_string($name) . "',"
+        . " '" . $db->real_escape_string($name) . "',"
+        . " NOW(), 1, 'USD', 1.000000, 10.0000, 'zctest', 'zctest', 'zctest', 'en')";
+    if (!$db->query($sql)) {
+        return 0;
+    }
+    $orderId = (int) $db->insert_id;
+    $productId = (int) $spec['id'];
+    $model = $db->real_escape_string((string) $spec['model']);
+    $productName = $db->real_escape_string((string) $spec['name']);
+    $lineSql = "INSERT INTO {$ordersProductsTable}"
+        . " (orders_id, products_id, products_model, products_name, products_price, final_price, products_quantity, products_prid)"
+        . " VALUES ({$orderId}, {$productId}, '{$model}', '{$productName}', 10.0000, 10.0000, 1, '" . $productId . "')";
+    if (!$db->query($lineSql)) {
+        return 0;
+    }
+    return $orderId;
+}
+
+$signedOrderId = zc_mod_insert_restock_order($db, $ordersTable, $ordersProductsTable, $restockCustomerId, false, $specs['alpha']);
+$guestOrderId = zc_mod_insert_restock_order($db, $ordersTable, $ordersProductsTable, 0, true, $specs['beta']);
+zc_mod_check($restockCustomerId > 0 && $signedOrderId > 0, 'controlled signed-in restock order inserted');
+zc_mod_check($guestOrderId > 0, 'controlled guest restock order inserted');
+
 $dirtyJson = json_encode([(int) $specs['alpha']['id']]);
 zc_mod_check(is_string($dirtyJson) && zc_mod_config_set($db, $prefix, 'NUMINIX_SEEKMODO_DIRTY_PRODUCTS', $dirtyJson, 'Seekmodo dirty products'), 'delta indexer dirty product queued');
 

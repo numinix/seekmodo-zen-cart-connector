@@ -46,6 +46,12 @@ function zc_cli_paths(array $rows, string $path): array
     }));
 }
 
+function zc_cli_body(array $capture): array
+{
+    $decoded = json_decode((string) ($capture['body'] ?? ''), true);
+    return is_array($decoded) ? $decoded : [];
+}
+
 function zc_cli_docs(array $capture): array
 {
     $decoded = json_decode((string) ($capture['body'] ?? ''), true);
@@ -187,6 +193,49 @@ if (preg_match('/inventory_rows=([0-9]+)/', $restock['output'], $m)) {
 if (preg_match('/inventory_batches=([0-9]+)/', $restock['output'], $m)) {
     zc_cli_check((int) $m[1] >= 1, 'restock push sent at least one inventory batch');
 }
+$orderRows = zc_cli_paths($rows, '/v1/restock.orders.upsert');
+zc_cli_check($orderRows !== [], 'restock push sent recent order lines');
+$orderCount = 0;
+$sawIdentifiedCustomer = false;
+$sawGuestOrder = false;
+$customerKeysValid = true;
+$orderPayloadsMinimised = true;
+foreach ($orderRows as $row) {
+    $body = zc_cli_body($row);
+    $orders = $body['orders'] ?? [];
+    if (!is_array($orders)) {
+        $customerKeysValid = false;
+        continue;
+    }
+    foreach ($orders as $order) {
+        if (!is_array($order)) {
+            $customerKeysValid = false;
+            continue;
+        }
+        $orderCount++;
+        $customerKey = $order['customer_key'] ?? null;
+        if ($customerKey === null) {
+            $sawGuestOrder = true;
+        } elseif (is_string($customerKey) && preg_match('/^[a-f0-9]{64}$/', $customerKey) === 1) {
+            $sawIdentifiedCustomer = true;
+        } else {
+            $customerKeysValid = false;
+            echo 'invalid restock customer_key: ' . var_export($customerKey, true) . "\n";
+        }
+        $raw = json_encode($order);
+        if (!is_string($raw)
+            || strpos($raw, 'zctest-restock@example.invalid') !== false
+            || strpos($raw, 'zctest-restock-guest@example.invalid') !== false
+            || strpos($raw, 'ZCTest Restock') !== false
+            || strpos($raw, 'ZCTest Guest') !== false) {
+            $orderPayloadsMinimised = false;
+        }
+    }
+}
+zc_cli_check($orderCount >= 2, "restock push uploaded the controlled signed-in and guest orders ({$orderCount} orders)");
+zc_cli_check($customerKeysValid && $sawIdentifiedCustomer, 'identified restock customer keys are exactly 64 lowercase hex characters');
+zc_cli_check($sawGuestOrder, 'guest restock orders omit customer_key rather than inventing one');
+zc_cli_check($orderPayloadsMinimised, 'restock order payloads contain no customer name or email address');
 
 echo 'controlled product ids: alpha=' . $targetIds['alpha']
     . ' zeta=' . $targetIds['zeta']

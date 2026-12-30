@@ -276,6 +276,26 @@ if (!function_exists('numinix_seekmodo_customer_token')) {
     }
 }
 
+if (!function_exists('numinix_seekmodo_restock_customer_key')) {
+    /**
+     * Pseudonymise a customer id for restock demand history. The gateway
+     * accepts exactly one opaque 64-character hex key; the shorter zcc_
+     * telemetry token is a different surface and is rejected there.
+     */
+    function numinix_seekmodo_restock_customer_key(int $customerId): string
+    {
+        if ($customerId <= 0) {
+            return '';
+        }
+        $tenant = defined('NUMINIX_SEEKMODO_TENANT_ID') ? trim((string) NUMINIX_SEEKMODO_TENANT_ID) : '';
+        $secret = defined('NUMINIX_SEEKMODO_SHARED_SECRET') ? trim((string) NUMINIX_SEEKMODO_SHARED_SECRET) : '';
+        $input = 'zen-cart-restock-customer|' . $tenant . '|' . $customerId;
+        return $secret !== ''
+            ? hash_hmac('sha256', $input, $secret)
+            : hash('sha256', $input);
+    }
+}
+
 if (!function_exists('numinix_seekmodo_order_token')) {
     /**
      * Pseudonymise a Zen Cart order id in conversion telemetry. Order

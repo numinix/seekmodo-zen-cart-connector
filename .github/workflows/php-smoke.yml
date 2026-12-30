@@ -187,6 +187,7 @@ jobs:
           php tests/test_admin_portal_base.php
           php tests/test_vehicle_fitment.php
           php tests/test_chatbot_vehicle_fitment.php
+          php tests/test_restock_customer_key.php
       - name: Run release packaging invariants
         run: |
           python3 tests/test_build_release_packaging.py
