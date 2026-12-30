@@ -4,7 +4,7 @@
 
 ### Fixed
 
-- When a shopper has picked a vehicle, chat product search uses the same fitment filter as storefront search. It no longer offers a part made for another vehicle, including when the local catalog search is used as a fallback.
+- When a shopper has picked a vehicle, chat product search uses the same fitment filter as storefront search and rechecks returned products in the store. Direct catalog lookups, sitemap results, and linked product recommendations are checked the same way, so chat no longer offers a part made for another vehicle, including when the local catalog search is used as a fallback.
 - Chat status checks and messages once again keep the shopper's Zen Cart session alive while the chat is open, without saving over login, cart, or order changes made by another page.
 - A slow first chat answer that arrives just after login no longer sends the browser back to the pre-login session; on Zen Cart 2.1.1 and 2.2.3 it no longer empties that session's cart.
 - If a chat resumes after the stored session has expired, the request's language and currency are still available for support-ticket email. Shopper-owned state such as the cart and login still comes only from the stored session.

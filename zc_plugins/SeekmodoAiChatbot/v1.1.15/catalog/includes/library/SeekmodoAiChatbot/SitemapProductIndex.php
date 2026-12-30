@@ -59,9 +59,12 @@ final class SitemapProductIndex
     /**
      * Search the product index by name keyword.
      *
+     * A limit of zero returns every match so callers can filter before
+     * applying their own display limit.
+     *
      * @return list<array{products_id: int, url: string, name: string, score: float}>
      */
-    public function search(string $query): array
+    public function search(string $query, int $limit = 10): array
     {
         $index = $this->loadIndex();
         $terms = preg_split('/\s+/', mb_strtolower($query));
@@ -87,7 +90,7 @@ final class SitemapProductIndex
         }
 
         usort($results, static fn (array $a, array $b): int => $b['score'] <=> $a['score']);
-        return array_slice($results, 0, 10);
+        return $limit <= 0 ? $results : array_slice($results, 0, $limit);
     }
 
     /**
