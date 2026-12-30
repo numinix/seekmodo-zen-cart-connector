@@ -1787,8 +1787,8 @@ final class ChatAgent
                 if ($query === '') {
                     return ['error' => 'query is required'];
                 }
-                $unfiltered = $this->sitemapIndex->search($query);
-                $results = $this->filterSitemapProductResultsForVehicle($unfiltered);
+                $unfiltered = $this->sitemapIndex->search($query, 0);
+                $results = array_slice($this->filterSitemapProductResultsForVehicle($unfiltered), 0, 10);
                 $response = [
                     'results' => $results,
                     'total' => count($results),

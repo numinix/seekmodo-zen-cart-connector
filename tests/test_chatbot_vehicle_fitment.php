@@ -299,16 +299,21 @@ fitCheck(($directResolve['error'] ?? '') === 'product_does_not_fit_selected_vehi
 
 $sitemapDir = $store . '/sitemap-index';
 mkdir($sitemapDir, 0777, true);
-file_put_contents($sitemapDir . '/sitemap-index.json', json_encode([
+$sitemapRows = [
     ['products_id' => 181, 'url' => 'https://shop.example/index.php?main_page=product_info&products_id=181', 'name' => 'Front Brake Pad Set - Ford F-150'],
     ['products_id' => 182, 'url' => 'https://shop.example/index.php?main_page=product_info&products_id=182', 'name' => 'Rear Brake Pad Set - Toyota Camry'],
     ['products_id' => 183, 'url' => 'https://shop.example/index.php?main_page=product_info&products_id=183', 'name' => 'Universal Brake Cleaner'],
-]));
+];
+for ($i = 0; $i < 10; $i++) {
+    $sitemapRows[] = ['products_id' => 190 + $i, 'url' => 'https://shop.example/index.php?main_page=product_info&products_id=' . (190 + $i), 'name' => 'Brake Brake Brake Camry Hardware ' . $i];
+}
+file_put_contents($sitemapDir . '/sitemap-index.json', json_encode($sitemapRows));
 $sitemap = fitCall(fitAgent($port, $sitemapDir), 'executeTool', ['sitemap_find_product', ['query' => 'brake']]);
 $sitemapNames = array_column($sitemap['results'] ?? [], 'name');
 sort($sitemapNames);
 fitCheck($sitemapNames === ['Front Brake Pad Set - Ford F-150', 'Universal Brake Cleaner'], 'sitemap product lookup keeps exact-fit and universal products only');
-fitCheck(($sitemap['total'] ?? 0) === 2 && ($sitemap['vehicle_filter']['results_before'] ?? 0) === 3, 'sitemap product lookup records the hard vehicle filter');
+fitCheck(($sitemap['total'] ?? 0) === 2 && ($sitemap['vehicle_filter']['results_before'] ?? 0) === 13, 'sitemap product lookup records the hard vehicle filter');
+fitCheck(($sitemap['vehicle_filter']['results_after'] ?? 0) === 2, 'sitemap fitment filtering runs before the ten-result display limit');
 
 $agent = fitAgent($port, $sitemapDir);
 $unsafeReply = '1. [Engine Oil Filter - Toyota Camry](https://shop.example/index.php?main_page=product_info&products_id=184)' . "\n" . 'Price: $12.99';

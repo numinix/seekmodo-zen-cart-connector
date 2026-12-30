@@ -85,8 +85,17 @@ $testProducts = [
 ];
 if ($name === 'product.search') {
     $nameFilter = strtolower((string) ($args['name'] ?? ''));
-    $rows = array_values(array_filter($testProducts, static function (array $row) use ($nameFilter): bool {
-        return $nameFilter === '' || stripos((string) $row['name'], $nameFilter) !== false;
+    $terms = array_filter(preg_split('/\s+/', $nameFilter) ?: []);
+    $rows = array_values(array_filter($testProducts, static function (array $row) use ($nameFilter, $terms): bool {
+        if ($nameFilter === '') {
+            return true;
+        }
+        foreach ($terms as $term) {
+            if (stripos((string) $row['name'], $term) !== false || stripos((string) $row['model'], $term) !== false) {
+                return true;
+            }
+        }
+        return false;
     }));
     $result = ['structuredContent' => ['products' => $rows]];
 } elseif ($name === 'product.get') {
