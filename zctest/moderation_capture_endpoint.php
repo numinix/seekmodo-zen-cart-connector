@@ -326,10 +326,14 @@ if ($status !== 200) {
 
 if ($mode === 'slow' && $path === '/v1/suggest') {
     // Hold the answer until the test flips the mode back, but never past the
-    // connector's 1.5 second hot-path limit. The capture row above is written
-    // before this wait, so the test can prove the endpoint really reached the
-    // gateway (and had already opened the pre-login session) before logging in.
-    $slowDeadline = microtime(true) + 1.2;
+    // fixture's configured five second hot-path limit. The capture row above
+    // is written before this wait, so the test can prove the endpoint really
+    // reached the gateway (and had already opened the pre-login session)
+    // before logging in. The fixture deliberately uses the maximum supported
+    // hot-path timeout: a login on a loaded matrix host can legitimately take
+    // longer than the 1.5 second default, and the session regression being
+    // tested here must be impossible at every supported timeout.
+    $slowDeadline = microtime(true) + 4.0;
     while (microtime(true) < $slowDeadline) {
         clearstatcache(true, $stateDir . '/mode');
         $currentMode = trim((string) @file_get_contents($stateDir . '/mode'));
