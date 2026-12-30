@@ -75,6 +75,11 @@ custom_tests:
     executor: local
     classification: plugin_defect
     timeout_seconds: 180
+  - name: vehicle-picker-flow
+    script: zctest/vehicle_picker_flow.py
+    executor: local
+    classification: plugin_defect
+    timeout_seconds: 240
   - name: moderation-storefront-flow
     script: zctest/moderation_storefront_flow.py
     executor: local

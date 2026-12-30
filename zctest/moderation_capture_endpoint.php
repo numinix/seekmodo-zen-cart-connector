@@ -209,7 +209,7 @@ if (isset($_GET['token'])) {
         $config['login_customer'] = $customerId > 0 ? ['id' => $customerId, 'email' => $email] : null;
         $loginDb->close();
     }
-    if (isset($_GET['set_mode']) || isset($_GET['set_enhanced']) || isset($_GET['set_default_sort'])) {
+    if (isset($_GET['set_mode']) || isset($_GET['set_enhanced']) || isset($_GET['set_default_sort']) || isset($_GET['set_fitment'])) {
         $db = zctest_sm_db(__DIR__);
         if (isset($_GET['set_default_sort']) && is_string($_GET['set_default_sort'])) {
             $sort = $_GET['set_default_sort'];
@@ -222,8 +222,7 @@ if (isset($_GET['token'])) {
             }
             $config['mode'] = zctest_sm_update_config($db, 'NUMINIX_SEEKMODO_MODE', $mode) ? $mode : null;
         }
-        if (isset($_GET['set_enhanced'])) {
-            $enabled = (string) $_GET['set_enhanced'] === '1';
+        if (isset($_GET['set_enhanced']) || isset($_GET['set_fitment'])) {
             $table = DB_PREFIX . 'configuration';
             $row = $db->query("SELECT configuration_value FROM {$table} WHERE configuration_key = 'NUMINIX_SEEKMODO_UI_CONFIG' LIMIT 1");
             $raw = $row && $row->num_rows ? (string) $row->fetch_assoc()['configuration_value'] : '';
@@ -231,14 +230,32 @@ if (isset($_GET['token'])) {
             if (!is_array($decoded)) {
                 $decoded = [];
             }
-            if (!isset($decoded['settings']) || !is_array($decoded['settings'])) {
-                $decoded['settings'] = [];
+            if (isset($_GET['set_enhanced'])) {
+                $enabled = (string) $_GET['set_enhanced'] === '1';
+                if (!isset($decoded['settings']) || !is_array($decoded['settings'])) {
+                    $decoded['settings'] = [];
+                }
+                $decoded['settings']['enhanced_native'] = $enabled;
+                $config['enhanced_native'] = $enabled;
             }
-            $decoded['settings']['enhanced_native'] = $enabled;
+            if (isset($_GET['set_fitment'])) {
+                $fitmentEnabled = (string) $_GET['set_fitment'] === '1';
+                if (!isset($decoded['fitment']) || !is_array($decoded['fitment'])) {
+                    $decoded['fitment'] = [];
+                }
+                $decoded['fitment']['enabled'] = $fitmentEnabled;
+                $decoded['fitment']['picker_placement'] = 'header_bar';
+                $config['fitment'] = $fitmentEnabled;
+            }
             $encoded = json_encode($decoded, JSON_UNESCAPED_SLASHES);
-            $config['enhanced_native'] = is_string($encoded) && zctest_sm_update_config($db, 'NUMINIX_SEEKMODO_UI_CONFIG', $encoded)
-                ? $enabled
-                : null;
+            if (!is_string($encoded) || !zctest_sm_update_config($db, 'NUMINIX_SEEKMODO_UI_CONFIG', $encoded)) {
+                if (isset($config['enhanced_native'])) {
+                    $config['enhanced_native'] = null;
+                }
+                if (isset($config['fitment'])) {
+                    $config['fitment'] = null;
+                }
+            }
         }
         $db->close();
     }
@@ -455,6 +472,64 @@ if ($path === '/v1/tenants/token') {
         'session_id' => 'zctest',
         'token_type' => 'browser',
     ]);
+}
+
+if ($path === '/v1/vehicles.picker.options') {
+    $request = json_decode($body, true);
+    $year = is_array($request) ? (int) ($request['year'] ?? 0) : 0;
+    $make = is_array($request) ? trim((string) ($request['make'] ?? '')) : '';
+    if ($year === 0) {
+        zctest_sm_json([
+            'years' => [
+                ['value' => 2007, 'label' => '2007-2008', 'type' => 'range', 'year_end' => 2008],
+                ['value' => 2007, 'label' => '2007-2012', 'type' => 'range', 'year_end' => 2012],
+            ],
+            'makes' => [],
+            'models' => [],
+            'engine_codes' => [],
+        ]);
+    }
+    if ($make === '') {
+        zctest_sm_json([
+            'years' => [],
+            'makes' => [['value' => 'Honda', 'label' => 'Honda']],
+            'models' => [],
+            'engine_codes' => [],
+        ]);
+    }
+    zctest_sm_json([
+        'years' => [],
+        'makes' => [],
+        'models' => [['value' => 'Civic', 'label' => 'Civic', 'seekmodo_vehicle_ids' => [901, 902]]],
+        'engine_codes' => [],
+    ]);
+}
+
+if ($path === '/v1/fitment.resolve') {
+    zctest_sm_json([
+        'resolved' => true,
+        'vehicle' => [
+            'vehicle_id' => 901,
+            'year' => '2007-2008',
+            'make' => 'Honda',
+            'model' => 'Civic',
+            'label' => '2007-2008 Honda Civic',
+            'slug' => 'parts-for-2007-2008-honda-civic',
+            'product_count' => 8,
+        ],
+    ]);
+}
+
+if ($path === '/v1/vehicle.taxonomy.lookup') {
+    $request = json_decode($body, true);
+    $vehicleId = is_array($request) ? (int) ($request['vehicle_id'] ?? 0) : 0;
+    $rows = [
+        901 => ['vehicle_id' => 901, 'year_start' => 2007, 'year_end' => 2008, 'make_name' => 'Honda', 'model_name' => 'Civic', 'slug' => 'parts-for-2007-2008-honda-civic', 'product_count' => 8],
+        902 => ['vehicle_id' => 902, 'year_start' => 2007, 'year_end' => 2012, 'make_name' => 'Honda', 'model_name' => 'Civic', 'slug' => 'parts-for-2007-2012-honda-civic', 'product_count' => 5],
+    ];
+    zctest_sm_json(isset($rows[$vehicleId])
+        ? ['found' => true, 'vehicle' => $rows[$vehicleId]]
+        : ['found' => false, 'vehicle' => null]);
 }
 
 if (strpos($path, '/v1/restock.') === 0) {

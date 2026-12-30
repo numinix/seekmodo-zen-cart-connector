@@ -32,6 +32,7 @@ if (!function_exists('numinix_seekmodo_vehicle_search_active') || !numinix_seekm
 require_once __DIR__ . '/includes/functions/numinix_seekmodo_vehicle_lib.php';
 
 $year = numinix_seekmodo_input_int($_GET, 'year');
+$yearEnd = numinix_seekmodo_input_int($_GET, 'year_end');
 $make = mb_substr(trim((string) numinix_seekmodo_input_scalar($_GET, 'make', '')), 0, 120);
 $model = mb_substr(trim((string) numinix_seekmodo_input_scalar($_GET, 'model', '')), 0, 120);
 
@@ -51,7 +52,7 @@ switch (numinix_seekmodo_input_scalar($_GET, 'vehicle_action', '')) {
         break;
 
     case 'resolve':
-        $answer = numinix_seekmodo_vehicle_resolve($year, $make, $model);
+        $answer = numinix_seekmodo_vehicle_resolve($year, $make, $model, $yearEnd > 0 ? $yearEnd : null);
         break;
 
     case 'vin':
