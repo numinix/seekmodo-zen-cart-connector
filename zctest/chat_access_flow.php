@@ -18,6 +18,8 @@ $token = bin2hex(random_bytes(16));
 $id = bin2hex(random_bytes(6));
 $file = 'zctest_chat_access_' . $id . '.php';
 $log = $root . '/cache/zctest_chat_access_' . $id . '.jsonl';
+$fakeAutoLoader = $root . '/includes/auto_loaders/config.zctest_chat_access_fake.php';
+$fakeInit = $root . '/includes/init_includes/zctest_chat_access_fake_adapter.php';
 
 // The MCP stand-in runs as its own local process, out of reach of the
 // fixture's basic auth, which would replace the chatbot's own token.
@@ -28,6 +30,16 @@ $call = json_decode((string) file_get_contents('php://input'), true);
 $name = (string) ($call['params']['name'] ?? '');
 $args = (array) ($call['params']['arguments'] ?? []);
 file_put_contents('__LOG__', json_encode(['name' => $name, 'args' => $args]) . "\n", FILE_APPEND | LOCK_EX);
+if ((int) ($args['orders_id'] ?? 0) === 700099 || ($name === 'coupon.validate' && ($args['code'] ?? '') === 'ZC-SLOW')) {
+    // The test releases this answer only after login completes. The log row
+    // above first proves that the chat request reached its tool call, so the
+    // endpoint had already opened the pre-login session.
+    $release = '__LOG__.release';
+    $deadline = microtime(true) + 8;
+    while (!is_file($release) && microtime(true) < $deadline) {
+        usleep(50000);
+    }
+}
 $orders = json_decode((string) file_get_contents('__LOG__.orders'), true);
 $order = $orders[(string) ($args['orders_id'] ?? '')] ?? null;
 header('Content-Type: application/json');
@@ -77,33 +89,6 @@ namespace {
 
 }
 
-namespace SeekmodoAiChatbot\Llm {
-    if (!class_exists(OpenAiCompatibleAdapter::class, false)) {
-        final class OpenAiCompatibleAdapter implements ProviderAdapter
-        {
-            public function __construct(string $apiKey, string $baseUrl = '', string $providerName = 'openai')
-            {
-            }
-
-            public function name(): string
-            {
-                return 'openai';
-            }
-
-            public function chat(string $model, array $messages, array $tools, array $opts = []): LlmResult
-            {
-                $last = end($messages);
-                if (($last['role'] ?? '') === 'tool') {
-                    return new LlmResult(['choices' => [['message' => ['content' => (string) $last['content']]]]]);
-                }
-                [$name, $arguments] = explode(' ', (string) $last['content'], 2);
-                return new LlmResult(['choices' => [['message' => ['content' => '', 'tool_calls' => [
-                    ['id' => 'call_1', 'type' => 'function', 'function' => ['name' => $name, 'arguments' => $arguments]],
-                ]]]]]);
-            }
-        }
-    }
-}
 
 namespace {
     if (!empty($_SESSION['zctest_guest_notifier'])) {
@@ -140,6 +125,64 @@ $check = static function (string $label, bool $ok, string $detail = '') use (&$f
 
 $version = (string) ($db->query("SELECT version FROM {$table('plugin_control')} WHERE unique_key = 'SeekmodoAiChatbot'")->fetch_assoc()['version'] ?? '');
 $check('the chatbot is installed', $version !== '');
+
+// Install the deterministic AI adapter through Zen Cart's own auto-loader.
+// The access probes above use the local backdoor for controlled session
+// setup, but the login race below must run through the real encapsulated
+// index.php endpoint. Defining the adapter only in the backdoor process
+// would leave that production request on the real provider and make the
+// race nondeterministic.
+$fakeAdapter = <<<'PHP'
+<?php
+namespace {
+    $zctestLlmDir = DIR_FS_CATALOG . 'zc_plugins/SeekmodoAiChatbot/__VERSION__/catalog/includes/library/SeekmodoAiChatbot/Llm/';
+    if (is_file($zctestLlmDir . 'LlmResult.php')) {
+        require_once $zctestLlmDir . 'LlmResult.php';
+    }
+    if (is_file($zctestLlmDir . 'ProviderAdapter.php')) {
+        require_once $zctestLlmDir . 'ProviderAdapter.php';
+    }
+}
+
+namespace SeekmodoAiChatbot\Llm {
+    if (!class_exists(OpenAiCompatibleAdapter::class, false)) {
+        final class OpenAiCompatibleAdapter implements ProviderAdapter
+        {
+            public function __construct(string $apiKey, string $baseUrl = '', string $providerName = 'openai')
+            {
+            }
+
+            public function name(): string
+            {
+                return 'openai';
+            }
+
+            public function chat(string $model, array $messages, array $tools, array $opts = []): LlmResult
+            {
+                $last = end($messages);
+                if (($last['role'] ?? '') === 'tool') {
+                    return new LlmResult(['choices' => [['message' => ['content' => (string) $last['content']]]]]);
+                }
+                [$name, $arguments] = explode(' ', (string) $last['content'], 2);
+                return new LlmResult(['choices' => [['message' => ['content' => '', 'tool_calls' => [
+                    ['id' => 'call_1', 'type' => 'function', 'function' => ['name' => $name, 'arguments' => $arguments]],
+                ]]]]]);
+            }
+        }
+    }
+}
+PHP;
+$fakeAutoLoaderWritten = file_put_contents($fakeAutoLoader, <<<'PHP'
+<?php
+// Test-only deterministic AI adapter for chat-access-flow. Removed by that test.
+$autoLoadConfig[89][] = [
+    'autoType' => 'init_script',
+    'loadFile' => 'zctest_chat_access_fake_adapter.php',
+];
+PHP
+);
+$fakeInitWritten = file_put_contents($fakeInit, str_replace('__VERSION__', $version, $fakeAdapter));
+$check('the deterministic AI stand-in is registered for production endpoint requests', $fakeAutoLoaderWritten !== false && $fakeInitWritten !== false);
 
 file_put_contents($log . '.php', str_replace('__LOG__', $log, $mcp));
 // Linux gives ports from 32768 up to outgoing connections.
@@ -185,6 +228,13 @@ $customer = static function (string $email) use ($db, $table): int {
 $mine = $customer("me-{$id}@example.com");
 $other = $customer("other-{$id}@example.com");
 $noEmail = $customer('');
+$loginEmail = "login-{$id}@example.com";
+$loginPassword = 'zctest-login-password';
+$loginCustomer = $customer($loginEmail);
+$db->query("UPDATE {$table('customers')} SET customers_password = '" . $db->real_escape_string(password_hash($loginPassword, PASSWORD_DEFAULT)) . "' WHERE customers_id = {$loginCustomer}");
+$db->query("INSERT INTO {$table('address_book')} (customers_id, entry_firstname, entry_lastname, entry_street_address, entry_postcode, entry_city, entry_country_id, entry_zone_id) VALUES ({$loginCustomer}, 'Zctest', 'Login', '1 Test Street', '00000', 'Testville', 223, 18)");
+$loginAddressId = (int) $db->insert_id;
+$db->query("UPDATE {$table('customers')} SET customers_default_address_id = {$loginAddressId} WHERE customers_id = {$loginCustomer}");
 $orders = [];
 foreach ([700001 => $mine, 700002 => $other, 700003 => 0, 700004 => $noEmail] as $ordersId => $owner) {
     $orders[$ordersId] = ['orders_id' => $ordersId, 'customers_id' => $owner, 'orders_status' => 1];
@@ -390,12 +440,271 @@ unset($new);
 $check('starting a chat keeps the cart', $inCart());
 @unlink($jar);
 
+// Cookie-accurate browser for overlapping-response tests. Each request sends
+// the cookies current when it starts; Set-Cookie is merged only when that
+// response finishes. curl's shared cookie-jar file cannot represent that race.
+final class ZctestCookieBrowser
+{
+    private array $cookies = [];
+    private string $base;
+    private string $auth;
+
+    public function __construct(string $base, string $auth)
+    {
+        $this->base = rtrim($base, '/') . '/';
+        $this->auth = $auth;
+    }
+
+    public function cookie(string $name): string
+    {
+        return (string) ($this->cookies[$name] ?? '');
+    }
+
+    public function setCookie(string $name, string $value): void
+    {
+        $this->cookies[$name] = $value;
+    }
+
+    /** @return array{handle: CurlHandle, set_cookies: ArrayObject} */
+    public function prepare(string $path, string $method = 'GET', ?string $body = null, string $contentType = '', array $headers = []): array
+    {
+        $setCookies = new ArrayObject();
+        $headerLines = new ArrayObject();
+        $cookieHeader = implode('; ', array_map(
+            static fn (string $name, string $value): string => $name . '=' . $value,
+            array_keys($this->cookies),
+            $this->cookies
+        ));
+        $curl = curl_init($this->base . ltrim($path, '/'));
+        $requestHeaders = [];
+        foreach ($headers as $name => $value) {
+            $requestHeaders[] = $name . ': ' . $value;
+        }
+        if ($contentType !== '') {
+            $requestHeaders[] = 'Content-Type: ' . $contentType;
+        }
+        $options = [
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_TIMEOUT => 60,
+            CURLOPT_USERAGENT => 'Mozilla/5.0 (zctest chat access)',
+            CURLOPT_HEADERFUNCTION => static function ($curl, string $line) use ($setCookies, $headerLines): int {
+                $headerLines[] = trim($line);
+                if (preg_match('/^Set-Cookie:\s*([^=]+)=([^;]*)/i', $line, $match)) {
+                    $setCookies[$match[1]] = $match[2];
+                }
+                return strlen($line);
+            },
+        ];
+        if ($cookieHeader !== '') {
+            $options[CURLOPT_COOKIE] = $cookieHeader;
+        }
+        if ($method !== 'GET') {
+            $options[CURLOPT_CUSTOMREQUEST] = $method;
+        }
+        if ($body !== null) {
+            $options[CURLOPT_POSTFIELDS] = $body;
+        }
+        if ($requestHeaders !== []) {
+            $options[CURLOPT_HTTPHEADER] = $requestHeaders;
+        }
+        if ($this->auth !== '') {
+            $options[CURLOPT_USERPWD] = $this->auth;
+        }
+        curl_setopt_array($curl, $options);
+        return ['handle' => $curl, 'set_cookies' => $setCookies, 'header_lines' => $headerLines];
+    }
+
+    /** @param array{handle: CurlHandle, set_cookies: ArrayObject} $pending */
+    public function finish(array $pending, ?string $raw = null): array
+    {
+        if ($raw === null) {
+            $raw = (string) curl_exec($pending['handle']);
+        }
+        $sent = [];
+        foreach ($pending['set_cookies'] as $name => $value) {
+            $this->cookies[$name] = $value;
+            $sent[$name] = $value;
+        }
+        return [
+            'status' => (int) curl_getinfo($pending['handle'], CURLINFO_HTTP_CODE),
+            'raw' => $raw,
+            'json' => json_decode($raw, true),
+            'set_cookies' => $sent,
+            'header_lines' => array_values(iterator_to_array($pending['header_lines'])),
+        ];
+    }
+
+    public function request(string $path, string $method = 'GET', ?string $body = null, string $contentType = '', array $headers = []): array
+    {
+        return $this->finish($this->prepare($path, $method, $body, $contentType, $headers));
+    }
+}
+
+$browserAuth = (string) ($context['basic_user'] ?? '') !== ''
+    ? $context['basic_user'] . ':' . ($context['basic_password'] ?? '')
+    : '';
+$browser = new ZctestCookieBrowser($base, $browserAuth);
+$browser->request('index.php?main_page=index');
+$preLoginZenid = $browser->cookie('zenid');
+$check('login race: pre-login Zen Cart session cookie established', $preLoginZenid !== '');
+$browser->request("index.php?main_page=index&action=buy_now&products_id={$product['products_id']}", 'GET', null, '', ['Referer' => $base . '/']);
+$loginPage = $browser->request('index.php?main_page=login');
+$tokenMatch = [];
+if (preg_match('/name=["\']securityToken["\'][^>]*value=["\']([^"\']+)/', $loginPage['raw'], $tokenMatch) !== 1) {
+    preg_match('/value=["\']([^"\']+)["\'][^>]*name=["\']securityToken["\']/', $loginPage['raw'], $tokenMatch);
+}
+$check('login race: login form security token found', isset($tokenMatch[1]));
+
+$raceChatId = "zctest_{$id}_loginrace";
+$raceChat = $browser->prepare(
+    'index.php?seekmodo_ai_chatbot_endpoint=chat',
+    'POST',
+    json_encode(['session_id' => $raceChatId, 'message' => 'mcp_coupon_validate {"code":"ZC-SLOW"}']),
+    'application/json'
+);
+@unlink($log . '.release');
+$raceMulti = curl_multi_init();
+curl_multi_add_handle($raceMulti, $raceChat['handle']);
+$raceRunning = null;
+$slowToolStarted = false;
+for ($end = microtime(true) + 3; microtime(true) < $end;) {
+    curl_multi_exec($raceMulti, $raceRunning);
+    clearstatcache(true, $log);
+    if (is_file($log) && strpos((string) file_get_contents($log), 'ZC-SLOW') !== false) {
+        $slowToolStarted = true;
+        break;
+    }
+    usleep(20000);
+}
+$loginResponse = isset($tokenMatch[1])
+    ? $browser->request(
+        'index.php?main_page=login&action=process',
+        'POST',
+        http_build_query([
+            'email_address' => $loginEmail,
+            'password' => $loginPassword,
+            'securityToken' => $tokenMatch[1],
+        ]),
+        'application/x-www-form-urlencoded'
+    )
+    : ['status' => 0, 'raw' => 'missing security token'];
+$postLoginZenid = $browser->cookie('zenid');
+curl_multi_exec($raceMulti, $raceRunning);
+$chatWasInFlight = $raceRunning === 1;
+file_put_contents($log . '.release', '1');
+curl_multi_exec($raceMulti, $raceRunning);
+while ($raceRunning !== 0) {
+    curl_multi_exec($raceMulti, $raceRunning);
+    usleep(20000);
+}
+$raceAnswer = $browser->finish($raceChat, (string) curl_multi_getcontent($raceChat['handle']));
+curl_multi_remove_handle($raceMulti, $raceChat['handle']);
+curl_multi_close($raceMulti);
+$check('login race: storefront login succeeded', in_array((int) $loginResponse['status'], [301, 302, 303], true), 'status ' . (string) $loginResponse['status']);
+$check('login race: login regenerated the Zen Cart session cookie', $postLoginZenid !== '' && $postLoginZenid !== $preLoginZenid, $preLoginZenid . ' -> ' . $postLoginZenid);
+$check('login race: slow tool call reached the MCP stand-in before login', $slowToolStarted);
+$check('login race: first chat answer was still in flight when login completed', $chatWasInFlight);
+$raceCookies = (array) ($raceAnswer['set_cookies'] ?? []);
+$check('login race: late first chat answer does not send a session cookie', !isset($raceCookies['zenid']), json_encode($raceCookies));
+$check('login race: browser remains on the post-login session', $browser->cookie('zenid') === $postLoginZenid, $browser->cookie('zenid') . ' != ' . $postLoginZenid);
+$check('login race: first chat answer completed', trim((string) ($raceAnswer['json']['reply'] ?? '')) !== '', $raceAnswer['raw']);
+$responseLocation = static function (array $response): string {
+    foreach ((array) ($response['header_lines'] ?? []) as $line) {
+        if (preg_match('/^Location:\s*(\S+)/i', (string) $line, $match) === 1) {
+            return $match[1];
+        }
+    }
+    return '';
+};
+// Inspect the stored post-login row before any later endpoint request can
+// touch it. The details make a rerace failure distinguishable: an absent row,
+// an expired row, or a row that really lost customer_id/cart serialization.
+$sessionTable = $table('sessions');
+$escapedPostLoginZenid = $db->real_escape_string($postLoginZenid);
+$raceSessionRow = $postLoginZenid !== ''
+    ? $db->query("SELECT expiry, value FROM {$sessionTable} WHERE sesskey = '{$escapedPostLoginZenid}'")->fetch_assoc()
+    : null;
+$raceSessionValue = is_array($raceSessionRow) ? (string) base64_decode((string) $raceSessionRow['value'], true) : '';
+$raceSessionDetail = 'row ' . (is_array($raceSessionRow) ? 'present' : 'missing')
+    . ', expiry ' . (is_array($raceSessionRow) ? (string) $raceSessionRow['expiry'] : '-')
+    . ', now ' . time()
+    . ', customer_id marker ' . ($raceSessionValue !== '' && strpos($raceSessionValue, 'customer_id|') !== false ? 'present' : 'missing')
+    . ', cart marker ' . ($raceSessionValue !== '' && strpos($raceSessionValue, 'cart|') !== false ? 'present' : 'missing')
+    . ', login location ' . $responseLocation($loginResponse);
+$raceStatus = $browser->request(
+    'index.php?seekmodo_ai_chatbot_endpoint=chat',
+    'POST',
+    json_encode(['action' => 'chat_status', 'session_id' => $raceChatId]),
+    'application/json'
+);
+$check('login race: post-login session still owns the first chat', (string) ($raceStatus['json']['session_id'] ?? '') === $raceChatId, $raceStatus['raw']);
+$account = $browser->request('index.php?main_page=account');
+$raceSessionDetail .= ', account location ' . $responseLocation($account);
+$check('login race: next account page load is still logged in', (int) $account['status'] === 200, 'status ' . (string) $account['status'] . '; ' . $raceSessionDetail);
+$raceCart = $browser->request('index.php?main_page=shopping_cart');
+$check('login race: cart contents survive the late first chat answer', preg_match('/<input[^>]*name="products_id\[\]"[^>]*value="' . (int) $product['products_id'] . '"/', $raceCart['raw']) === 1, $raceSessionDetail);
+
+// A status poll extends only the expiry of the still-valid session row. It
+// must not write the row's contents: that is what keeps chat traffic from
+// overwriting a cart or login change made by another page.
+$currentZenid = $db->real_escape_string($browser->cookie('zenid'));
+$sessionRow = $browser->cookie('zenid') !== ''
+    ? $db->query("SELECT expiry, value FROM {$sessionTable} WHERE sesskey = '{$currentZenid}'")->fetch_assoc()
+    : null;
+$check('chat keepalive: current session row exists', is_array($sessionRow));
+if (is_array($sessionRow)) {
+    $storedValue = (string) $sessionRow['value'];
+    $shortExpiry = time() + 120;
+    $db->query("UPDATE {$sessionTable} SET expiry = {$shortExpiry} WHERE sesskey = '{$currentZenid}'");
+    $pollStarted = time();
+    $statusAnswer = $browser->request(
+        'index.php?seekmodo_ai_chatbot_endpoint=chat',
+        'POST',
+        json_encode(['action' => 'chat_status', 'session_id' => $raceChatId]),
+        'application/json'
+    );
+    $pollFinished = time();
+    $after = $db->query("SELECT expiry, value FROM {$sessionTable} WHERE sesskey = '{$currentZenid}'")->fetch_assoc();
+    $lifetimeRow = $db->query("SELECT configuration_value FROM {$table('configuration')} WHERE configuration_key = 'SESSION_TIMEOUT_CATALOG'")->fetch_assoc();
+    $lifetime = (int) ($lifetimeRow['configuration_value'] ?? 0);
+    if ($lifetime <= 120) {
+        $lifetime = 1440;
+    }
+    $expiry = is_array($after) ? (int) $after['expiry'] : 0;
+    $check(
+        'chat keepalive: status poll extends the stored session expiry',
+        is_array($after) && $expiry >= $pollStarted + $lifetime - 2 && $expiry <= $pollFinished + $lifetime + 2,
+        'expiry ' . $expiry . ', expected around ' . ($pollStarted + $lifetime)
+    );
+    $check('chat keepalive: status poll does not rewrite the stored session contents', is_array($after) && (string) $after['value'] === $storedValue);
+    $check('chat keepalive: status request still answers', in_array((int) $statusAnswer['status'], [200, 404], true), 'status ' . (string) $statusAnswer['status']);
+}
+
+// If the row is already gone (logoff or garbage collection), the same poll
+// must not recreate it merely by extending or saving the aborted session.
+$expiredZenid = 'zctestexpired' . preg_replace('/[^a-zA-Z0-9]/', '', $id);
+$expiredBrowser = new ZctestCookieBrowser($base, $browserAuth);
+$expiredBrowser->setCookie('zenid', $expiredZenid);
+$db->query("DELETE FROM {$sessionTable} WHERE sesskey = '" . $db->real_escape_string($expiredZenid) . "'");
+$expiredBrowser->request(
+    'index.php?seekmodo_ai_chatbot_endpoint=chat',
+    'POST',
+    json_encode(['action' => 'chat_status', 'session_id' => 'zctest_missing_chat']),
+    'application/json'
+);
+$recreated = $db->query("SELECT expiry FROM {$sessionTable} WHERE sesskey = '" . $db->real_escape_string($expiredZenid) . "'")->fetch_assoc();
+$check('chat keepalive: a missing session row is not recreated', !is_array($recreated));
+
 unlink($root . '/' . $file);
+@unlink($fakeAutoLoader);
+@unlink($fakeInit);
 @unlink($log);
+@unlink($log . '.release');
 unlink($log . '.orders');
 unlink($log . '.php');
-$db->query("DELETE FROM {$chats} WHERE session_id LIKE 'zctest\\_{$id}\\_%' OR customers_id IN ({$mine}, {$other}, {$noEmail})");
-$db->query("DELETE FROM {$table('customers')} WHERE customers_id IN ({$mine}, {$other}, {$noEmail})");
+$db->query("DELETE FROM {$chats} WHERE session_id LIKE 'zctest\\_{$id}\\_%' OR customers_id IN ({$mine}, {$other}, {$noEmail}, {$loginCustomer})");
+$db->query("DELETE FROM {$table('address_book')} WHERE customers_id IN ({$mine}, {$other}, {$noEmail}, {$loginCustomer})");
+$db->query("DELETE FROM {$table('customers')} WHERE customers_id IN ({$mine}, {$other}, {$noEmail}, {$loginCustomer})");
 foreach ($before as $key => $value) {
     $db->query($value === null
         ? "DELETE FROM {$table('configuration')} WHERE configuration_key = '{$key}'"

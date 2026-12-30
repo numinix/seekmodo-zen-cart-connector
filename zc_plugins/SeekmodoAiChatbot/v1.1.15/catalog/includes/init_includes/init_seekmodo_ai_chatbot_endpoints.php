@@ -27,6 +27,19 @@ if (session_status() === PHP_SESSION_ACTIVE) {
     session_abort();
 }
 
+// Closing the session without saving it must not also stop it being kept
+// alive. A shopper can stay on one page with the chat open longer than the
+// store's session lifetime while the widget keeps polling. Extend only the
+// expiry of the row that is still valid; never write its contents here and
+// never recreate a row that logoff or garbage collection removed.
+if (isset($db) && is_object($db) && defined('TABLE_SESSIONS') && isset($SESS_LIFE) && session_id() !== '') {
+    $now = time();
+    $db->Execute(
+        'UPDATE ' . TABLE_SESSIONS . ' SET expiry = ' . ($now + (int) $SESS_LIFE)
+        . " WHERE sesskey = '" . zen_db_input(session_id()) . "' AND expiry > " . $now
+    );
+}
+
 $map = [
     'chat' => 'seekmodo_ai_chat.php',
     'inbox-api' => 'seekmodo_ai_chatbot_inbox_api.php',

@@ -144,6 +144,71 @@ if (isset($_GET['token'])) {
     }
 
     $config = [];
+    if (isset($_GET['make_login_customer'])) {
+        $loginDb = zctest_sm_db(__DIR__);
+        $customersTable = DB_PREFIX . 'customers';
+        $email = 'zctest-login@example.test';
+        $password = password_hash('zctest-login-password', PASSWORD_DEFAULT);
+        $customerId = 0;
+        $stmt = $loginDb->prepare("SELECT customers_id FROM {$customersTable} WHERE customers_email_address = ? LIMIT 1");
+        if ($stmt) {
+            $stmt->bind_param('s', $email);
+            $stmt->execute();
+            $row = $stmt->get_result()->fetch_assoc();
+            $customerId = (int) ($row['customers_id'] ?? 0);
+            $stmt->close();
+        }
+        if ($customerId > 0) {
+            $stmt = $loginDb->prepare("UPDATE {$customersTable} SET customers_password = ?, customers_authorization = 0 WHERE customers_id = ?");
+            if ($stmt) {
+                $stmt->bind_param('si', $password, $customerId);
+                $stmt->execute();
+                $stmt->close();
+            }
+        } else {
+            $first = 'Zctest';
+            $last = 'Login';
+            $telephone = '';
+            $stmt = $loginDb->prepare(
+                "INSERT INTO {$customersTable} (customers_firstname, customers_lastname, customers_email_address,"
+                . " customers_telephone, customers_password, customers_authorization) VALUES (?, ?, ?, ?, ?, 0)"
+            );
+            if ($stmt) {
+                $stmt->bind_param('sssss', $first, $last, $email, $telephone, $password);
+                if ($stmt->execute()) {
+                    $customerId = (int) $loginDb->insert_id;
+                }
+                $stmt->close();
+            }
+        }
+        if ($customerId > 0) {
+            $addressId = 0;
+            $row = $loginDb->query("SELECT customers_default_address_id FROM {$customersTable} WHERE customers_id = {$customerId} LIMIT 1")->fetch_assoc();
+            $defaultAddressId = (int) ($row['customers_default_address_id'] ?? 0);
+            if ($defaultAddressId > 0) {
+                $addressRow = $loginDb->query("SELECT address_book_id FROM " . DB_PREFIX . "address_book WHERE address_book_id = {$defaultAddressId} LIMIT 1")->fetch_assoc();
+                $addressId = (int) ($addressRow['address_book_id'] ?? 0);
+            }
+            if ($addressId <= 0) {
+                $stmt = $loginDb->prepare(
+                    "INSERT INTO " . DB_PREFIX . "address_book (customers_id, entry_firstname, entry_lastname, entry_street_address,"
+                    . " entry_postcode, entry_city, entry_country_id, entry_zone_id) VALUES (?, 'Zctest', 'Login', '1 Test Street', '00000', 'Testville', 223, 18)"
+                );
+                if ($stmt) {
+                    $stmt->bind_param('i', $customerId);
+                    if ($stmt->execute()) {
+                        $addressId = (int) $loginDb->insert_id;
+                    }
+                    $stmt->close();
+                }
+                if ($addressId > 0) {
+                    $loginDb->query("UPDATE {$customersTable} SET customers_default_address_id = {$addressId} WHERE customers_id = {$customerId}");
+                }
+            }
+        }
+        $config['login_customer'] = $customerId > 0 ? ['id' => $customerId, 'email' => $email] : null;
+        $loginDb->close();
+    }
     if (isset($_GET['set_mode']) || isset($_GET['set_enhanced']) || isset($_GET['set_default_sort'])) {
         $db = zctest_sm_db(__DIR__);
         if (isset($_GET['set_default_sort']) && is_string($_GET['set_default_sort'])) {
@@ -260,8 +325,19 @@ if ($status !== 200) {
 }
 
 if ($mode === 'slow' && $path === '/v1/suggest') {
-    // Just inside the connector's 1.5 second limit.
-    usleep(1200000);
+    // Hold the answer until the test flips the mode back, but never past the
+    // connector's 1.5 second hot-path limit. The capture row above is written
+    // before this wait, so the test can prove the endpoint really reached the
+    // gateway (and had already opened the pre-login session) before logging in.
+    $slowDeadline = microtime(true) + 1.2;
+    while (microtime(true) < $slowDeadline) {
+        clearstatcache(true, $stateDir . '/mode');
+        $currentMode = trim((string) @file_get_contents($stateDir . '/mode'));
+        if ($currentMode !== 'slow') {
+            break;
+        }
+        usleep(50000);
+    }
 }
 
 if ($path === '/v1/search') {
@@ -343,7 +419,7 @@ if ($path === '/v1/suggest') {
         'recent' => [],
         'trending' => [],
         'did_you_mean' => null,
-        'meta' => ['surface_id' => 'suggest', 'total' => count($products), 'counts' => ['products' => count($products)]],
+        'meta' => ['surface_id' => 'suggest', 'total' => count($products), 'counts' => ['products' => count($products)], 'search_event_id' => 424243],
     ]);
 }
 

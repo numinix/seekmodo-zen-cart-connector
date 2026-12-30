@@ -23,7 +23,7 @@ function rejectionCheck(bool $ok, string $label): void
 }
 
 $connectorRoot = 'zc_plugins/Seekmodo/v1.6.0';
-$chatbotRoot = 'zc_plugins/SeekmodoAiChatbot/v1.1.14';
+$chatbotRoot = 'zc_plugins/SeekmodoAiChatbot/v1.1.15';
 
 // 1. Zen Cart 2.2.3 types queryFactoryResult::$resource as mysqli_result|bool.
 $logLibPath = $connectorRoot . '/catalog/includes/functions/numinix_seekmodo_log_lib.php';
@@ -174,6 +174,32 @@ rejectionCheck(strpos($chatEndpoint, "'message' => \$e->getMessage()") === false
 rejectionCheck(strpos($chatEndpoint, "'error' => \$e->getMessage()") === false, 'chat endpoint no longer exposes exception text as error');
 rejectionCheck(strpos($chatEndpoint, "'error_code' => 'internal_error'") !== false, 'chat endpoint uses stable public internal error code');
 
+// 6b. v1.5.7 rejection: background endpoint traffic must keep a live session
+// alive without rewriting it, and a second session_open in one request must
+// not re-send the browser-supplied pre-login cookie.
+$endpointSessionLib = (string) file_get_contents($connectorRoot . '/catalog/includes/functions/numinix_seekmodo_endpoint_lib.php');
+$cookieGuard = "session_id() !== '' && session_id() === (\$_COOKIE[session_name()] ?? '')";
+$connectorCookiePos = strpos($endpointSessionLib, $cookieGuard);
+$connectorLimiterPos = strpos($endpointSessionLib, "session_cache_limiter('');");
+rejectionCheck($connectorCookiePos !== false && $connectorLimiterPos !== false && $connectorCookiePos < $connectorLimiterPos, 'connector endpoint session suppresses a repeated browser-supplied session cookie before reopening');
+
+$chatbotEndpointInit = (string) file_get_contents($chatbotRoot . '/catalog/includes/init_includes/init_seekmodo_ai_chatbot_endpoints.php');
+rejectionCheck(strpos($chatbotEndpointInit, "UPDATE ' . TABLE_SESSIONS . ' SET expiry") !== false, 'chatbot endpoint extends the still-valid stored session expiry');
+rejectionCheck(strpos($chatbotEndpointInit, 'AND expiry > ') !== false, 'chatbot session keepalive never extends or recreates an expired row');
+
+$chatAgent = (string) file_get_contents($chatbotRoot . '/catalog/includes/library/SeekmodoAiChatbot/ChatAgent.php');
+$chatCookiePos = strpos($chatAgent, $cookieGuard);
+$chatLimiterPos = strpos($chatAgent, "session_cache_limiter('');");
+rejectionCheck($chatCookiePos !== false && $chatLimiterPos !== false && $chatCookiePos < $chatLimiterPos, 'chatbot session reopen suppresses a repeated browser-supplied session cookie before reopening');
+rejectionCheck(strpos($chatAgent, "'language', 'languages_id', 'languages_code', 'currency'") !== false, 'chatbot session reopen preserves only request language/currency context when the stored row has none');
+rejectionCheck(strpos($chatAgent, 'restoreMissingSessionContext();') !== false && strpos($chatAgent, 'new \language()') !== false, 'chatbot session reopen restores missing fresh-session language context');
+rejectionCheck(strpos($chatAgent, "defined('DEFAULT_CURRENCY')") !== false, 'chatbot session reopen restores missing default currency context');
+$bootstrapKeys = '';
+if (preg_match('/\$bootstrapKeys = \[(.*?)\];/s', $chatAgent, $bootstrapMatch) === 1) {
+    $bootstrapKeys = (string) $bootstrapMatch[1];
+}
+rejectionCheck($bootstrapKeys !== '' && strpos($bootstrapKeys, "'cart'") === false && strpos($bootstrapKeys, "'customer_id'") === false, 'chatbot bootstrap preservation does not carry shopper-owned cart or login state');
+
 // 7. v1.3.118 static-review regressions: Zen Cart 2.2 disp_order, relevance
 // marker scope, menu-label translation order, and unambiguous version claims.
 $searchLib = (string) file_get_contents($connectorRoot . '/catalog/includes/functions/numinix_seekmodo_search_lib.php');
@@ -218,7 +244,7 @@ foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($chatbotRo
     if (preg_match('~Keep (?:it )?Personal|genesis/images~i', $own) === 1) {
         $foreignBranding[] = $file->getFilename();
     }
-    if (preg_match('~SeekmodoAiChatbot/v(?!1\.1\.14/)\d~', $src) === 1) {
+    if (preg_match('~SeekmodoAiChatbot/v(?!1\.1\.15/)\d~', $src) === 1) {
         $staleCommands[] = $file->getFilename();
     }
 }
@@ -238,9 +264,9 @@ rejectionCheck($releaseDate !== '', 'top-level changelog carries a dated v1.6.0 
 rejectionCheck($releaseDate !== '' && strpos($versionedChangelog, '## v1.6.0 — ' . $releaseDate) !== false, 'versioned connector changelog uses the top-level v1.6.0 release date');
 rejectionCheck($releaseDate !== '' && strpos($connectorManifest, 'v1.6.0 (' . $releaseDate . '):') !== false, 'connector manifest uses the top-level v1.6.0 release date');
 // A chatbot version still listed under Unreleased has no date yet.
-$chatbotDate = strpos((string) strstr($topChangelog, "\n## v", true), 'chatbot v1.1.14') !== false ? 'unreleased' : $releaseDate;
-rejectionCheck($chatbotDate !== '' && strpos($chatbotChangelog, '## v1.1.14 — ' . $chatbotDate) !== false, 'bundled chatbot changelog uses the connector release date, or unreleased');
-rejectionCheck($chatbotDate !== '' && strpos($chatbotManifest, 'v1.1.14 (' . $chatbotDate . '):') !== false, 'bundled chatbot manifest uses the same date');
+$chatbotDate = strpos((string) strstr($topChangelog, "\n## v", true), 'chatbot v1.1.15') !== false ? 'unreleased' : $releaseDate;
+rejectionCheck($chatbotDate !== '' && strpos($chatbotChangelog, '## v1.1.15 — ' . $chatbotDate) !== false, 'bundled chatbot changelog uses the connector release date, or unreleased');
+rejectionCheck($chatbotDate !== '' && strpos($chatbotManifest, 'v1.1.15 (' . $chatbotDate . '):') !== false, 'bundled chatbot manifest uses the same date');
 
 echo "\n{$passed} passed, {$errors} failed\n";
 exit($errors === 0 ? 0 : 1);

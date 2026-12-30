@@ -38,7 +38,7 @@ mkdir($store . '/cache', 0777, true);
 define('DIR_FS_CATALOG', $store . '/');
 define('TABLE_CUSTOMERS', 'customers');
 
-$library = dirname(__DIR__) . '/zc_plugins/SeekmodoAiChatbot/v1.1.14/catalog/includes/library/SeekmodoAiChatbot';
+$library = dirname(__DIR__) . '/zc_plugins/SeekmodoAiChatbot/v1.1.15/catalog/includes/library/SeekmodoAiChatbot';
 spl_autoload_register(static function (string $class) use ($library): void {
     $file = $library . '/' . basename(str_replace('\\', '/', $class)) . '.php';
     if (is_file($file)) {
