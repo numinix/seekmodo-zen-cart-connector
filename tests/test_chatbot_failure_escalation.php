@@ -39,6 +39,14 @@ failureEscalationCheck(
     'a bare customer-support deflection is a bot failure'
 );
 failureEscalationCheck(
+    SeekmodoAiChatbot\ChatArchive::assistantReplyLooksLikeFailure('Please contact us for more information.'),
+    'a contact-only reply with explanatory wording is a bot failure'
+);
+failureEscalationCheck(
+    SeekmodoAiChatbot\ChatArchive::assistantReplyLooksLikeFailure('Please contact customer support for help with this request.'),
+    'a customer-support-only reply with explanatory wording is a bot failure'
+);
+failureEscalationCheck(
     !SeekmodoAiChatbot\ChatArchive::assistantReplyLooksLikeFailure('You can cancel before shipment. Please contact customer support before the order ships; after shipment, use the return process.'),
     'a substantive answer is not a bot failure merely for a support instruction'
 );

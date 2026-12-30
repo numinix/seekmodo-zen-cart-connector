@@ -2301,11 +2301,23 @@ final class ChatArchive
         if ($flat === '') {
             return false;
         }
-        if (preg_match('/^\s*(?:(?:i(?:\'m| am) sorry|sorry|unfortunately|please)[,.!\s]*)*\[contact us\]\s*\([^)]+\)\s*[.!?]?\s*$/i', $text) === 1) {
-            return true;
+        $contactOffset = null;
+        if (preg_match('/\[contact us\]\s*\([^)]+\)/i', $flat, $contactMatch, PREG_OFFSET_CAPTURE) === 1) {
+            $contactOffset = (int) $contactMatch[0][1];
+        } elseif (preg_match('/(?:contact|reach out to)\s+(?:us|support|the store|customer(?:\s+(?:service|support))?)/i', $flat, $contactMatch, PREG_OFFSET_CAPTURE) === 1) {
+            $contactOffset = (int) $contactMatch[0][1];
         }
-        if (preg_match('/^\s*(?:(?:i(?:\'m| am) sorry|sorry|unfortunately|please)[,.!\s]*)*(?:contact|reach out to)\s+(?:us|support|the store|customer(?:\s+(?:service|support))?)(?:\s+for (?:help|assistance|support))?\s*[.!?]?\s*$/i', $flat) === 1) {
-            return true;
+        if ($contactOffset !== null) {
+            $prefix = trim(substr($flat, 0, $contactOffset));
+            $previous = null;
+            while ($prefix !== '' && $prefix !== $previous) {
+                $previous = $prefix;
+                $prefix = preg_replace('/^(?:i(?:\'m| am) sorry|sorry|unfortunately|please|hi|hello|thanks|thank you)\b[\s,.!\-]*/i', '', $prefix) ?? $prefix;
+                $prefix = trim($prefix, " \t\n\r\0\x0B,.;!");
+            }
+            if ($prefix === '') {
+                return true;
+            }
         }
         $patterns = [
             "/i (?:don't|do not|can't|cannot) (?:help|answer|find|confirm)/",
