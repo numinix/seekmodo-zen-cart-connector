@@ -2301,11 +2301,37 @@ final class ChatArchive
         if ($flat === '') {
             return false;
         }
-        if (preg_match('/\[contact us\]\s*\(/i', $text) === 1) {
-            return true;
-        }
-        if (preg_match('/contact us/i', $flat) === 1) {
-            return true;
+        $probe = preg_replace('/\[([^\]]+)\]\s*\([^)]+\)/i', '$1', $flat) ?? $flat;
+        $probe = preg_replace('/\b(?:https?|www)\S+/i', ' ', $probe) ?? $probe;
+        $probe = preg_replace('/\b[\w.+-]+@[\w.-]+\.[a-z]{2,}\b/i', ' ', $probe) ?? $probe;
+        if (preg_match('/(?:contact|reach out to)\s+(?:us|support|the store|customer(?:\s+(?:service|support))?)/i', $probe) === 1) {
+            $contactOnlyTokens = array_flip([
+                'a', 'an', 'the', 'and', 'or', 'but', 'if', 'so', 'then', 'because',
+                'please', 'kindly', 'sorry', 'unfortunately', 'hi', 'hello', 'thanks', 'thank',
+                'you', 'your', 'yours', 'we', 'us', 'our', 'i', 'me', 'my', 'm',
+                'can', 'could', 'may', 'might', 'should', 'would', 'will', 'do', 'does', 'did', 'don', 'doesn', 'cant', 'cannot', 'not', 't',
+                'am', 'is', 'are', 'was', 'were', 'be', 'been', 'being', 'able', 'have', 'has', 'had', 'any',
+                'need', 'needs', 'want', 'wish', 'feel', 'free', 'to', 'for', 'with', 'without',
+                'about', 'regarding', 'on', 'in', 'at', 'by', 'via', 'through', 'anytime',
+                'contact', 'reach', 'out', 'support', 'customer', 'service', 'services', 'store', 'shop', 'team', 'staff',
+                'human', 'person', 'teammate', 'agent', 'someone', 'somebody', 'anyone', 'anybody', 'member', 'email', 'phone', 'call', 'write',
+                'help', 'assistance', 'assist', 'information', 'info', 'details', 'more', 'further', 'additional',
+                'question', 'questions', 'request', 'issue', 'inquiry', 'enquiry', 'matter',
+                'this', 'that', 'these', 'those', 'it', 'its', 'here', 'there',
+                'directly', 'personally', 'manually', 'check', 'look', 'into', 'verify', 'confirm', 'investigate', 'review',
+                'answer', 'respond', 'reply', 'opening', 'open', 'ticket', 'escalate', 'escalation',
+            ]);
+            $hasSubstantiveContent = false;
+            foreach (preg_split('/[^a-z0-9]+/i', $probe, -1, PREG_SPLIT_NO_EMPTY) ?: [] as $token) {
+                if (ctype_digit($token) || isset($contactOnlyTokens[$token])) {
+                    continue;
+                }
+                $hasSubstantiveContent = true;
+                break;
+            }
+            if (!$hasSubstantiveContent) {
+                return true;
+            }
         }
         $patterns = [
             "/i (?:don't|do not|can't|cannot) (?:help|answer|find|confirm)/",
@@ -2313,7 +2339,6 @@ final class ChatArchive
             "/i (?:don't|do not) have (?:specific|enough|that|the)/",
             '/couldn\'t (?:find|answer|confirm|generate)/',
             '/no (?:specific )?(?:information|details|notes) (?:on|about|for)/',
-            '/please (?:contact|reach out to) (?:support|the store|customer)/',
             '/a (?:person|teammate|human) (?:on the store team |from (?:support|the store) )?needs to/',
         ];
         foreach ($patterns as $pattern) {

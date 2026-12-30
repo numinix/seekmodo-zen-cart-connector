@@ -10,6 +10,7 @@
 - If a chat resumes after the stored session has expired, the request's language and currency are still available for support-ticket email. Shopper-owned state such as the cart and login still comes only from the stored session.
 - The MCP fee helper closes the session when no usable cart is present.
 - Answers about store policies link the store's actual policy page when the local knowledge backup answers. A link that names a retrieved page is anchored to that page instead of an invented address.
+- A correct answer that mentions contacting the store no longer counts as a chatbot failure. Policy answers no longer end with an irrelevant request to verify email or open a ticket only because the policy itself says to contact the store.
 
 ## v1.1.14 — 2026-12-29
 
