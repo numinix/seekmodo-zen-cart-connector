@@ -2304,7 +2304,7 @@ final class ChatArchive
         $probe = preg_replace('/\[([^\]]+)\]\s*\([^)]+\)/i', '$1', $flat) ?? $flat;
         $probe = preg_replace('/\b(?:https?|www)\S+/i', ' ', $probe) ?? $probe;
         $probe = preg_replace('/\b[\w.+-]+@[\w.-]+\.[a-z]{2,}\b/i', ' ', $probe) ?? $probe;
-        if (preg_match('/(?:contact|reach out to)\s+(?:us|support|the store|customer(?:\s+(?:service|support))?)/i', $probe) === 1) {
+        if (preg_match('/(?:contact|reach out to)\s+(?:us|(?:our\s+|the\s+)?support(?:\s+team)?|(?:our\s+|the\s+)?store|(?:our\s+|the\s+)?customer(?:\s+(?:service|support))?(?:\s+team)?)/i', $probe) === 1) {
             $contactOnlyTokens = array_flip([
                 'a', 'an', 'the', 'and', 'or', 'but', 'if', 'so', 'then', 'because',
                 'please', 'kindly', 'sorry', 'unfortunately', 'hi', 'hello', 'thanks', 'thank',
@@ -2319,6 +2319,7 @@ final class ChatArchive
                 'question', 'questions', 'request', 'issue', 'inquiry', 'enquiry', 'matter',
                 'this', 'that', 'these', 'those', 'it', 'its', 'here', 'there',
                 'directly', 'personally', 'manually', 'check', 'look', 'into', 'verify', 'confirm', 'investigate', 'review',
+                'know', 'sure', 'certain', 'uncertain', 'aware', 'afraid',
                 'answer', 'respond', 'reply', 'opening', 'open', 'ticket', 'escalate', 'escalation',
             ]);
             $hasSubstantiveContent = false;
