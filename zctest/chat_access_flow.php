@@ -854,6 +854,22 @@ $check('fitment: MCP fallback annotates fitment metadata and vehicle context', (
     && !empty($fallbackProducts[9103]['universal_fit'])
     && (int) ($fallback['vehicle']['vehicle_id'] ?? 0) === 5, json_encode($fallback));
 
+$sitemapKbDir = rtrim((string) DIR_FS_CATALOG, '/\\') . '/cache/seekmodo_ai_chatbot/kb';
+if (!is_dir($sitemapKbDir)) {
+    mkdir($sitemapKbDir, 0755, true);
+}
+$sitemapIndexFile = $sitemapKbDir . '/sitemap-index.json';
+file_put_contents($sitemapIndexFile, json_encode([
+    ['products_id' => 9101, 'url' => '/index.php?main_page=product_info&products_id=9101', 'name' => 'Oil Filter - Ford F-150'],
+    ['products_id' => 9102, 'url' => '/index.php?main_page=product_info&products_id=9102', 'name' => 'Oil Filter - Toyota Camry'],
+    ['products_id' => 9103, 'url' => '/index.php?main_page=product_info&products_id=9103', 'name' => 'Universal Oil Drain Plug Gasket'],
+]));
+$sitemap = $fitmentChat($vehicleBrowser, "zctest_{$id}_fitmentsitemap", 'sitemap_find_product {"query":"oil"}');
+$sitemapNames = array_column((array) ($sitemap['results'] ?? []), 'name');
+$check('fitment: sitemap product lookup keeps exact-fit and universal products', in_array('Oil Filter - Ford F-150', $sitemapNames, true) && in_array('Universal Oil Drain Plug Gasket', $sitemapNames, true), json_encode($sitemap));
+$check('fitment: sitemap product lookup does not offer the Camry-only oil filter for the selected Ford', !in_array('Oil Filter - Toyota Camry', $sitemapNames, true), json_encode($sitemap));
+$check('fitment: sitemap product lookup records the hard vehicle filter', ($sitemap['vehicle_filter']['results_before'] ?? 0) === 3 && ($sitemap['vehicle_filter']['results_after'] ?? 0) === 2, json_encode($sitemap));
+
 $directMcp = $fitmentChat($vehicleBrowser, "zctest_{$id}_fitmentdirectmcp", 'mcp_product_search {"name":"oil","limit":5}');
 $directMcpNames = $productNames($directMcp);
 $check('fitment: direct MCP product search keeps exact-fit and universal products', in_array('Oil Filter - Ford F-150', $directMcpNames, true) && in_array('Universal Oil Drain Plug Gasket', $directMcpNames, true), json_encode($directMcp));
@@ -937,6 +953,9 @@ unlink($root . '/' . $file);
 @unlink($log);
 @unlink($log . '.release');
 @unlink($log . '.searchmode');
+if (isset($sitemapIndexFile)) {
+    @unlink($sitemapIndexFile);
+}
 unlink($log . '.orders');
 unlink($log . '.php');
 $db->query('DELETE FROM ' . $fitmentTable . ' WHERE product_id IN (9101, 9102, 9103)');
