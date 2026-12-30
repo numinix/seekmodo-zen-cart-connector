@@ -23,6 +23,7 @@ Bundles **Seekmodo AI Chatbot v1.1.15**.
 - **Chat stays connected when the shopper stays on one page.** Chat status checks and messages again keep the Zen Cart session alive, without saving over a login, cart, or order change made by another page.
 - **A slow search suggestion or first chat answer can no longer undo a login.** When its response arrives after the login response, it does not send the browser back to the pre-login session or empty that session's cart.
 - **A chat resumed after a break keeps the request's language and currency.** Support-ticket email no longer runs without them when the stored session has expired.
+- **Policy answers link the store's actual policy page even when the local knowledge backup answers.** The backup previously carried the policy text without the page address, and the chat now corrects a wrong invented page address when the answer names that policy page.
 
 ## v1.5.7 — 2026-12-29
 

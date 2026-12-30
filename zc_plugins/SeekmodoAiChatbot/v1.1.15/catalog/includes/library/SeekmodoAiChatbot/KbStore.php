@@ -36,7 +36,7 @@ final class KbStore
     /**
      * Load the KB index.
      *
-     * @return array{title: string, slug: string, updated: string}[]
+     * @return array{title: string, slug: string, url?: string, updated: string}[]
      */
     public function loadIndex(): array
     {
@@ -56,7 +56,7 @@ final class KbStore
     /**
      * Save the KB index.
      *
-     * @param list<array{title: string, slug: string, updated: string}> $entries
+     * @param list<array{title: string, slug: string, url?: string, updated: string}> $entries
      */
     public function saveIndex(array $entries): void
     {
@@ -103,7 +103,7 @@ final class KbStore
     /**
      * Search KB pages by keyword. Returns matching chunks (first ~2000 chars of each match).
      *
-     * @return list<array{slug: string, title: string, snippet: string, score: float}>
+     * @return list<array{slug: string, title: string, url: string, snippet: string, score: float}>
      */
     public function search(string $query): array
     {
@@ -137,6 +137,7 @@ final class KbStore
                 $results[] = [
                     'slug' => $slug,
                     'title' => $title,
+                    'url' => (string) ($entry['url'] ?? ''),
                     'snippet' => $snippet,
                     'score' => $score,
                 ];

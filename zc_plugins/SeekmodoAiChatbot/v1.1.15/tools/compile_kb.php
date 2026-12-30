@@ -120,6 +120,8 @@ stubZenCartHelpers();
 $entries = [];
 $count = 0;
 $skipped = 0;
+$catalogBaseUrl = catalogBaseUrl();
+$GLOBALS['seekmodo_compile_catalog_base'] = $catalogBaseUrl;
 
 // ---- 1. Define pages (html_includes) ----
 $templateDirs = [
@@ -153,6 +155,7 @@ foreach ($templateDirs as $dir) {
         $entries[] = [
             'title' => $title,
             'slug' => $slug,
+            'url' => SeekmodoAiChatbot\KnowledgeRefresh::definePageUrl($basename . '.php', $catalogDir . '/includes/modules/pages'),
             'updated' => date('Y-m-d H:i:s'),
         ];
         $count++;
@@ -192,6 +195,7 @@ if (defined('TABLE_EZPAGES')) {
         $entries[] = [
             'title' => $title,
             'slug' => $slug,
+            'url' => SeekmodoAiChatbot\KnowledgeRefresh::ezPageUrl((int) $ezResult->fields['pages_id']),
             'updated' => date('Y-m-d H:i:s'),
         ];
         $count++;
@@ -206,6 +210,28 @@ echo "\nCompiled {$count} KB pages" . ($skipped > 0 ? " ({$skipped} skipped)" : 
 exit(0);
 
 // ---- Helper functions ----
+
+/**
+ * Absolute catalog root used in the links the chatbot gives the shopper.
+ */
+function catalogBaseUrl(): string
+{
+    $ssl = defined('ENABLE_SSL_CATALOG') && ENABLE_SSL_CATALOG === 'true';
+    $server = $ssl && defined('HTTPS_SERVER') && HTTPS_SERVER !== ''
+        ? (string) HTTPS_SERVER
+        : (defined('HTTP_SERVER') && HTTP_SERVER !== ''
+            ? (string) HTTP_SERVER
+            : (defined('HTTPS_SERVER') ? (string) HTTPS_SERVER : ''));
+    if ($server === '') {
+        return '';
+    }
+    $dir = $ssl && defined('DIR_WS_HTTPS_CATALOG') && DIR_WS_HTTPS_CATALOG !== ''
+        ? (string) DIR_WS_HTTPS_CATALOG
+        : (defined('DIR_WS_CATALOG') && DIR_WS_CATALOG !== ''
+            ? (string) DIR_WS_CATALOG
+            : (defined('DIR_WS_HTTPS_CATALOG') ? (string) DIR_WS_HTTPS_CATALOG : '/'));
+    return rtrim($server, '/') . '/' . ltrim($dir, '/');
+}
 
 function inferHttpHostFromCatalogPath(string $catalogDir): string
 {
@@ -246,6 +272,24 @@ function stubZenCartHelpers(): void
         function zen_draw_separator()
         {
             return '';
+        }
+    }
+    if (!function_exists('zen_catalog_href_link')) {
+        function zen_catalog_href_link($page = '', $parameters = '', $connection = 'NONSSL')
+        {
+            $base = (string) ($GLOBALS['seekmodo_compile_catalog_base'] ?? '');
+            if ($base === '') {
+                return '';
+            }
+            $page = (string) $page;
+            $parameters = (string) $parameters;
+            return $base . 'index.php?main_page=' . rawurlencode($page) . ($parameters !== '' ? '&' . $parameters : '');
+        }
+    }
+    if (!function_exists('zen_catalog_base_link')) {
+        function zen_catalog_base_link($connection = 'NONSSL')
+        {
+            return (string) ($GLOBALS['seekmodo_compile_catalog_base'] ?? '');
         }
     }
 }

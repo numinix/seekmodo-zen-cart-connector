@@ -115,10 +115,24 @@ skCheck(strpos($prompt, 'Returns (returns)') !== false && strpos($prompt, 'photo
 skCheck(strpos($prompt, 'gift-packaging') === false, 'a topic the store does not publish is not mentioned');
 
 mkdir($store . '/kb');
-file_put_contents($store . '/kb/kb-index.json', '[{"slug":"local","title":"Local page"}]');
+file_put_contents($store . '/kb/kb-index.json', '[{"slug":"local","title":"Local page","url":"https://shop.example/local"}]');
 file_put_contents($store . '/kb/local.md', 'nothing here but the local page');
 $prompt = skPrompt($store, $port, [], ['nothing known']);
 skCheck(strpos($prompt, 'nothing here but the local page') !== false, 'the Rebuild KB folder answers when Seekmodo has no page');
+skCheck(strpos($prompt, 'Page: https://shop.example/local') !== false, 'a Rebuild KB answer carries the page address the shopper can open');
+
+$agent = skAgent($store, $port);
+skCall($agent, 'searchKnowledge', ['nothing known']);
+$grounded = skCall($agent, 'groundWebsitePassageLinks', ['See [Local page](https://shop.example/wrong-page?id=2) for details.']);
+skCheck($grounded === 'See [Local page](https://shop.example/local) for details.', 'a wrong address on a named store-page link is corrected');
+$grounded = skCall($agent, 'groundWebsitePassageLinks', ['See [our full Local page](https://shop.example/wrong-page?id=2) for details.']);
+skCheck($grounded === 'See [our full Local page](https://shop.example/local) for details.', 'a wordier label for the same store page is still grounded');
+$grounded = skCall($agent, 'groundWebsitePassageLinks', ['Read the Local page for details.']);
+skCheck($grounded === 'Read the [Local page](https://shop.example/local) for details.', 'a plain-text page title becomes a link');
+$grounded = skCall($agent, 'groundWebsitePassageLinks', ['Compare [Local page](https://shop.example/local) with [Another page](https://shop.example/other).']);
+skCheck($grounded === 'Compare [Local page](https://shop.example/local) with [Another page](https://shop.example/other).', 'correct and unrelated links are unchanged');
+skCheck(skCall($agent, 'passageLabelMatches', ['Shipping Module', 'Shipping']) === false, 'a one-word page title does not rewrite a product-like label');
+skCheck(skCall($agent, 'passageLabelMatches', ['Shipping', 'Shipping']) === true, 'an exact one-word page title still matches');
 
 // Seekmodo finds no product here, so the store's own search answers.
 $found = skCall(skAgent($store, $port), 'executeTool', ['seekmodo_product_search', ['query' => 'payment module']])['products'] ?? [];
