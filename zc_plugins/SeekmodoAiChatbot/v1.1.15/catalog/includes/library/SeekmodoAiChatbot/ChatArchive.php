@@ -2301,10 +2301,10 @@ final class ChatArchive
         if ($flat === '') {
             return false;
         }
-        if (preg_match('/\[contact us\]\s*\(/i', $text) === 1) {
+        if (preg_match('/^\s*(?:(?:i(?:\'m| am) sorry|sorry|unfortunately|please)[,.!\s]*)*\[contact us\]\s*\([^)]+\)\s*[.!?]?\s*$/i', $text) === 1) {
             return true;
         }
-        if (preg_match('/contact us/i', $flat) === 1) {
+        if (preg_match('/^\s*(?:(?:i(?:\'m| am) sorry|sorry|unfortunately|please)[,.!\s]*)*(?:contact|reach out to)\s+(?:us|support|the store|customer(?:\s+(?:service|support))?)(?:\s+for (?:help|assistance|support))?\s*[.!?]?\s*$/i', $flat) === 1) {
             return true;
         }
         $patterns = [
@@ -2313,7 +2313,6 @@ final class ChatArchive
             "/i (?:don't|do not) have (?:specific|enough|that|the)/",
             '/couldn\'t (?:find|answer|confirm|generate)/',
             '/no (?:specific )?(?:information|details|notes) (?:on|about|for)/',
-            '/please (?:contact|reach out to) (?:support|the store|customer)/',
             '/a (?:person|teammate|human) (?:on the store team |from (?:support|the store) )?needs to/',
         ];
         foreach ($patterns as $pattern) {

@@ -25,6 +25,7 @@ Bundles **Seekmodo AI Chatbot v1.1.15**.
 - **Chat follows the vehicle the shopper picked.** When vehicle fitment is on, chat product search uses the same fitment filter as storefront search and no longer offers a part made for another vehicle.
 - **Restock order sync is accepted for signed-in customers.** The store sent the shorter shopper-correlation token where Seekmodo requires a separate opaque customer key, so the order batch was rejected. Guest orders still send no customer key.
 - **Policy answers link the store's actual policy page even when the local knowledge backup answers.** The backup previously carried the policy text without the page address, and the chat now corrects a wrong invented page address when the answer names that policy page.
+- **A correct answer that mentions contacting the store no longer turns into a ticket request.** The chat treated any "contact us" wording as a failure, so a policy answer could end with an irrelevant request to verify email or open a ticket.
 
 ## v1.5.7 — 2026-12-29
 
