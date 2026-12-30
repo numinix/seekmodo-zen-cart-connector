@@ -122,6 +122,8 @@ skCheck(strpos($prompt, 'nothing here but the local page') !== false, 'the Rebui
 skCheck(strpos($prompt, 'Page: https://shop.example/local') !== false, 'a Rebuild KB answer carries the page address the shopper can open');
 
 $agent = skAgent($store, $port);
+$agentSource = (string) file_get_contents($root . '/catalog/includes/library/SeekmodoAiChatbot/ChatAgent.php');
+skCheck(strpos($agentSource, chr(0)) === false && strpos($agentSource, chr(127)) === false, 'ChatAgent source stays text-clean');
 skCall($agent, 'searchKnowledge', ['nothing known']);
 $grounded = skCall($agent, 'groundWebsitePassageLinks', ['See [Local page](https://shop.example/wrong-page?id=2) for details.']);
 skCheck($grounded === 'See [Local page](https://shop.example/local) for details.', 'a wrong address on a named store-page link is corrected');

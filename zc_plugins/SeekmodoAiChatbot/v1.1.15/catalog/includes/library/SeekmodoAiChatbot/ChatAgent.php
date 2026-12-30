@@ -4126,7 +4126,7 @@ TXT;
         foreach ($passages as $passage) {
             $title = trim((string) ($passage['title'] ?? ''));
             $url = trim((string) ($passage['url'] ?? ''));
-            if ($title === '' || $url === '' || preg_match('~^https?://~i', $url) !== 1 || preg_match('/[ - ]/', $url) === 1) {
+            if ($title === '' || $url === '' || preg_match('~^https?://~i', $url) !== 1 || preg_match('/[\x00-\x20\x7f]/', $url) === 1) {
                 continue;
             }
             $parts = parse_url($url);
