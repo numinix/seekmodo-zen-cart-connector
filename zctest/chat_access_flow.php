@@ -854,7 +854,7 @@ $check('fitment: MCP fallback annotates fitment metadata and vehicle context', (
     && !empty($fallbackProducts[9103]['universal_fit'])
     && (int) ($fallback['vehicle']['vehicle_id'] ?? 0) === 5, json_encode($fallback));
 
-$directMcp = $fitmentChat($vehicleBrowser, "zctest_{$id}_fitmentdirectmcp", 'mcp_product_search {"name":"oil filter","limit":5}');
+$directMcp = $fitmentChat($vehicleBrowser, "zctest_{$id}_fitmentdirectmcp", 'mcp_product_search {"name":"oil","limit":5}');
 $directMcpNames = $productNames($directMcp);
 $check('fitment: direct MCP product search keeps exact-fit and universal products', in_array('Oil Filter - Ford F-150', $directMcpNames, true) && in_array('Universal Oil Drain Plug Gasket', $directMcpNames, true), json_encode($directMcp));
 $check('fitment: direct MCP product search does not offer the Camry-only oil filter for the selected Ford', !in_array('Oil Filter - Toyota Camry', $directMcpNames, true), json_encode($directMcp));
