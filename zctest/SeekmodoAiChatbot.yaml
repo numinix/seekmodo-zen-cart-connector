@@ -85,6 +85,8 @@ custom_tests:
     timeout_seconds: 180
   # Each shopper reaches only their own orders, chats and portal token,
   # through real chat requests as a customer, a visitor and checkout guests.
+  # The same flow proves a selected vehicle filters chat product search and
+  # its local MCP fallback, so chat cannot recommend another vehicle's part.
   - name: chat-access-flow
     executor: remote_php
     script: zctest/chat_access_flow.php
