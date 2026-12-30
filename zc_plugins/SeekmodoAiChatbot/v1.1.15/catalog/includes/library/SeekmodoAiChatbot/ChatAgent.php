@@ -4126,7 +4126,11 @@ TXT;
         foreach ($passages as $passage) {
             $title = trim((string) ($passage['title'] ?? ''));
             $url = trim((string) ($passage['url'] ?? ''));
-            if ($title === '' || $url === '' || preg_match('~^https?://~i', $url) !== 1) {
+            if ($title === '' || $url === '' || preg_match('~^https?://~i', $url) !== 1 || preg_match('/[ - ]/', $url) === 1) {
+                continue;
+            }
+            $parts = parse_url($url);
+            if (!is_array($parts) || empty($parts['host']) || isset($parts['user']) || isset($parts['pass'])) {
                 continue;
             }
             $key = mb_strtolower($title) . '|' . $url;
