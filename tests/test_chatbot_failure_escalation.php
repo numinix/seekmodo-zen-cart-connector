@@ -47,6 +47,18 @@ failureEscalationCheck(
     'a customer-support-only reply with explanatory wording is a bot failure'
 );
 failureEscalationCheck(
+    SeekmodoAiChatbot\ChatArchive::assistantReplyLooksLikeFailure('You can [Contact us](https://shop.example/index.php?main_page=contact_us) for assistance.'),
+    'a contact-only reply with introductory wording is a bot failure'
+);
+failureEscalationCheck(
+    SeekmodoAiChatbot\ChatArchive::assistantReplyLooksLikeFailure('For help with this request, please contact customer support.'),
+    'a contact-only reply with a leading purpose clause is a bot failure'
+);
+failureEscalationCheck(
+    SeekmodoAiChatbot\ChatArchive::assistantReplyLooksLikeFailure('Please contact customer support so a teammate can look into this for you.'),
+    'a contact-only reply with ordinary escalation wording is a bot failure'
+);
+failureEscalationCheck(
     !SeekmodoAiChatbot\ChatArchive::assistantReplyLooksLikeFailure('You can cancel before shipment. Please contact customer support before the order ships; after shipment, use the return process.'),
     'a substantive answer is not a bot failure merely for a support instruction'
 );

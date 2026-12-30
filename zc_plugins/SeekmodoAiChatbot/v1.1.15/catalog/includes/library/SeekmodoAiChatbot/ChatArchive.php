@@ -2301,21 +2301,35 @@ final class ChatArchive
         if ($flat === '') {
             return false;
         }
-        $contactOffset = null;
-        if (preg_match('/\[contact us\]\s*\([^)]+\)/i', $flat, $contactMatch, PREG_OFFSET_CAPTURE) === 1) {
-            $contactOffset = (int) $contactMatch[0][1];
-        } elseif (preg_match('/(?:contact|reach out to)\s+(?:us|support|the store|customer(?:\s+(?:service|support))?)/i', $flat, $contactMatch, PREG_OFFSET_CAPTURE) === 1) {
-            $contactOffset = (int) $contactMatch[0][1];
-        }
-        if ($contactOffset !== null) {
-            $prefix = trim(substr($flat, 0, $contactOffset));
-            $previous = null;
-            while ($prefix !== '' && $prefix !== $previous) {
-                $previous = $prefix;
-                $prefix = preg_replace('/^(?:i(?:\'m| am) sorry|sorry|unfortunately|please|hi|hello|thanks|thank you)\b[\s,.!\-]*/i', '', $prefix) ?? $prefix;
-                $prefix = trim($prefix, " \t\n\r\0\x0B,.;!");
+        $probe = preg_replace('/\[([^\]]+)\]\s*\([^)]+\)/i', '$1', $flat) ?? $flat;
+        $probe = preg_replace('/\b(?:https?|www)\S+/i', ' ', $probe) ?? $probe;
+        $probe = preg_replace('/\b[\w.+-]+@[\w.-]+\.[a-z]{2,}\b/i', ' ', $probe) ?? $probe;
+        if (preg_match('/(?:contact|reach out to)\s+(?:us|support|the store|customer(?:\s+(?:service|support))?)/i', $probe) === 1) {
+            $contactOnlyTokens = array_flip([
+                'a', 'an', 'the', 'and', 'or', 'but', 'if', 'so', 'then', 'because',
+                'please', 'kindly', 'sorry', 'unfortunately', 'hi', 'hello', 'thanks', 'thank',
+                'you', 'your', 'yours', 'we', 'us', 'our', 'i', 'me', 'my', 'm',
+                'can', 'could', 'may', 'might', 'should', 'would', 'will', 'do', 'does', 'did', 'don', 'doesn', 'cant', 'cannot', 'not', 't',
+                'am', 'is', 'are', 'was', 'were', 'be', 'been', 'being', 'able', 'have', 'has', 'had', 'any',
+                'need', 'needs', 'want', 'wish', 'feel', 'free', 'to', 'for', 'with', 'without',
+                'about', 'regarding', 'on', 'in', 'at', 'by', 'via', 'through', 'anytime',
+                'contact', 'reach', 'out', 'support', 'customer', 'service', 'services', 'store', 'shop', 'team', 'staff',
+                'human', 'person', 'teammate', 'agent', 'someone', 'somebody', 'anyone', 'anybody', 'member', 'email', 'phone', 'call', 'write',
+                'help', 'assistance', 'assist', 'information', 'info', 'details', 'more', 'further', 'additional',
+                'question', 'questions', 'request', 'issue', 'inquiry', 'enquiry', 'matter',
+                'this', 'that', 'these', 'those', 'it', 'its', 'here', 'there',
+                'directly', 'personally', 'manually', 'check', 'look', 'into', 'verify', 'confirm', 'investigate', 'review',
+                'answer', 'respond', 'reply', 'opening', 'open', 'ticket', 'escalate', 'escalation',
+            ]);
+            $hasSubstantiveContent = false;
+            foreach (preg_split('/[^a-z0-9]+/i', $probe, -1, PREG_SPLIT_NO_EMPTY) ?: [] as $token) {
+                if (ctype_digit($token) || isset($contactOnlyTokens[$token])) {
+                    continue;
+                }
+                $hasSubstantiveContent = true;
+                break;
             }
-            if ($prefix === '') {
+            if (!$hasSubstantiveContent) {
                 return true;
             }
         }
