@@ -19,6 +19,13 @@ package:
     - zctest/**
 repository:
   sibling_plugins: [Seekmodo]
+dependencies:
+  # Chat consumes the connector's paired search client and vehicle picker.
+  # Install the sibling connector first so the fitment assertions exercise
+  # the real integration instead of a reimplementation inside this test.
+  - key: Seekmodo
+    version: v1.6.0
+    contract: zctest/Seekmodo.yaml
 modules: []
 pages:
   storefront:
@@ -85,6 +92,8 @@ custom_tests:
     timeout_seconds: 180
   # Each shopper reaches only their own orders, chats and portal token,
   # through real chat requests as a customer, a visitor and checkout guests.
+  # The same flow proves a selected vehicle filters chat product search and
+  # its local MCP fallback, so chat cannot recommend another vehicle's part.
   - name: chat-access-flow
     executor: remote_php
     script: zctest/chat_access_flow.php
