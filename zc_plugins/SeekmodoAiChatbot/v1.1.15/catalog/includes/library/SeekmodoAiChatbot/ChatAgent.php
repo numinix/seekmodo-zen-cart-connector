@@ -1675,6 +1675,7 @@ final class ChatAgent
                 $query = (string) ($arguments['query'] ?? '');
                 $limit = isset($arguments['limit']) ? (int) $arguments['limit'] : 8;
                 $photoUploadOnly = !empty($arguments['photo_upload_only']);
+                $selectedVehicle = $this->seekmodoSearch->selectedVehicle();
                 $seekmodo = $this->seekmodoSearch->search($query, $limit, $photoUploadOnly);
                 $seekmodoCategories = [];
                 if (!empty($seekmodo['categories']) && is_array($seekmodo['categories'])) {
@@ -1722,6 +1723,12 @@ final class ChatAgent
                     if ($pid <= 0 || $name === '' || (string) ($row['products_status'] ?? '1') === '0') {
                         continue;
                     }
+                    $vehicleMeta = $selectedVehicle === null
+                        ? null
+                        : $this->fallbackProductVehicleMeta($pid, (int) $selectedVehicle['vehicle_id']);
+                    if ($selectedVehicle !== null && empty($vehicleMeta['fits_selected_vehicle'])) {
+                        continue;
+                    }
                     $mcpProducts[] = [
                         'products_id' => $pid,
                         'name' => $name,
@@ -1732,6 +1739,13 @@ final class ChatAgent
                         'image_url' => (string) ($row['image_url'] ?? $row['products_image'] ?? ''),
                         'description' => trim(strip_tags((string) ($row['description'] ?? $row['products_description'] ?? ''))),
                     ];
+                    if ($vehicleMeta !== null) {
+                        if (!empty($vehicleMeta['universal_fit'])) {
+                            $mcpProducts[count($mcpProducts) - 1]['universal_fit'] = true;
+                        } else {
+                            $mcpProducts[count($mcpProducts) - 1]['fits_vehicles'] = [$selectedVehicle['vehicle_id']];
+                        }
+                    }
                     if (count($mcpProducts) >= $limit) {
                         break;
                     }
@@ -1740,7 +1754,7 @@ final class ChatAgent
                     $seekmodo['mcp_fallback'] = 'empty';
                     return $seekmodo;
                 }
-                return [
+                $fallback = [
                     'available' => true,
                     'source' => 'mcp_product_search_fallback',
                     'query' => $query,
@@ -1753,6 +1767,10 @@ final class ChatAgent
                         'found' => $seekmodo['found'] ?? 0,
                     ],
                 ];
+                if ($selectedVehicle !== null) {
+                    $fallback['vehicle'] = $selectedVehicle;
+                }
+                return $fallback;
 
             case 'sitemap_find_product':
                 $query = $arguments['query'] ?? '';
@@ -3850,6 +3868,14 @@ final class ChatAgent
             $authLine = 'Shopper authentication: GUEST (not logged in). You must NOT look up orders, change addresses, cancel orders, reveal order contents, addresses, payment details, or any private account information. If they ask about an order, address change, cancel, or similar, politely ask them to log in to their account first. Do not ask a guest for an email address to look up an order.';
         }
 
+        $vehicleGuidance = '';
+        $selectedVehicle = $this->seekmodoSearch->selectedVehicle();
+        if ($selectedVehicle !== null) {
+            $vehicleId = (int) $selectedVehicle['vehicle_id'];
+            $vehicleGuidance = "Vehicle fitment: the shopper has selected vehicle_id={$vehicleId} in the storefront picker. seekmodo_product_search results are already limited to parts that fit it or are marked universal_fit. Never recommend or imply fitment for a part outside that filtered result set. If no result fits, say the store does not show a matching part for the selected vehicle and suggest removing the vehicle or searching all products. Do not use a year/make/model or vehicle label as a reason to bypass this rule.
+";
+        }
+
         $contactUrl = self::contactUsUrl();
         $contactGuidance = $contactUrl !== ''
             ? "- Store contact page URL (always use this exact URL as a Markdown link when directing the shopper to contact the store): [Contact us]({$contactUrl})\n"
@@ -3929,7 +3955,7 @@ Privacy:
 - Never invent order or account details.
 
 Products:
-- When the shopper looks for a product, or names a product or brand, call seekmodo_product_search first. If it returns available=false, call mcp_product_search once.
+{$vehicleGuidance}- When the shopper looks for a product, or names a product or brand, call seekmodo_product_search first. If it returns available=false, call mcp_product_search once.
 - Recommend only products and category pages that the tools returned and that fit the request. Leave out results that do not fit.
 - For a broad request, link one to three matching categories first when the tool returned any.
 - List up to 5 products, numbered. For each one give its name in bold, linked to its `url`; its `price` as returned; one short sentence on why it fits; and its `image_url` as a Markdown image. Leave out any part the tool did not return.
@@ -4120,6 +4146,47 @@ TXT;
             @file_put_contents($file, (string) json_encode($this->storeTopics), LOCK_EX);
         }
         return $this->storeTopics;
+    }
+
+    /**
+     * @return array{fits_selected_vehicle:bool,universal_fit:bool}|null
+     */
+    private function fallbackProductVehicleMeta(int $productId, int $vehicleId): ?array
+    {
+        if ($productId <= 0 || $vehicleId <= 0 || !function_exists('numinix_seekmodo_fitment_table')) {
+            return null;
+        }
+        global $db;
+        if (!isset($db) || !is_object($db)) {
+            return null;
+        }
+        try {
+            $rows = $db->Execute(
+                'SELECT seekmodo_vehicle_id FROM ' . numinix_seekmodo_fitment_table()
+                . ' WHERE product_id = ' . $productId
+            );
+        } catch (\Throwable $e) {
+            return null;
+        }
+        if (!$rows || !isset($rows->EOF)) {
+            return null;
+        }
+        $fits = false;
+        $universal = false;
+        while (!$rows->EOF) {
+            $fitsVehicle = (int) ($rows->fields['seekmodo_vehicle_id'] ?? -1);
+            if ($fitsVehicle === 0) {
+                $universal = true;
+            }
+            if ($fitsVehicle === $vehicleId) {
+                $fits = true;
+            }
+            $rows->MoveNext();
+        }
+        return [
+            'fits_selected_vehicle' => $fits || $universal,
+            'universal_fit' => $universal,
+        ];
     }
 
     /**

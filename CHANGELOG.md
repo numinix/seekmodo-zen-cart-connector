@@ -19,6 +19,7 @@ Bundles **Seekmodo AI Chatbot v1.1.15**.
 
 ### Fixed
 
+- **Chat follows the vehicle the shopper picked.** When vehicle fitment is on, chat product search uses the same fitment filter as storefront search and no longer offers a part made for another vehicle.
 - **Chat stays connected when the shopper stays on one page.** Chat status checks and messages again keep the Zen Cart session alive, without saving over a login, cart, or order change made by another page.
 - **A slow search suggestion or first chat answer can no longer undo a login.** When its response arrives after the login response, it does not send the browser back to the pre-login session or empty that session's cart.
 - **A chat resumed after a break keeps the request's language and currency.** Support-ticket email no longer runs without them when the stored session has expired.

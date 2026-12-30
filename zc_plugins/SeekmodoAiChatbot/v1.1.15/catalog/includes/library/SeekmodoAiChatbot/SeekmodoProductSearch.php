@@ -54,8 +54,17 @@ final class SeekmodoProductSearch
             'ip' => $this->shopperIp(),
             'referer' => $this->privacyReferer((string) ($_SERVER['HTTP_REFERER'] ?? '')),
         ];
+        $filters = [];
         if ($photoUploadOnly) {
-            $params['filter_by'] = 'supports_photo_upload:=true';
+            $filters[] = 'supports_photo_upload:=true';
+        }
+        $vehicle = $this->selectedVehicle();
+        $vehicleFilter = $vehicle === null ? '' : $this->vehicleFilterBy($vehicle);
+        if ($vehicleFilter !== '') {
+            $filters[] = $vehicleFilter;
+        }
+        if ($filters !== []) {
+            $params['filter_by'] = implode(' && ', $filters);
         }
 
         $response = $this->searchViaConnector($params);
@@ -127,13 +136,66 @@ final class SeekmodoProductSearch
             'products' => $products,
             'categories' => $categories,
         ];
+        if ($vehicle !== null) {
+            $result['vehicle'] = $vehicle;
+        }
         if (($products === [] || $found === 0) && $categories === []) {
             $result['empty'] = true;
-            $result['hint'] = 'No catalog matches for this query. Check the website passages and kb_search, or ask ONE clarifying question and search again. Never invent products.';
+            $result['hint'] = $vehicle === null
+                ? 'No catalog matches for this query. Check the website passages and kb_search, or ask ONE clarifying question and search again. Never invent products.'
+                : 'No catalog matches fit the selected vehicle (or are marked as fitting every vehicle). Say so plainly; do not offer a part for another vehicle. Ask whether the shopper wants to remove the vehicle or search all products.';
         } elseif ($categories !== []) {
             $result['hint'] = 'For a broad request, link the matching categories first, then the products that fit.';
         }
         return $result;
+    }
+
+    /**
+     * The vehicle the shopper chose in the connector's picker, when that
+     * selection is active for this request. The connector owns cookie parsing,
+     * opt-out handling and validation; chat only consumes the sanitized result.
+     *
+     * @return array{vehicle_id:int,label:string}|null
+     */
+    public function selectedVehicle(): ?array
+    {
+        if (!function_exists('numinix_seekmodo_search_vehicle')) {
+            return null;
+        }
+        try {
+            $vehicle = numinix_seekmodo_search_vehicle();
+        } catch (\Throwable $e) {
+            return null;
+        }
+        if (!is_array($vehicle)) {
+            return null;
+        }
+        $id = (int) ($vehicle['vehicle_id'] ?? 0);
+        if ($id <= 0) {
+            return null;
+        }
+        return [
+            'vehicle_id' => $id,
+            'label' => trim((string) ($vehicle['label'] ?? '')),
+        ];
+    }
+
+    /**
+     * @param array{vehicle_id:int,label:string} $vehicle
+     */
+    private function vehicleFilterBy(array $vehicle): string
+    {
+        if (function_exists('numinix_seekmodo_vehicle_filter_by')) {
+            try {
+                $filter = (string) numinix_seekmodo_vehicle_filter_by();
+                if ($filter !== '') {
+                    return $filter;
+                }
+            } catch (\Throwable $e) {
+                // Build the same bounded filter below.
+            }
+        }
+        return '(fits_vehicles:=' . (int) $vehicle['vehicle_id'] . ' || universal_fit:=true)';
     }
 
     /**
@@ -605,6 +667,13 @@ final class SeekmodoProductSearch
         }
         if (!empty($doc['personalisation_engine'])) {
             $normalized['personalisation_engine'] = (string) $doc['personalisation_engine'];
+        }
+        if (array_key_exists('fits_vehicles', $doc)) {
+            $fits = is_array($doc['fits_vehicles']) ? $doc['fits_vehicles'] : [$doc['fits_vehicles']];
+            $normalized['fits_vehicles'] = array_values(array_filter(array_map(static fn ($v): int => (int) $v, $fits), static fn (int $v): bool => $v > 0));
+        }
+        if (array_key_exists('universal_fit', $doc)) {
+            $normalized['universal_fit'] = !empty($doc['universal_fit']);
         }
         return $normalized;
     }
