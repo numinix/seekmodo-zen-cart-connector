@@ -48,15 +48,100 @@ if (!function_exists('numinix_seekmodo_vehicle_picker_options')) {
     }
 }
 
+if (!function_exists('_numinix_seekmodo_vehicle_exact_range')) {
+    function _numinix_seekmodo_vehicle_exact_range(int $year, int $yearEnd, string $make, string $model): array
+    {
+        $none = ['ok' => false, 'error' => 'no_parts_for_vehicle'];
+        $unavailable = ['ok' => false, 'error' => 'vehicle_unavailable'];
+        if ($yearEnd < $year || $yearEnd > 2100) {
+            return $none;
+        }
+        $expectedYear = $yearEnd === $year ? (string) $year : $year . '-' . $yearEnd;
+
+        $resp = numinix_seekmodo_tool('fitment.resolve', ['year' => $year, 'make' => $make, 'model' => $model], 8000);
+        if (!is_array($resp)) {
+            return $unavailable;
+        }
+        $vehicle = !empty($resp['resolved']) && is_array($resp['vehicle'] ?? null) ? $resp['vehicle'] : [];
+        if ((int) ($vehicle['vehicle_id'] ?? 0) > 0
+            && (int) ($vehicle['product_count'] ?? 0) > 0
+            && (string) ($vehicle['year'] ?? '') === $expectedYear) {
+            return ['ok' => true, 'vehicle' => [
+                'vehicle_id' => (int) $vehicle['vehicle_id'],
+                'label' => trim($expectedYear . ' ' . ($vehicle['make'] ?? $make) . ' ' . ($vehicle['model'] ?? $model)),
+            ]];
+        }
+
+        $options = numinix_seekmodo_vehicle_picker_options(['year' => $year, 'make' => $make]);
+        if ($options === null) {
+            return $unavailable;
+        }
+        $ids = [];
+        foreach (($options['models'] ?? []) as $entry) {
+            if (!is_array($entry) || strcasecmp(trim((string) ($entry['value'] ?? '')), $model) !== 0) {
+                continue;
+            }
+            foreach ((array) ($entry['seekmodo_vehicle_ids'] ?? []) as $vehicleId) {
+                $vehicleId = (int) $vehicleId;
+                if ($vehicleId > 0) {
+                    $ids[$vehicleId] = true;
+                }
+            }
+            break;
+        }
+        if ($ids === []) {
+            return $none;
+        }
+
+        $matches = [];
+        foreach (array_map('intval', array_keys($ids)) as $vehicleId) {
+            $lookup = numinix_seekmodo_tool('vehicle.taxonomy.lookup', ['vehicle_id' => $vehicleId], 8000);
+            if (!is_array($lookup)) {
+                return $unavailable;
+            }
+            $row = !empty($lookup['found']) && is_array($lookup['vehicle'] ?? null) ? $lookup['vehicle'] : null;
+            if ($row === null) {
+                continue;
+            }
+            $start = (int) ($row['year_start'] ?? 0);
+            $end = !isset($row['year_end']) ? $start : (int) $row['year_end'];
+            if ($start !== $year || $end !== $yearEnd) {
+                continue;
+            }
+            if (strcasecmp(trim((string) ($row['make_name'] ?? '')), $make) !== 0
+                || strcasecmp(trim((string) ($row['model_name'] ?? '')), $model) !== 0
+                || (int) ($row['product_count'] ?? 0) <= 0) {
+                continue;
+            }
+            $matches[] = $row;
+        }
+        if ($matches === []) {
+            return $none;
+        }
+        usort($matches, static function (array $a, array $b): int {
+            $count = ((int) ($b['product_count'] ?? 0)) <=> ((int) ($a['product_count'] ?? 0));
+            return $count !== 0 ? $count : ((int) ($a['vehicle_id'] ?? 0)) <=> ((int) ($b['vehicle_id'] ?? 0));
+        });
+        $row = $matches[0];
+        return ['ok' => true, 'vehicle' => [
+            'vehicle_id' => (int) ($row['vehicle_id'] ?? 0),
+            'label' => trim($expectedYear . ' ' . ($row['make_name'] ?? $make) . ' ' . ($row['model_name'] ?? $model)),
+        ]];
+    }
+}
+
 if (!function_exists('numinix_seekmodo_vehicle_resolve')) {
     /**
      * @return array{ok:bool, vehicle?:array{vehicle_id:int,label:string}, error?:string}
      */
-    function numinix_seekmodo_vehicle_resolve(int $year, string $make, string $model): array
+    function numinix_seekmodo_vehicle_resolve(int $year, string $make, string $model, ?int $yearEnd = null): array
     {
         $none = ['ok' => false, 'error' => 'no_parts_for_vehicle'];
         if ($year < 1900 || $year > 2100 || $make === '' || $model === '') {
             return $none;
+        }
+        if ($yearEnd !== null) {
+            return _numinix_seekmodo_vehicle_exact_range($year, $yearEnd, $make, $model);
         }
         $resp = numinix_seekmodo_tool('fitment.resolve', ['year' => $year, 'make' => $make, 'model' => $model], 8000);
         if (!is_array($resp)) {

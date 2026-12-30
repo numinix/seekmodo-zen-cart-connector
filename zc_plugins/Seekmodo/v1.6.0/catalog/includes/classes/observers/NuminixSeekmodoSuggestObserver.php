@@ -474,11 +474,21 @@ final class NuminixSeekmodoSuggestObserver extends base
     var latest = 0;
 
     function say(text) { message.textContent = text || ''; message.hidden = !text; }
-    function fill(select, items, label) {
+    function yearValue(item) {
+      var start = Number(item.value || 0);
+      var end = Number(item.year_end || 0);
+      return end > start ? String(start) + '-' + String(end) : String(start);
+    }
+    function fill(select, items, label, rangeValues) {
       select.textContent = '';
       select.appendChild(el('option', { value: '' }, label));
-      items.forEach(function (item) { select.appendChild(el('option', { value: item.value }, String(item.label))); });
+      items.forEach(function (item) { select.appendChild(el('option', { value: rangeValues ? yearValue(item) : item.value }, String(item.label))); });
       select.disabled = items.length === 0;
+    }
+    function pickedYear() {
+      var parts = String(year.value).split('-');
+      var start = Number(parts[0] || 0);
+      return { start: start, end: Number(parts[1] || start) };
     }
     function paint() {
       var v = vehicle();
@@ -507,18 +517,21 @@ final class NuminixSeekmodoSuggestObserver extends base
 
     year.addEventListener('change', function () {
       ++latest;
+      var picked = pickedYear();
       fill(make, [], T.make);
       fill(model, [], T.model);
-      if (year.value) lookUp(api('options', { year: year.value }), function (a) { fill(make, a.makes, T.make); });
+      if (picked.start) lookUp(api('options', { year: picked.start }), function (a) { fill(make, a.makes, T.make); });
     });
     make.addEventListener('change', function () {
       ++latest;
+      var picked = pickedYear();
       fill(model, [], T.model);
-      if (make.value) lookUp(api('options', { year: year.value, make: make.value }), function (a) { fill(model, a.models, T.model); });
+      if (make.value) lookUp(api('options', { year: picked.start, make: make.value }), function (a) { fill(model, a.models, T.model); });
     });
     model.addEventListener('change', function () {
       ++latest;
-      if (model.value) lookUp(api('resolve', { year: year.value, make: make.value, model: model.value }), choose);
+      var picked = pickedYear();
+      if (model.value) lookUp(api('resolve', { year: picked.start, year_end: picked.end, make: make.value, model: model.value }), choose);
     });
     pick.addEventListener('submit', function (e) {
       e.preventDefault();
@@ -540,7 +553,7 @@ final class NuminixSeekmodoSuggestObserver extends base
       changed();
     });
 
-    fill(year, [], T.year);
+    fill(year, [], T.year, true);
     fill(make, [], T.make);
     fill(model, [], T.model);
     [year, make, model].forEach(function (s) { pick.appendChild(s); });
@@ -557,7 +570,7 @@ final class NuminixSeekmodoSuggestObserver extends base
     api('options', {}).then(function (a) {
       if (!a || !a.ok) return;
       hasOptions = a.years.length > 0;
-      fill(year, a.years, T.year);
+      fill(year, a.years, T.year, true);
       if (!hasOptions && vehicle()) {
         // The store no longer has vehicle data, so nothing can fit.
         clear.click();

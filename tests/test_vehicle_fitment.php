@@ -235,6 +235,69 @@ $answers = [['resolved' => true, 'vehicle' => ['product_count' => 0] + $vehicle]
 check('no_parts_for_vehicle', numinix_seekmodo_vehicle_resolve(2013, 'Ford', 'F-150')['error'], 'vehicle without parts');
 check('no_parts_for_vehicle', numinix_seekmodo_vehicle_resolve(2013, 'Ford', 'Pinto')['error'], 'unknown vehicle');
 check('vehicle_unavailable', numinix_seekmodo_vehicle_resolve(2013, 'Ford', 'F-150')['error'], 'no answer');
+$clearPickerCache = static function (array $narrow): void {
+    $key = _numinix_seekmodo_vehicle_cache_key('picker', $narrow);
+    $dir = _numinix_seekmodo_search_cache_dir();
+    if ($dir !== null) {
+        @unlink($dir . '/' . sha1($key) . '.cache');
+    }
+    if (function_exists('apcu_delete')) {
+        @apcu_delete($key);
+    }
+};
+$toolNames = static function (int $from): array {
+    return array_map(static fn ($call) => $call[0], array_slice($GLOBALS['calls'], $from));
+};
+
+$clearPickerCache(['year' => 2007, 'make' => 'honda']);
+$answers = [
+    ['resolved' => true, 'vehicle' => ['vehicle_id' => 901, 'year' => '2007-2008', 'make' => 'Honda', 'model' => 'Civic', 'product_count' => 8]],
+    ['models' => [['value' => 'Civic', 'label' => 'Civic', 'seekmodo_vehicle_ids' => [901, 902]]]],
+    ['found' => true, 'vehicle' => ['vehicle_id' => 901, 'year_start' => 2007, 'year_end' => 2008, 'make_name' => 'Honda', 'model_name' => 'Civic', 'product_count' => 8]],
+    ['found' => true, 'vehicle' => ['vehicle_id' => 902, 'year_start' => 2007, 'year_end' => 2012, 'make_name' => 'Honda', 'model_name' => 'Civic', 'product_count' => 5]],
+];
+$before = count($calls);
+check(
+    ['ok' => true, 'vehicle' => ['vehicle_id' => 902, 'label' => '2007-2012 Honda Civic']],
+    numinix_seekmodo_vehicle_resolve(2007, 'honda', 'civic', 2012),
+    'overlapping range resolves to the selected end year'
+);
+check(
+    ['fitment.resolve', 'vehicles.picker.options', 'vehicle.taxonomy.lookup', 'vehicle.taxonomy.lookup'],
+    $toolNames($before),
+    'overlapping range verifies candidate taxonomy rows'
+);
+
+$clearPickerCache(['year' => 2013, 'make' => 'honda']);
+$answers = [
+    ['resolved' => true, 'vehicle' => ['vehicle_id' => 903, 'year' => '2013-2015', 'make' => 'Honda', 'model' => 'Civic', 'product_count' => 8]],
+    ['models' => [['value' => 'Civic', 'label' => 'Civic', 'seekmodo_vehicle_ids' => [903, 904]]]],
+    ['found' => true, 'vehicle' => ['vehicle_id' => 903, 'year_start' => 2013, 'year_end' => 2015, 'make_name' => 'Honda', 'model_name' => 'Civic', 'product_count' => 8]],
+    ['found' => true, 'vehicle' => ['vehicle_id' => 904, 'year_start' => 2013, 'year_end' => null, 'make_name' => 'Honda', 'model_name' => 'Civic', 'product_count' => 5]],
+];
+check(
+    ['ok' => true, 'vehicle' => ['vehicle_id' => 904, 'label' => '2013 Honda Civic']],
+    numinix_seekmodo_vehicle_resolve(2013, 'honda', 'civic', 2013),
+    'single-year picker row stays exact'
+);
+
+$answers = [['resolved' => true, 'vehicle' => ['vehicle_id' => 905, 'year' => '2009-2011', 'make' => 'Ford', 'model' => 'Focus', 'product_count' => 4]]];
+$before = count($calls);
+check(
+    ['ok' => true, 'vehicle' => ['vehicle_id' => 905, 'label' => '2009-2011 Ford Focus']],
+    numinix_seekmodo_vehicle_resolve(2009, 'ford', 'focus', 2011),
+    'exact first resolver answer is used'
+);
+check(['fitment.resolve'], $toolNames($before), 'exact first resolver answer needs no taxonomy lookups');
+
+$clearPickerCache(['year' => 2001, 'make' => 'honda']);
+$answers = [
+    ['resolved' => true, 'vehicle' => ['vehicle_id' => 906, 'year' => '2001-2003', 'make' => 'Honda', 'model' => 'Civic', 'product_count' => 3]],
+    ['models' => [['value' => 'Civic', 'label' => 'Civic', 'seekmodo_vehicle_ids' => [906]]]],
+    ['found' => true, 'vehicle' => ['vehicle_id' => 906, 'year_start' => 2001, 'year_end' => 2003, 'make_name' => 'Honda', 'model_name' => 'Civic', 'product_count' => 3]],
+];
+check('no_parts_for_vehicle', numinix_seekmodo_vehicle_resolve(2001, 'honda', 'civic', 2005)['error'], 'overlapping vehicle is not borrowed');
+
 $before = count($calls);
 foreach (['short', '1FTFW1ET5DFC10I12', ''] as $vin) {
     check('invalid_vin', numinix_seekmodo_vehicle_from_vin($vin)['error'], 'VIN ' . $vin);
