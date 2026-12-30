@@ -9,6 +9,7 @@
 - A slow first chat answer that arrives just after login no longer sends the browser back to the pre-login session; on Zen Cart 2.1.1 and 2.2.3 it no longer empties that session's cart.
 - If a chat resumes after the stored session has expired, the request's language and currency are still available for support-ticket email. Shopper-owned state such as the cart and login still comes only from the stored session.
 - The MCP fee helper closes the session when no usable cart is present.
+- Answers about store policies link the store's actual policy page when the local knowledge backup answers. A link that names a retrieved page is anchored to that page instead of an invented address.
 
 ## v1.1.14 — 2026-12-29
 

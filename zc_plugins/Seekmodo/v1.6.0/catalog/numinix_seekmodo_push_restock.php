@@ -15,6 +15,10 @@ $___smLogLib = __DIR__ . '/includes/functions/numinix_seekmodo_log_lib.php';
 if (is_file($___smLogLib)) {
     require_once $___smLogLib;
 }
+$___smShopperLib = __DIR__ . '/includes/functions/numinix_seekmodo_shopper_lib.php';
+if (is_file($___smShopperLib)) {
+    require_once $___smShopperLib;
+}
 if (function_exists('numinix_seekmodo_require_cli')) {
     numinix_seekmodo_require_cli('numinix_seekmodo_push_restock.php');
 } elseif (PHP_SAPI !== 'cli' && PHP_SAPI !== 'phpdbg') {
@@ -372,10 +376,8 @@ while (true) {
         $orderToken = function_exists('numinix_seekmodo_order_token')
             ? numinix_seekmodo_order_token((int) $oid)
             : 'zco_' . substr(hash('sha256', 'zen-cart-order||' . (int) $oid), 0, 32);
-        $customerToken = $customerId > 0
-            ? (function_exists('numinix_seekmodo_customer_token')
-                ? numinix_seekmodo_customer_token($customerId)
-                : 'zcc_' . substr(hash('sha256', 'zen-cart-customer||' . $customerId), 0, 32))
+        $customerToken = $customerId > 0 && function_exists('numinix_seekmodo_restock_customer_key')
+            ? numinix_seekmodo_restock_customer_key($customerId)
             : '';
         $batch[] = [
             'order_id' => $orderToken,

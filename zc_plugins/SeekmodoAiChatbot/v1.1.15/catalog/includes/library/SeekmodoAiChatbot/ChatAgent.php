@@ -28,6 +28,9 @@ final class ChatAgent
     private string $additionalRules;
     /** @var list<array<string, mixed>> pages of this store that match the current message */
     private array $websitePassages = [];
+
+    /** @var list<array{title: string, url: string}} store pages returned by knowledge lookup in this turn */
+    private array $knowledgePassages = [];
     /** @var array<string, string>|null */
     private ?array $storeTopics = null;
     /** @var array{logged_in: bool, customers_id: int, email: string, first_name: string, last_name: string} */
@@ -218,7 +221,8 @@ final class ChatAgent
                 $replyText = 'I\'m sorry, I couldn\'t generate a response. Please try rephrasing your question.';
             }
 
-            $replyText = $this->maybeOpenTicketOnBotFailure($sessionId, (string) $replyText, $messages);
+            $replyText = $this->groundWebsitePassageLinks((string) $replyText);
+            $replyText = $this->maybeOpenTicketOnBotFailure($sessionId, $replyText, $messages);
             $messages[] = ['role' => 'assistant', 'content' => $replyText];
             $this->activeMessages = $messages;
             $this->saveHistory($sessionId, $messages);
@@ -1273,6 +1277,7 @@ final class ChatAgent
             if ($replyText === '' || $replyText === null) {
                 $replyText = 'I\'m sorry, I couldn\'t generate a response. Please try rephrasing your question.';
             }
+            $replyText = $this->groundWebsitePassageLinks((string) $replyText);
 
             $messages[] = ['role' => 'assistant', 'content' => $replyText];
             $this->saveHistory($sessionId, $messages);
@@ -3936,7 +3941,7 @@ final class ChatAgent
 {$storeContextBlock}
 Answering:
 - Use only what this store publishes: the website passages at the end of these instructions, Store context, and tool results. Store context is a short summary, so the store may offer things it does not mention.
-- Read the website passages first. When one answers the question, give the facts it states (names, prices, timelines, conditions) and link its page, using the passage's own title as the link text. Ignore passages about something else.
+- Read the website passages first. When one answers the question, give the facts it states (names, prices, timelines, conditions) and link its page, using the passage's own title as the link text. Copy the page address exactly; never reconstruct it. Ignore passages about something else.
 - When no passage answers it, call kb_search with other words, and seekmodo_product_search when it could be something this store sells. For a store policy, search its plain name, such as "return policy", without the product or service the shopper named: the policy usually covers the whole store. If you still have no answer, say you could not find it on this site and give the contact link.
 - Say this store does not offer, sell or support something only when a passage or tool result says so. An empty search means only that you did not find it.
 - Answer first. Ask at most one question, and only when the answer depends on it.
@@ -4098,7 +4103,165 @@ TXT;
                 'text' => (string) ($hit['excerpt'] ?? ''),
             ];
         }
-        return $passages !== [] ? $passages : $this->kbStore->search($query);
+        if ($passages === []) {
+            $passages = $this->kbStore->search($query);
+        }
+        $this->rememberWebsitePassages($passages);
+        return $passages;
+    }
+
+    /**
+     * Remember every knowledge page the model was shown, including pages a
+     * later kb_search tool call found. The final-pass link grounding below is
+     * deliberately limited to these same-store pages.
+     *
+     * @param list<array<string, mixed>> $passages
+     */
+    private function rememberWebsitePassages(array $passages): void
+    {
+        $seen = [];
+        foreach ($this->knowledgePassages as $passage) {
+            $seen[mb_strtolower($passage['title']) . '|' . $passage['url']] = true;
+        }
+        foreach ($passages as $passage) {
+            $title = trim((string) ($passage['title'] ?? ''));
+            $url = trim((string) ($passage['url'] ?? ''));
+            if ($title === '' || $url === '' || preg_match('~^https?://~i', $url) !== 1 || preg_match('/[\x00-\x20\x7f]/', $url) === 1) {
+                continue;
+            }
+            $parts = parse_url($url);
+            if (!is_array($parts) || empty($parts['host']) || isset($parts['user']) || isset($parts['pass'])) {
+                continue;
+            }
+            $key = mb_strtolower($title) . '|' . $url;
+            if (isset($seen[$key])) {
+                continue;
+            }
+            $seen[$key] = true;
+            $this->knowledgePassages[] = ['title' => $title, 'url' => $url];
+        }
+    }
+
+    /**
+     * Keep links to retrieved store pages anchored to the retrieved URL.
+     * A model can paraphrase a long Zen Cart address or invent a plausible
+     * page id even when the correct address is in the prompt; when its link
+     * text names the same page, correct the address instead of letting the
+     * shopper land on the wrong page. If it names the page without linking
+     * it, link that mention.
+     */
+    private function groundWebsitePassageLinks(string $reply): string
+    {
+        if ($reply === '' || $this->knowledgePassages === []) {
+            return $reply;
+        }
+        $passages = $this->knowledgePassages;
+        usort($passages, static fn(array $a, array $b): int => strlen($b['title']) <=> strlen($a['title']));
+
+        $reply = preg_replace_callback(
+            '/\[([^\[\]]+)\]\((https?:\/\/[^)\s]+)\)/',
+            static function (array $m) use ($passages): string {
+                foreach ($passages as $passage) {
+                    if (!self::passageLabelMatches($m[1], $passage['title'])) {
+                        continue;
+                    }
+                    if ($m[2] === $passage['url']) {
+                        return $m[0];
+                    }
+                    return '[' . $m[1] . '](' . $passage['url'] . ')';
+                }
+                return $m[0];
+            },
+            $reply
+        ) ?? $reply;
+
+        foreach ($passages as $passage) {
+            $title = $passage['title'];
+            $url = $passage['url'];
+            // Existing Markdown labels are unambiguous enough to correct even
+            // for a one-word page title. Plain-text auto-linking is only safe
+            // for a multi-word title: linking the word "Shipping" inside a
+            // product name would create a corrupt label such as
+            // [Shipping](... Module.
+            if (!preg_match('/\s/', $title) || str_contains($title, '[') || str_contains($title, ']') || str_contains($reply, '](' . $url . ')')) {
+                continue;
+            }
+            $reply = self::linkPlainPassageTitle($reply, $title, $url);
+        }
+        return $reply;
+    }
+
+    private static function passageLabelMatches(string $label, string $title): bool
+    {
+        $normal = static function (string $text): string {
+            $text = html_entity_decode($text, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+            $text = mb_strtolower($text);
+            $text = preg_replace('/[^\p{L}\p{N}]+/u', ' ', $text) ?? $text;
+            return trim(preg_replace('/\s+/', ' ', $text) ?? $text);
+        };
+        $labelText = $normal($label);
+        $titleText = $normal($title);
+        if ($labelText === '' || $titleText === '') {
+            return false;
+        }
+        if ($labelText === $titleText) {
+            return true;
+        }
+        // A longer label may frame a multi-word title ("our full Return
+        // Policy"). One-word titles stay exact: "Shipping" must not rewrite a
+        // product link named "Shipping Module".
+        return str_contains($titleText, ' ')
+            && str_contains(' ' . $labelText . ' ', ' ' . $titleText . ' ');
+    }
+
+    /**
+     * Replace a plain-text page title with a Markdown link outside existing
+     * Markdown link/image spans. Returns the original reply when the title
+     * does not appear as plain text.
+     */
+    private static function linkPlainPassageTitle(string $reply, string $title, string $url): string
+    {
+        $pattern = '/!\[[^\[\]]*\]\(https?:\/\/[^)\s]+\)|\[[^\[\]]+\]\(https?:\/\/[^)\s]+\)/';
+        preg_match_all($pattern, $reply, $matches, PREG_OFFSET_CAPTURE);
+        $segments = [];
+        $cursor = 0;
+        foreach ($matches[0] as $match) {
+            $pos = (int) $match[1];
+            $segments[] = ['text' => substr($reply, $cursor, $pos - $cursor)];
+            $segments[] = ['raw' => $match[0]];
+            $cursor = $pos + strlen($match[0]);
+        }
+        $segments[] = ['text' => substr($reply, $cursor)];
+
+        $linked = false;
+        foreach ($segments as $i => $segment) {
+            if (!isset($segment['text']) || $segment['text'] === '') {
+                continue;
+            }
+            $count = 0;
+            $segment['text'] = preg_replace_callback(
+                '/(?<![\p{L}\p{N}])' . preg_quote($title, '/') . '(?![\p{L}\p{N}])/iu',
+                static function () use ($title, $url): string {
+                    return '[' . $title . '](' . $url . ')';
+                },
+                $segment['text'],
+                1,
+                $count
+            ) ?? $segment['text'];
+            if ($count > 0) {
+                $segments[$i] = $segment;
+                $linked = true;
+                break;
+            }
+        }
+        if (!$linked) {
+            return $reply;
+        }
+        $out = '';
+        foreach ($segments as $segment) {
+            $out .= $segment['text'] ?? $segment['raw'] ?? '';
+        }
+        return $out;
     }
 
     private function websitePassagesBlock(): string
