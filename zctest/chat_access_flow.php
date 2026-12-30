@@ -32,9 +32,9 @@ $name = (string) ($call['params']['name'] ?? '');
 $args = (array) ($call['params']['arguments'] ?? []);
 $requestPath = (string) (parse_url((string) ($_SERVER['REQUEST_URI'] ?? ''), PHP_URL_PATH) ?: '');
 if (strpos($requestPath, '/v1/') === 0) {
-    // The same local server also stands in for Seekmodo. It emulates the
-    // gateway's vehicle filtering, while the log records the exact filter
-    // the chatbot sent.
+    // The same local server also stands in for Seekmodo. It deliberately
+    // ignores the vehicle filter in results while the log records the exact
+    // filter the chatbot sent, proving chat itself enforces fitment again.
     $body = json_decode($rawBody, true);
     $body = is_array($body) ? $body : [];
     file_put_contents('__LOG__', json_encode(['name' => $requestPath, 'args' => $body]) . "\n", FILE_APPEND | LOCK_EX);
@@ -46,14 +46,9 @@ if (strpos($requestPath, '/v1/') === 0) {
             ['id' => '9103', 'name' => 'Universal Oil Drain Plug Gasket', 'model' => 'ZCTEST-UNIV', 'price' => 2.99, 'currency' => 'USD', 'url' => '/index.php?main_page=product_info&products_id=9103', 'fits_vehicles' => [], 'universal_fit' => true],
         ];
         $mode = is_file('__LOG__.searchmode') ? trim((string) file_get_contents('__LOG__.searchmode')) : 'cloud';
-        $filter = (string) ($body['filter_by'] ?? '');
         $hits = [];
         if ($mode !== 'empty') {
             foreach ($docs as $doc) {
-                $fitsSelected = in_array(5, array_map('intval', (array) $doc['fits_vehicles']), true);
-                if (strpos($filter, 'fits_vehicles:=5') !== false && !$fitsSelected && empty($doc['universal_fit'])) {
-                    continue;
-                }
                 $hits[] = ['document' => $doc];
             }
         }
@@ -83,12 +78,36 @@ if ((int) ($args['orders_id'] ?? 0) === 700099 || ($name === 'coupon.validate' &
 $orders = json_decode((string) file_get_contents('__LOG__.orders'), true);
 $order = $orders[(string) ($args['orders_id'] ?? '')] ?? null;
 header('Content-Type: application/json');
+$testProducts = [
+    ['products_id' => 9101, 'name' => 'Oil Filter - Ford F-150', 'model' => 'ZCTEST-F150', 'price' => 12.99, 'currency' => 'USD', 'url' => '/index.php?main_page=product_info&products_id=9101', 'products_status' => '1'],
+    ['products_id' => 9102, 'name' => 'Oil Filter - Toyota Camry', 'model' => 'ZCTEST-CAMRY', 'price' => 12.99, 'currency' => 'USD', 'url' => '/index.php?main_page=product_info&products_id=9102', 'products_status' => '1'],
+    ['products_id' => 9103, 'name' => 'Universal Oil Drain Plug Gasket', 'model' => 'ZCTEST-UNIV', 'price' => 2.99, 'currency' => 'USD', 'url' => '/index.php?main_page=product_info&products_id=9103', 'products_status' => '1'],
+];
 if ($name === 'product.search') {
-    $result = ['structuredContent' => ['products' => [
-        ['products_id' => 9101, 'name' => 'Oil Filter - Ford F-150', 'model' => 'ZCTEST-F150', 'price' => 12.99, 'currency' => 'USD', 'url' => '/index.php?main_page=product_info&products_id=9101', 'products_status' => '1'],
-        ['products_id' => 9102, 'name' => 'Oil Filter - Toyota Camry', 'model' => 'ZCTEST-CAMRY', 'price' => 12.99, 'currency' => 'USD', 'url' => '/index.php?main_page=product_info&products_id=9102', 'products_status' => '1'],
-        ['products_id' => 9103, 'name' => 'Universal Oil Drain Plug Gasket', 'model' => 'ZCTEST-UNIV', 'price' => 2.99, 'currency' => 'USD', 'url' => '/index.php?main_page=product_info&products_id=9103', 'products_status' => '1'],
-    ]]];
+    $nameFilter = strtolower((string) ($args['name'] ?? ''));
+    $rows = array_values(array_filter($testProducts, static function (array $row) use ($nameFilter): bool {
+        return $nameFilter === '' || stripos((string) $row['name'], $nameFilter) !== false;
+    }));
+    $result = ['structuredContent' => ['products' => $rows]];
+} elseif ($name === 'product.get') {
+    $pid = (int) ($args['products_id'] ?? 0);
+    $row = null;
+    foreach ($testProducts as $candidate) {
+        if ((int) $candidate['products_id'] === $pid) {
+            $row = $candidate;
+            break;
+        }
+    }
+    $result = ['structuredContent' => $row === null ? ['product' => null, 'categories' => []] : ['product' => $row + ['canonical_url' => $row['url']], 'categories' => []]];
+} elseif ($name === 'product.resolve') {
+    $row = null;
+    foreach ($testProducts as $candidate) {
+        if ((int) ($args['products_id'] ?? 0) === (int) $candidate['products_id'] || strcasecmp((string) ($args['model'] ?? ''), (string) $candidate['model']) === 0) {
+            $row = $candidate;
+            break;
+        }
+    }
+    $result = ['structuredContent' => $row === null ? ['error' => 'product_not_found'] : ['products_id' => (int) $row['products_id'], 'resolved_by' => isset($args['products_id']) ? 'products_id' : 'model']];
 } elseif ($name === 'order.get' && $order !== null) {
     $result = ['structuredContent' => [
         'order' => $order + ['delivery_street_address' => 'zz-private-address', 'cc_number' => 'zz-private-card', 'ip_address' => 'zz-private-ip'],
@@ -215,6 +234,9 @@ namespace SeekmodoAiChatbot\Llm {
                 }
                 if ($content === 'zctest_contact_only_answer') {
                     return new LlmResult(['choices' => [['message' => ['content' => 'I don\'t know. Please contact our support team.']]]]);
+                }
+                if ($content === 'zctest_fitment_camry_link_answer') {
+                    return new LlmResult(['choices' => [['message' => ['content' => '1. [Oil Filter - Toyota Camry](https://store.example/index.php?main_page=product_info&products_id=9102)' . "\n" . 'Price: $12.99']]]]);
                 }
                 [$name, $arguments] = explode(' ', $content, 2);
                 return new LlmResult(['choices' => [['message' => ['content' => '', 'tool_calls' => [
@@ -773,17 +795,18 @@ $expiredBrowser->request(
 $recreated = $db->query("SELECT expiry FROM {$sessionTable} WHERE sesskey = '" . $db->real_escape_string($expiredZenid) . "'")->fetch_assoc();
 $check('chat keepalive: a missing session row is not recreated', !is_array($recreated));
 
-// Vehicle fitment must follow chat into both Seekmodo product search and
-// the local MCP fallback. The stand-in returns the Camry part whenever the
-// chatbot forgets the vehicle filter, so these checks cannot pass by accident.
+// Vehicle fitment must follow chat into Seekmodo product search, direct MCP
+// product lookups, the local MCP fallback, and the final product links. The
+// stand-in returns the Camry part even when the chatbot sends the vehicle
+// filter, so these checks cannot pass by trusting the gateway.
 $searchCalls = static function () use ($allCalls): array {
     return array_values(array_filter($allCalls(), static fn (array $call): bool => ($call['name'] ?? '') === '/v1/search'));
 };
-$fitmentChat = static function (ZctestCookieBrowser $fitmentBrowser, string $sessionId) use ($check): array {
+$fitmentChat = static function (ZctestCookieBrowser $fitmentBrowser, string $sessionId, string $message = 'seekmodo_product_search {"query":"oil filter","limit":5}') use ($check): array {
     $answer = $fitmentBrowser->request(
         'index.php?seekmodo_ai_chatbot_endpoint=chat',
         'POST',
-        json_encode(['session_id' => $sessionId, 'message' => 'seekmodo_product_search {"query":"oil filter","limit":5}']),
+        json_encode(['session_id' => $sessionId, 'message' => $message]),
         'application/json'
     );
     $result = json_decode((string) ($answer['json']['reply'] ?? ''), true);
@@ -830,6 +853,37 @@ $fallbackProducts = array_column((array) ($fallback['products'] ?? []), null, 'p
 $check('fitment: MCP fallback annotates fitment metadata and vehicle context', ($fallbackProducts[9101]['fits_vehicles'] ?? []) === [5]
     && !empty($fallbackProducts[9103]['universal_fit'])
     && (int) ($fallback['vehicle']['vehicle_id'] ?? 0) === 5, json_encode($fallback));
+
+$directMcp = $fitmentChat($vehicleBrowser, "zctest_{$id}_fitmentdirectmcp", 'mcp_product_search {"name":"oil filter","limit":5}');
+$directMcpNames = $productNames($directMcp);
+$check('fitment: direct MCP product search keeps exact-fit and universal products', in_array('Oil Filter - Ford F-150', $directMcpNames, true) && in_array('Universal Oil Drain Plug Gasket', $directMcpNames, true), json_encode($directMcp));
+$check('fitment: direct MCP product search does not offer the Camry-only oil filter for the selected Ford', !in_array('Oil Filter - Toyota Camry', $directMcpNames, true), json_encode($directMcp));
+$check('fitment: direct MCP product search records the hard vehicle filter', ($directMcp['vehicle_filter']['products_before'] ?? 0) === 3 && ($directMcp['vehicle_filter']['products_after'] ?? 0) === 2, json_encode($directMcp));
+$directMcpProducts = array_column((array) ($directMcp['products'] ?? []), null, 'products_id');
+$check('fitment: direct MCP product search annotates fitment metadata', ($directMcpProducts[9101]['fits_vehicles'] ?? []) === [5] && !empty($directMcpProducts[9103]['universal_fit']), json_encode($directMcp));
+
+$directCamry = $fitmentChat($vehicleBrowser, "zctest_{$id}_fitmentdirectcamry", 'mcp_product_search {"name":"Camry","limit":5}');
+$check('fitment: direct MCP product search leaves another vehicle\'s part out even when it is the only raw match', ($directCamry['products'] ?? null) === [] && ($directCamry['vehicle_filter']['products_before'] ?? 0) === 1, json_encode($directCamry));
+
+$directGet = $fitmentChat($vehicleBrowser, "zctest_{$id}_fitmentdirectget", 'mcp_product_get {"products_id":9102}');
+$check('fitment: direct MCP product get blocks another vehicle\'s product details', ($directGet['error'] ?? '') === 'product_does_not_fit_selected_vehicle' && !isset($directGet['product']), json_encode($directGet));
+$directResolve = $fitmentChat($vehicleBrowser, "zctest_{$id}_fitmentdirectresolve", 'mcp_product_resolve {"model":"ZCTEST-CAMRY"}');
+$check('fitment: direct MCP product resolve blocks another vehicle\'s product', ($directResolve['error'] ?? '') === 'product_does_not_fit_selected_vehicle', json_encode($directResolve));
+
+$badLinkProbe = $vehicleBrowser->request(
+    'index.php?seekmodo_ai_chatbot_endpoint=chat',
+    'POST',
+    json_encode(['session_id' => "zctest_{$id}_fitmentbadlink", 'message' => 'zctest_fitment_camry_link_answer']),
+    'application/json'
+);
+$badLinkReply = (string) ($badLinkProbe['json']['reply'] ?? '');
+$check(
+    'fitment: final reply guard removes a linked Camry-only oil filter for the selected Ford',
+    strpos($badLinkReply, 'Camry') === false
+        && strpos($badLinkReply, 'products_id=9102') === false
+        && strpos($badLinkReply, 'not verified to fit') !== false,
+    $badLinkProbe['raw']
+);
 
 // A correct answer may quote the policy's own contact instruction. Only a
 // contact-only deflection is a bot failure that asks for ticket verification.

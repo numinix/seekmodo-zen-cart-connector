@@ -223,6 +223,7 @@ final class ChatAgent
 
             $replyText = $this->groundWebsitePassageLinks((string) $replyText);
             $replyText = $this->maybeOpenTicketOnBotFailure($sessionId, $replyText, $messages);
+            $replyText = $this->replaceUnverifiedVehicleProductLinks($replyText);
             $messages[] = ['role' => 'assistant', 'content' => $replyText];
             $this->activeMessages = $messages;
             $this->saveHistory($sessionId, $messages);
@@ -1278,6 +1279,7 @@ final class ChatAgent
                 $replyText = 'I\'m sorry, I couldn\'t generate a response. Please try rephrasing your question.';
             }
             $replyText = $this->groundWebsitePassageLinks((string) $replyText);
+            $replyText = $this->replaceUnverifiedVehicleProductLinks($replyText);
 
             $messages[] = ['role' => 'assistant', 'content' => $replyText];
             $this->saveHistory($sessionId, $messages);
@@ -1682,6 +1684,9 @@ final class ChatAgent
                 $photoUploadOnly = !empty($arguments['photo_upload_only']);
                 $selectedVehicle = $this->seekmodoSearch->selectedVehicle();
                 $seekmodo = $this->seekmodoSearch->search($query, $limit, $photoUploadOnly);
+                if ($selectedVehicle !== null) {
+                    $seekmodo = $this->filterProductSearchForVehicle($seekmodo);
+                }
                 $seekmodoCategories = [];
                 if (!empty($seekmodo['categories']) && is_array($seekmodo['categories'])) {
                     $seekmodoCategories = $seekmodo['categories'];
@@ -1782,24 +1787,38 @@ final class ChatAgent
                 if ($query === '') {
                     return ['error' => 'query is required'];
                 }
-                $results = $this->sitemapIndex->search($query);
-                return [
+                $unfiltered = $this->sitemapIndex->search($query);
+                $results = $this->filterSitemapProductResultsForVehicle($unfiltered);
+                $response = [
                     'results' => $results,
                     'total' => count($results),
                 ];
+                if ($this->seekmodoSearch->selectedVehicle() !== null) {
+                    $response['vehicle_filter'] = [
+                        'applied' => true,
+                        'results_before' => count($unfiltered),
+                        'results_after' => count($results),
+                        'rule' => 'Only products assigned to the selected vehicle or universal-fit products may be shown.',
+                    ];
+                }
+                return $response;
 
             case 'mcp_product_get':
                 $pid = (int) ($arguments['products_id'] ?? 0);
                 if ($pid <= 0) {
                     return ['error' => 'valid products_id is required'];
                 }
-                return $this->mcpClient->callTool('product.get', ['products_id' => $pid]);
+                $result = $this->mcpClient->callTool('product.get', ['products_id' => $pid]);
+                return $this->guardMcpSingleProductResult($result, $pid);
 
             case 'mcp_product_search':
-                return $this->mcpClient->callTool('product.search', $arguments);
+                $result = $this->mcpClient->callTool('product.search', $arguments);
+                return $this->filterProductSearchForVehicle($result);
 
             case 'mcp_product_resolve':
-                return $this->mcpClient->callTool('product.resolve', $arguments);
+                $result = $this->mcpClient->callTool('product.resolve', $arguments);
+                $pid = is_array($result) ? (int) ($result['products_id'] ?? 0) : 0;
+                return $pid > 0 ? $this->guardMcpSingleProductResult($result, $pid) : $result;
 
             case 'mcp_order_lookup':
                 if (!$this->shopper['logged_in'] || $this->shopper['email'] === '') {
@@ -3877,7 +3896,7 @@ final class ChatAgent
         $selectedVehicle = $this->seekmodoSearch->selectedVehicle();
         if ($selectedVehicle !== null) {
             $vehicleId = (int) $selectedVehicle['vehicle_id'];
-            $vehicleGuidance = "Vehicle fitment: the shopper has selected vehicle_id={$vehicleId} in the storefront picker. seekmodo_product_search results are already limited to parts that fit it or are marked universal_fit. Never recommend or imply fitment for a part outside that filtered result set. If no result fits, say the store does not show a matching part for the selected vehicle and suggest removing the vehicle or searching all products. Do not use a year/make/model or vehicle label as a reason to bypass this rule.
+            $vehicleGuidance = "Vehicle fitment: the shopper has selected vehicle_id={$vehicleId} in the storefront picker. seekmodo_product_search results are already limited to parts that fit it or are marked universal_fit. Direct product tools and the sitemap are also filtered or blocked when a product is not verified for that vehicle. Never recommend, link, or imply fitment for a part outside that verified result set, and never construct a product URL yourself. If no result fits, say the store does not show a matching part for the selected vehicle and suggest removing the vehicle or searching all products. Do not use a year/make/model or vehicle label as a reason to bypass this rule.
 ";
         }
 
@@ -4312,11 +4331,32 @@ TXT;
     }
 
     /**
-     * @return array{fits_selected_vehicle:bool,universal_fit:bool}|null
+     * @return array{fits_selected_vehicle:bool,universal_fit:bool,has_fitment_rows:bool}|null
      */
     private function fallbackProductVehicleMeta(int $productId, int $vehicleId): ?array
     {
-        if ($productId <= 0 || $vehicleId <= 0 || !function_exists('numinix_seekmodo_fitment_table')) {
+        if ($productId <= 0) {
+            return null;
+        }
+        $metas = $this->fallbackProductsVehicleMeta([$productId], $vehicleId);
+        return $metas[$productId] ?? null;
+    }
+
+    /**
+     * @param list<int> $productIds
+     * @return array<int, array{fits_selected_vehicle:bool,universal_fit:bool,has_fitment_rows:bool}>|null
+     */
+    private function fallbackProductsVehicleMeta(array $productIds, int $vehicleId): ?array
+    {
+        $ids = [];
+        foreach ($productIds as $productId) {
+            $productId = (int) $productId;
+            if ($productId > 0) {
+                $ids[$productId] = true;
+            }
+        }
+        $ids = array_map('intval', array_keys($ids));
+        if ($ids === [] || $vehicleId <= 0 || !function_exists('numinix_seekmodo_fitment_table')) {
             return null;
         }
         global $db;
@@ -4325,8 +4365,8 @@ TXT;
         }
         try {
             $rows = $db->Execute(
-                'SELECT seekmodo_vehicle_id FROM ' . numinix_seekmodo_fitment_table()
-                . ' WHERE product_id = ' . $productId
+                'SELECT product_id, seekmodo_vehicle_id FROM ' . numinix_seekmodo_fitment_table()
+                . ' WHERE product_id IN (' . implode(',', $ids) . ')'
             );
         } catch (\Throwable $e) {
             return null;
@@ -4334,22 +4374,226 @@ TXT;
         if (!$rows || !isset($rows->EOF)) {
             return null;
         }
-        $fits = false;
-        $universal = false;
+        $state = [];
+        foreach ($ids as $productId) {
+            $state[$productId] = ['exact' => false, 'universal' => false, 'has_rows' => false];
+        }
         while (!$rows->EOF) {
+            $productId = (int) ($rows->fields['product_id'] ?? 0);
             $fitsVehicle = (int) ($rows->fields['seekmodo_vehicle_id'] ?? -1);
-            if ($fitsVehicle === 0) {
-                $universal = true;
-            }
-            if ($fitsVehicle === $vehicleId) {
-                $fits = true;
+            if (isset($state[$productId])) {
+                $state[$productId]['has_rows'] = true;
+                if ($fitsVehicle === 0) {
+                    $state[$productId]['universal'] = true;
+                }
+                if ($fitsVehicle === $vehicleId) {
+                    $state[$productId]['exact'] = true;
+                }
             }
             $rows->MoveNext();
         }
-        return [
-            'fits_selected_vehicle' => $fits || $universal,
-            'universal_fit' => $universal,
+        $metas = [];
+        foreach ($state as $productId => $fitment) {
+            $metas[$productId] = [
+                'fits_selected_vehicle' => $fitment['exact'] || $fitment['universal'],
+                'universal_fit' => $fitment['universal'],
+                'has_fitment_rows' => $fitment['has_rows'],
+            ];
+        }
+        return $metas;
+    }
+
+    /** @param array<string, mixed> $row */
+    private function markProductRowFitsSelectedVehicle(array $row, array $vehicleMeta, int $vehicleId): array
+    {
+        $row['fits_selected_vehicle'] = true;
+        if (!empty($vehicleMeta['universal_fit'])) {
+            $row['universal_fit'] = true;
+            return $row;
+        }
+        $fits = [];
+        foreach ((array) ($row['fits_vehicles'] ?? []) as $fitVehicleId) {
+            $fitVehicleId = (int) $fitVehicleId;
+            if ($fitVehicleId > 0) {
+                $fits[$fitVehicleId] = true;
+            }
+        }
+        $fits[$vehicleId] = true;
+        $row['fits_vehicles'] = array_map('intval', array_keys($fits));
+        return $row;
+    }
+
+    /** @param mixed $result */
+    private function filterProductSearchForVehicle($result)
+    {
+        $vehicle = $this->seekmodoSearch->selectedVehicle();
+        if (!is_array($result)) {
+            return $result;
+        }
+        $listKeys = [];
+        foreach (['products', 'results'] as $key) {
+            if (isset($result[$key]) && is_array($result[$key])) {
+                $listKeys[] = $key;
+            }
+        }
+        if ($vehicle === null || $listKeys === []) {
+            return $result;
+        }
+        $vehicleId = (int) $vehicle['vehicle_id'];
+        $productIds = [];
+        foreach ($listKeys as $listKey) {
+            foreach ($result[$listKey] as $row) {
+                if (is_array($row)) {
+                    $productIds[] = (int) ($row['products_id'] ?? $row['id'] ?? 0);
+                }
+            }
+        }
+        $metas = $this->fallbackProductsVehicleMeta($productIds, $vehicleId);
+        $before = 0;
+        $after = 0;
+        $excluded = 0;
+        $unverified = 0;
+        foreach ($listKeys as $listKey) {
+            $kept = [];
+            foreach ($result[$listKey] as $row) {
+                $before++;
+                $pid = is_array($row) ? (int) ($row['products_id'] ?? $row['id'] ?? 0) : 0;
+                $meta = $pid > 0 && $metas !== null ? ($metas[$pid] ?? null) : null;
+                if ($pid > 0 && is_array($meta) && !empty($meta['fits_selected_vehicle'])) {
+                    $kept[] = $this->markProductRowFitsSelectedVehicle($row, $meta, $vehicleId);
+                    $after++;
+                    continue;
+                }
+                $excluded++;
+                if ($meta === null || empty($meta['has_fitment_rows'])) {
+                    $unverified++;
+                }
+            }
+            $result[$listKey] = $kept;
+        }
+        $foundBefore = isset($result['found']) && is_numeric($result['found']) ? (int) $result['found'] : null;
+        if ($foundBefore !== null) {
+            $result['found'] = $after;
+        }
+        $categories = isset($result['categories']) && is_array($result['categories']) ? $result['categories'] : [];
+        if ($after === 0 && $categories === []) {
+            $result['empty'] = true;
+            $result['hint'] = 'No catalog matches are verified to fit the selected vehicle (or marked as fitting every vehicle). Say so plainly; do not offer a part for another vehicle. Ask whether the shopper wants to remove the vehicle or search all products.';
+        }
+        $result['vehicle_filter'] = [
+            'applied' => true,
+            'vehicle' => $vehicle,
+            'fitment_lookup_available' => $metas !== null,
+            'products_before' => $before,
+            'products_after' => $after,
+            'excluded_products' => $excluded,
+            'unverified_products_excluded' => $unverified,
+            'rule' => 'Only products assigned to the selected vehicle or universal-fit products may be shown.',
         ];
+        if ($foundBefore !== null) {
+            $result['vehicle_filter']['found_before'] = $foundBefore;
+        }
+        return $result;
+    }
+
+    /** @param list<array<string, mixed>> $results */
+    private function filterSitemapProductResultsForVehicle(array $results): array
+    {
+        $vehicle = $this->seekmodoSearch->selectedVehicle();
+        if ($vehicle === null || $results === []) {
+            return $results;
+        }
+        $vehicleId = (int) $vehicle['vehicle_id'];
+        $productIds = [];
+        foreach ($results as $row) {
+            if (is_array($row)) {
+                $productIds[] = (int) ($row['products_id'] ?? $row['id'] ?? 0);
+            }
+        }
+        $metas = $this->fallbackProductsVehicleMeta($productIds, $vehicleId);
+        $kept = [];
+        foreach ($results as $row) {
+            $pid = is_array($row) ? (int) ($row['products_id'] ?? $row['id'] ?? 0) : 0;
+            $meta = $pid > 0 && $metas !== null ? ($metas[$pid] ?? null) : null;
+            if ($pid > 0 && is_array($meta) && !empty($meta['fits_selected_vehicle'])) {
+                $kept[] = $this->markProductRowFitsSelectedVehicle($row, $meta, $vehicleId);
+            }
+        }
+        return $kept;
+    }
+
+    /**
+     * @param mixed $result
+     * @return mixed
+     */
+    private function guardMcpSingleProductResult($result, int $productId)
+    {
+        $vehicle = $this->seekmodoSearch->selectedVehicle();
+        if ($vehicle === null || !is_array($result) || $productId <= 0) {
+            return $result;
+        }
+        if (isset($result['product']) && is_array($result['product']) && (int) ($result['product']['products_id'] ?? 0) > 0) {
+            $productId = (int) $result['product']['products_id'];
+        }
+        $vehicleId = (int) $vehicle['vehicle_id'];
+        $meta = $this->fallbackProductVehicleMeta($productId, $vehicleId);
+        if (!is_array($meta) || empty($meta['fits_selected_vehicle'])) {
+            $unverified = $meta === null || empty($meta['has_fitment_rows']);
+            return [
+                'ok' => false,
+                'error' => $unverified ? 'product_fitment_unverified' : 'product_does_not_fit_selected_vehicle',
+                'message' => $unverified
+                    ? 'Fitment for that product could not be verified for the selected vehicle, so it cannot be shown in chat.'
+                    : 'That product does not fit the selected vehicle, so it cannot be shown in chat.',
+                'products_id' => $productId,
+                'vehicle' => $vehicle,
+            ];
+        }
+        $result['vehicle_fitment'] = [
+            'products_id' => $productId,
+            'vehicle' => $vehicle,
+            'fits_selected_vehicle' => true,
+            'universal_fit' => !empty($meta['universal_fit']),
+        ];
+        if (isset($result['product']) && is_array($result['product'])) {
+            $result['product'] = $this->markProductRowFitsSelectedVehicle($result['product'], $meta, $vehicleId);
+        }
+        return $result;
+    }
+
+    private function replaceUnverifiedVehicleProductLinks(string $replyText): string
+    {
+        $vehicle = $this->seekmodoSearch->selectedVehicle();
+        if ($vehicle === null || $replyText === '') {
+            return $replyText;
+        }
+        $ids = [];
+        foreach ([
+            '/\\bproducts_id(?:%3D|=)(\\d+)/i',
+            '/-p-(\\d+)\\.html\\b/i',
+            '/\\/product\\/(\\d+)(?:[^\\d]|$)/i',
+        ] as $pattern) {
+            if (preg_match_all($pattern, $replyText, $matches)) {
+                foreach ($matches[1] as $productId) {
+                    $productId = (int) $productId;
+                    if ($productId > 0) {
+                        $ids[$productId] = true;
+                    }
+                }
+            }
+        }
+        $ids = array_map('intval', array_keys($ids));
+        if ($ids === []) {
+            return $replyText;
+        }
+        $metas = $this->fallbackProductsVehicleMeta($ids, (int) $vehicle['vehicle_id']);
+        foreach ($ids as $productId) {
+            $meta = $metas === null ? null : ($metas[$productId] ?? null);
+            if (!is_array($meta) || empty($meta['fits_selected_vehicle'])) {
+                return 'Product results are hidden because a product link was not verified to fit your selected vehicle. Choose a different vehicle or remove the vehicle selection to browse all products.';
+            }
+        }
+        return $replyText;
     }
 
     /**
