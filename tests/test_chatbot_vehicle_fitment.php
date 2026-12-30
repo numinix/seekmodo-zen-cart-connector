@@ -1,0 +1,211 @@
+<?php
+declare(strict_types=1);
+
+// Chat product search must follow the vehicle chosen in the connector's
+// picker. Otherwise the storefront correctly hides a part for another vehicle
+// while chat can still recommend it.
+
+$errors = 0;
+function fitCheck(bool $ok, string $label): void
+{
+    global $errors;
+    echo ($ok ? 'PASS: ' : 'FAIL: ') . $label . "\n";
+    $errors += $ok ? 0 : 1;
+}
+
+function numinix_seekmodo_search_vehicle(): ?array
+{
+    return empty($GLOBALS['fitment_test_vehicle_active'])
+        ? null
+        : ['vehicle_id' => 5, 'label' => '2013 Ford F-150'];
+}
+
+function numinix_seekmodo_vehicle_filter_by(): string
+{
+    $vehicle = numinix_seekmodo_search_vehicle();
+    return $vehicle === null ? '' : '(fits_vehicles:=' . $vehicle['vehicle_id'] . ' || universal_fit:=true)';
+}
+
+function numinix_seekmodo_fitment_table(): string
+{
+    return 'seekmodo_fitment';
+}
+
+final class FitmentTestResult
+{
+    public bool $EOF = false;
+    /** @var array<string, mixed> */
+    public array $fields = [];
+    /** @var list<int> */
+    private array $rows;
+    private int $pos = 0;
+
+    /** @param list<int> $rows */
+    public function __construct(array $rows)
+    {
+        $this->rows = $rows;
+        $this->prime();
+    }
+
+    public function MoveNext(): void
+    {
+        $this->pos++;
+        $this->prime();
+    }
+
+    private function prime(): void
+    {
+        $this->EOF = $this->pos >= count($this->rows);
+        $this->fields = $this->EOF ? [] : ['seekmodo_vehicle_id' => $this->rows[$this->pos]];
+    }
+}
+
+final class FitmentTestDb
+{
+    /** @var array<int, list<int>> */
+    public array $fitment = [
+        181 => [5],
+        182 => [6],
+        183 => [0],
+        184 => [6],
+    ];
+
+    public function Execute(string $sql): FitmentTestResult
+    {
+        if (!preg_match('/product_id\s*=\s*(\d+)/', $sql, $m)) {
+            return new FitmentTestResult([]);
+        }
+        return new FitmentTestResult($this->fitment[(int) $m[1]] ?? []);
+    }
+}
+
+$root = dirname(__DIR__) . '/zc_plugins/SeekmodoAiChatbot/v1.1.15';
+$store = sys_get_temp_dir() . '/seekmodo-chat-fitment-' . bin2hex(random_bytes(6));
+mkdir($store, 0777, true);
+
+file_put_contents($store . '/server.php', <<<'PHP'
+<?php
+$body = json_decode((string) file_get_contents('php://input'), true);
+header('Content-Type: application/json');
+$uri = (string) ($_SERVER['REQUEST_URI'] ?? '');
+if ($uri === '/v1/search') {
+    file_put_contents(__DIR__ . '/last-search.json', json_encode($body));
+    $hits = [];
+    if (($body['q'] ?? '') === 'brake primary') {
+        $hits[] = ['document' => [
+            'id' => '181',
+            'name' => 'Front Brake Pad Set - Ford F-150',
+            'model' => 'BRK-F150-13',
+            'price' => 89.99,
+            'currency' => 'USD',
+            'in_stock' => true,
+            'url' => 'https://shop.example/product/181',
+            'description' => 'Semi-metallic front brake pad set.',
+            'fits_vehicles' => [5],
+            'universal_fit' => false,
+        ]];
+    }
+    echo json_encode(['results' => ['found' => count($hits), 'hits' => $hits]]);
+    return;
+}
+if ($uri === '/v1/suggest' || $uri === '/v1/resolve_redirect') {
+    echo json_encode(['categories' => [], 'redirects' => []]);
+    return;
+}
+if (($body['params']['name'] ?? '') === 'product.search') {
+    $name = strtolower((string) ($body['params']['arguments']['name'] ?? ''));
+    $rows = array_values(array_filter([
+        ['products_id' => 181, 'products_name' => 'Front Brake Pad Set - Ford F-150', 'products_price' => '89.9900', 'products_status' => '1'],
+        ['products_id' => 182, 'products_name' => 'Rear Brake Pad Set - Toyota Camry', 'products_price' => '79.9900', 'products_status' => '1'],
+        ['products_id' => 183, 'products_name' => 'Universal Brake Cleaner', 'products_price' => '9.9900', 'products_status' => '1'],
+        ['products_id' => 184, 'products_name' => 'Engine Oil Filter - Toyota Camry', 'products_price' => '12.9900', 'products_status' => '1'],
+    ], static function (array $row) use ($name): bool {
+        return $name === '' || stripos($row['products_name'], $name) !== false;
+    }));
+    echo json_encode(['jsonrpc' => '2.0', 'id' => 1, 'result' => ['structuredContent' => ['products' => $rows]]]);
+    return;
+}
+echo json_encode(['jsonrpc' => '2.0', 'id' => 1, 'result' => ['structuredContent' => ['ok' => true, 'topics' => []]]]);
+PHP);
+$port = random_int(20000, 32767);
+$null = ['file', PHP_OS_FAMILY === 'Windows' ? 'NUL' : '/dev/null', 'w'];
+$server = proc_open([PHP_BINARY, '-S', '127.0.0.1:' . $port, $store . '/server.php'], [1 => $null, 2 => $null], $pipes);
+for ($i = 0; $i < 50 && !($up = @fsockopen('127.0.0.1', $port)); $i++) {
+    usleep(100000);
+}
+
+define('DIR_FS_CATALOG', $store . '/');
+define('SEEKMODO_AI_CHATBOT_SEEKMODO_URL', 'http://127.0.0.1:' . $port);
+define('SEEKMODO_AI_CHATBOT_SEEKMODO_TENANT_ID', 'fitment-test');
+define('SEEKMODO_AI_CHATBOT_SEEKMODO_SHARED_SECRET', 'secret');
+define('DEFAULT_CURRENCY', 'USD');
+spl_autoload_register(static function (string $class) use ($root): void {
+    $file = $root . '/catalog/includes/library/' . str_replace('\\', '/', $class) . '.php';
+    if (is_file($file)) {
+        require_once $file;
+    }
+});
+
+/** @return mixed */
+function fitCall(object $object, string $method, array $args = [])
+{
+    $m = new ReflectionMethod($object, $method);
+    $m->setAccessible(true);
+    return $m->invokeArgs($object, $args);
+}
+
+function fitAgent(int $port): \SeekmodoAiChatbot\ChatAgent
+{
+    return new \SeekmodoAiChatbot\ChatAgent(
+        'k',
+        'm',
+        '',
+        new \SeekmodoAiChatbot\McpClient('http://127.0.0.1:' . $port . '/mcp', 't'),
+        new \SeekmodoAiChatbot\KbStore(sys_get_temp_dir()),
+        new \SeekmodoAiChatbot\SitemapProductIndex(sys_get_temp_dir())
+    );
+}
+
+$GLOBALS['db'] = new FitmentTestDb();
+$search = new \SeekmodoAiChatbot\SeekmodoProductSearch();
+
+$GLOBALS['fitment_test_vehicle_active'] = false;
+$search->search('brake primary', 8);
+$last = json_decode((string) file_get_contents($store . '/last-search.json'), true);
+fitCheck(($last['filter_by'] ?? '') === '', 'no vehicle selection sends no fitment filter');
+
+$GLOBALS['fitment_test_vehicle_active'] = true;
+$result = $search->search('brake primary', 8);
+$last = json_decode((string) file_get_contents($store . '/last-search.json'), true);
+fitCheck(($last['filter_by'] ?? '') === '(fits_vehicles:=5 || universal_fit:=true)', 'selected vehicle sends the hard fitment filter');
+fitCheck(($result['vehicle']['vehicle_id'] ?? 0) === 5, 'tool result carries the selected vehicle context');
+fitCheck(($result['products'][0]['fits_vehicles'] ?? []) === [5], 'indexed fitment metadata reaches the model');
+fitCheck(($result['products'][0]['universal_fit'] ?? null) === false, 'universal-fit metadata reaches the model');
+
+$search->search('', 8, true);
+$last = json_decode((string) file_get_contents($store . '/last-search.json'), true);
+fitCheck(($last['filter_by'] ?? '') === 'supports_photo_upload:=true && (fits_vehicles:=5 || universal_fit:=true)', 'photo and vehicle filters compose without dropping either constraint');
+
+$prompt = fitCall(fitAgent($port), 'effectiveSystemPrompt');
+fitCheck(strpos($prompt, 'Vehicle fitment: the shopper has selected vehicle_id=5') !== false, 'system prompt states the selected-vehicle rule');
+fitCheck(strpos($prompt, '2013 Ford F-150') === false, 'system prompt does not elevate the editable vehicle label into instructions');
+
+$fallback = fitCall(fitAgent($port), 'executeTool', ['seekmodo_product_search', ['query' => 'brake']]);
+$names = array_column($fallback['products'] ?? [], 'name');
+fitCheck($names === ['Front Brake Pad Set - Ford F-150', 'Universal Brake Cleaner'], 'local fallback keeps exact-fit and universal products only');
+fitCheck(($fallback['products'][0]['fits_vehicles'] ?? []) === [5], 'fallback exact-fit product is marked for the selected vehicle');
+fitCheck(($fallback['products'][1]['universal_fit'] ?? false) === true, 'fallback universal product is marked universal');
+fitCheck(($fallback['vehicle']['vehicle_id'] ?? 0) === 5, 'fallback result carries the vehicle context');
+
+$negative = fitCall(fitAgent($port), 'executeTool', ['seekmodo_product_search', ['query' => 'oil filter']]);
+fitCheck(($negative['products'] ?? []) === [], 'local fallback does not offer another vehicle\'s oil filter');
+fitCheck(($negative['mcp_fallback'] ?? '') === 'empty', 'fully incompatible fallback output stays empty');
+
+proc_terminate($server);
+proc_close($server);
+$files = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($store, FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::CHILD_FIRST);
+foreach ($files as $file) {
+    $file->isDir() ? rmdir($file->getPathname()) : unlink($file->getPathname());
+}
+@rmdir($store);
+exit($errors === 0 ? 0 : 1);
