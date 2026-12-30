@@ -124,6 +124,7 @@ $configValues = [
     'NUMINIX_SEEKMODO_SHARED_SECRET' => ['zctest-sm-secret', 'Seekmodo: Shared Secret'],
     'NUMINIX_SEEKMODO_MODE' => ['enforce', 'Seekmodo: Mode'],
     'NUMINIX_SEEKMODO_DEFAULT_MODE' => ['off', 'Seekmodo: Default Mode'],
+    'NUMINIX_SEEKMODO_SEARCH_TIMEOUT_MS' => ['5000', 'Seekmodo: Search Timeout (ms)'],
     'NUMINIX_SEEKMODO_LOCKED_DOMAIN' => ['', 'Seekmodo: Locked Domain'],
     'PRODUCT_LISTING_DEFAULT_SORT_ORDER' => ['', 'Product Listing Default Sort Order'],
 ];

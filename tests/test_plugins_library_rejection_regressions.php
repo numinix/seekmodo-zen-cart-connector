@@ -268,5 +268,14 @@ $chatbotDate = strpos((string) strstr($topChangelog, "\n## v", true), 'chatbot v
 rejectionCheck($chatbotDate !== '' && strpos($chatbotChangelog, '## v1.1.15 — ' . $chatbotDate) !== false, 'bundled chatbot changelog uses the connector release date, or unreleased');
 rejectionCheck($chatbotDate !== '' && strpos($chatbotManifest, 'v1.1.15 (' . $chatbotDate . '):') !== false, 'bundled chatbot manifest uses the same date');
 
+// 9. The login-race matrix fixture uses the connector's maximum supported
+// hot-path timeout and keeps the capture wait inside it. At the default
+// 1.5 seconds, a loaded matrix host can finish the slow answer before the
+// login finishes, making the race harness flaky instead of diagnostic.
+$moderationSetup = (string) file_get_contents('zctest/moderation_gateway_setup.php');
+$moderationCapture = (string) file_get_contents('zctest/moderation_capture_endpoint.php');
+rejectionCheck(strpos($moderationSetup, "'NUMINIX_SEEKMODO_SEARCH_TIMEOUT_MS' => ['5000'") !== false, 'login-race fixture uses the maximum supported search timeout');
+rejectionCheck(strpos($moderationCapture, '$slowDeadline = microtime(true) + 4.0;') !== false, 'login-race capture wait stays inside the configured search timeout');
+
 echo "\n{$passed} passed, {$errors} failed\n";
 exit($errors === 0 ? 0 : 1);
