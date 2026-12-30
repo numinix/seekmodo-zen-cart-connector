@@ -59,6 +59,18 @@ failureEscalationCheck(
     'a contact-only reply with ordinary escalation wording is a bot failure'
 );
 failureEscalationCheck(
+    SeekmodoAiChatbot\ChatArchive::assistantReplyLooksLikeFailure("I don't know. Please contact customer support."),
+    'an uncertain contact-only reply is a bot failure'
+);
+failureEscalationCheck(
+    SeekmodoAiChatbot\ChatArchive::assistantReplyLooksLikeFailure("I'm not sure. Please contact us."),
+    'an unsure contact-only reply is a bot failure'
+);
+failureEscalationCheck(
+    SeekmodoAiChatbot\ChatArchive::assistantReplyLooksLikeFailure('Please contact our support team.'),
+    'a possessive support-team deflection is a bot failure'
+);
+failureEscalationCheck(
     !SeekmodoAiChatbot\ChatArchive::assistantReplyLooksLikeFailure('You can cancel before shipment. Please contact customer support before the order ships; after shipment, use the return process.'),
     'a substantive answer is not a bot failure merely for a support instruction'
 );

@@ -209,7 +209,14 @@ namespace SeekmodoAiChatbot\Llm {
                 if (($last['role'] ?? '') === 'tool') {
                     return new LlmResult(['choices' => [['message' => ['content' => (string) $last['content']]]]]);
                 }
-                [$name, $arguments] = explode(' ', (string) $last['content'], 2);
+                $content = (string) ($last['content'] ?? '');
+                if ($content === 'zctest_policy_contact_answer') {
+                    return new LlmResult(['choices' => [['message' => ['content' => 'Our refund policy allows returns within 30 days of delivery for physical products in their original packaging. To cancel an order, please contact us before the order ships.']]]]);
+                }
+                if ($content === 'zctest_contact_only_answer') {
+                    return new LlmResult(['choices' => [['message' => ['content' => 'I don\'t know. Please contact our support team.']]]]);
+                }
+                [$name, $arguments] = explode(' ', $content, 2);
                 return new LlmResult(['choices' => [['message' => ['content' => '', 'tool_calls' => [
                     ['id' => 'call_1', 'type' => 'function', 'function' => ['name' => $name, 'arguments' => $arguments]],
                 ]]]]]);
@@ -259,6 +266,7 @@ $settings = [
     'SEEKMODO_AI_CHATBOT_RATE_LIMIT_RPM' => '100000',
     'SEEKMODO_AI_CHATBOT_MCP_URL' => $gatewayUrl,
     'SEEKMODO_AI_CHATBOT_MCP_TOKEN' => 'zctest',
+    'SEEKMODO_AI_CHATBOT_SUPPORT_EMAIL' => 'support@example.com',
     'SEEKMODO_AI_CHATBOT_SEEKMODO_SHARED_SECRET' => 'zctest-secret',
     'SEEKMODO_AI_CHATBOT_SEEKMODO_TENANT_ID' => 'zctest-access',
     // Page/search lookups stay in the fixture and answer immediately.
@@ -822,6 +830,52 @@ $fallbackProducts = array_column((array) ($fallback['products'] ?? []), null, 'p
 $check('fitment: MCP fallback annotates fitment metadata and vehicle context', ($fallbackProducts[9101]['fits_vehicles'] ?? []) === [5]
     && !empty($fallbackProducts[9103]['universal_fit'])
     && (int) ($fallback['vehicle']['vehicle_id'] ?? 0) === 5, json_encode($fallback));
+
+// A correct answer may quote the policy's own contact instruction. Only a
+// contact-only deflection is a bot failure that asks for ticket verification.
+$escalationBrowser = new ZctestCookieBrowser($base, $browserAuth);
+$escalationBrowser->request('index.php?main_page=index');
+$policyContactChat = "zctest_{$id}_policycontact";
+$policyProbe = $escalationBrowser->request(
+    'index.php?seekmodo_ai_chatbot_endpoint=chat',
+    'POST',
+    json_encode(['session_id' => $policyContactChat, 'message' => 'zctest_policy_contact_answer']),
+    'application/json'
+);
+$policyReply = (string) ($policyProbe['json']['reply'] ?? '');
+$policyReplyLower = strtolower($policyReply);
+$check(
+    'contact escalation: substantive contact wording is not treated as failure',
+    strpos($policyReplyLower, '30 days') !== false
+        && strpos($policyReplyLower, 'contact us') !== false
+        && strpos($policyReplyLower, 'verify your email') === false
+        && strpos($policyReplyLower, 'support ticket') === false,
+    $policyProbe['raw']
+);
+$escapedPolicyChat = $db->real_escape_string($policyContactChat);
+$policyChatRow = $db->query("SELECT status, handed_off_at FROM {$chats} WHERE session_id = '{$escapedPolicyChat}' ORDER BY chat_id DESC LIMIT 1")->fetch_assoc();
+$check(
+    'contact escalation: substantive answer leaves the chat unhanded-off',
+    is_array($policyChatRow)
+        && strtolower((string) ($policyChatRow['status'] ?? '')) !== 'handed_off'
+        && trim((string) ($policyChatRow['handed_off_at'] ?? '')) === '',
+    json_encode($policyChatRow)
+);
+
+$contactOnlyChat = "zctest_{$id}_contactonly";
+$contactProbe = $escalationBrowser->request(
+    'index.php?seekmodo_ai_chatbot_endpoint=chat',
+    'POST',
+    json_encode(['session_id' => $contactOnlyChat, 'message' => 'zctest_contact_only_answer']),
+    'application/json'
+);
+$contactReplyLower = strtolower((string) ($contactProbe['json']['reply'] ?? ''));
+$check(
+    'contact escalation: contact-only deflection still asks for ticket verification',
+    strpos($contactReplyLower, 'contact our support team') !== false
+        && strpos($contactReplyLower, 'verify your email') !== false,
+    $contactProbe['raw']
+);
 
 unlink($root . '/' . $file);
 @unlink($fakeAutoLoader);
