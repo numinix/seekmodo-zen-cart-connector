@@ -57,6 +57,77 @@ def capture(**params: str) -> dict:
     return response.json()
 
 
+class BrowserEmulator:
+    # Small cookie-accurate browser for overlapping-response tests.
+    # requests.Session updates cookies synchronously per request, which makes it
+    # impossible to apply an in-flight response's Set-Cookie only when that
+    # response arrives. This class snapshots cookies when a request starts and
+    # merges its Set-Cookie headers when it finishes, in completion order.
+
+    def __init__(self) -> None:
+        self._cookies: dict[str, str] = {}
+        self._lock = threading.Lock()
+
+    @staticmethod
+    def set_cookie_headers(response: requests.Response) -> list[str]:
+        raw_headers = getattr(response.raw, "headers", None)
+        if raw_headers is not None and hasattr(raw_headers, "getlist"):
+            return list(raw_headers.getlist("Set-Cookie"))
+        header = response.headers.get("Set-Cookie")
+        return [header] if header else []
+
+    @staticmethod
+    def cookie_pair(header: str) -> tuple[str, str] | None:
+        pair = header.split(";", 1)[0]
+        if "=" not in pair:
+            return None
+        name, value = pair.split("=", 1)
+        name = name.strip()
+        return (name, value.strip()) if name else None
+
+    def _receive(self, response: requests.Response) -> None:
+        for part in [*response.history, response]:
+            for header in self.set_cookie_headers(part):
+                pair = self.cookie_pair(header)
+                if pair is None:
+                    continue
+                name, value = pair
+                attributes = header.lower()
+                deleted = "max-age=0" in attributes or "expires=thu, 01-jan-1970" in attributes
+                with self._lock:
+                    if deleted:
+                        self._cookies.pop(name, None)
+                    else:
+                        self._cookies[name] = value
+
+    def cookie(self, name: str) -> str:
+        with self._lock:
+            return self._cookies.get(name, "")
+
+    def cookie_header(self) -> str:
+        with self._lock:
+            return "; ".join(f"{name}={value}" for name, value in self._cookies.items())
+
+    def request(self, method: str, path: str, **kwargs) -> requests.Response:
+        url = path if path.startswith(("http://", "https://")) else BASE + path.lstrip("/")
+        headers = dict(session.headers)
+        headers.update(kwargs.pop("headers", {}) or {})
+        cookie_header = self.cookie_header()
+        if cookie_header:
+            headers["Cookie"] = cookie_header
+        response = requests.request(
+            method,
+            url,
+            headers=headers,
+            auth=session.auth,
+            timeout=kwargs.pop("timeout", 30),
+            allow_redirects=kwargs.pop("allow_redirects", False),
+            **kwargs,
+        )
+        self._receive(response)
+        return response
+
+
 def serp(keyword: str, extra: dict | None = None, headers: dict | None = None) -> requests.Response:
     params = {"main_page": "search_result", "keyword": keyword}
     if extra:
@@ -257,8 +328,8 @@ validate_search_captures("enforce relevance", rows, keyword)
 beta = products["beta"]
 capture(mode="slow")
 for attempt in range(3):
-    beside = threading.Thread(target=requests.post, args=(BASE + "index.php?seekmodo_endpoint=rich-suggest",), kwargs={
-        "json": {"q": f"{keyword} {attempt}"}, "cookies": session.cookies.copy(), "headers": dict(session.headers), "auth": session.auth, "timeout": 30,
+    beside = threading.Thread(target=requests.get, args=(BASE + "index.php",), kwargs={
+        "params": {"seekmodo_endpoint": "suggest", "q": f"{keyword} {attempt}", "seekmodo_nocache": "1"}, "cookies": session.cookies.copy(), "headers": dict(session.headers), "auth": session.auth, "timeout": 30,
     })
     beside.start()
     time.sleep(0.4)
@@ -274,6 +345,107 @@ check(overlapped, "the product was added while a suggestion request ran")
 cart = session.get(BASE + "index.php", params={"main_page": "shopping_cart"}, timeout=30).text
 # An empty cart page can name the product too, so look for the cart line.
 check(re.search(rf'<input[^>]*name="products_id\[\]"[^>]*value="{int(beta["id"])}"', cart) is not None, "a suggestion request does not undo a change to the cart")
+
+# --- v1.5.7 rejection: a late suggestion must not undo a login -------------
+# The gateway's slow mode keeps the suggest response in flight while the
+# shopper logs in. Cookies are applied in response-arrival order: if the
+# endpoint re-sends the pre-login zenid, the next page is a guest again.
+login_setup = capture(make_login_customer="1").get("config") or {}
+login_customer = login_setup.get("login_customer") or {}
+check(bool(login_customer.get("id")), "login race: disposable customer created")
+if login_customer.get("id"):
+    browser = BrowserEmulator()
+    browser.request("GET", "index.php", params={"main_page": "index"})
+    prelogin_zenid = browser.cookie("zenid")
+    check(prelogin_zenid != "", "login race: pre-login Zen Cart session cookie established")
+    browser.request(
+        "GET",
+        "index.php",
+        params={"main_page": "index", "action": "buy_now", "products_id": str(beta["id"])},
+        headers={"Referer": BASE},
+    )
+    login_page = browser.request("GET", "index.php", params={"main_page": "login"})
+    token_match = re.search(r"name=[\"']securityToken[\"'][^>]*value=[\"']([^\"']+)", login_page.text)
+    if token_match is None:
+        token_match = re.search(r"value=[\"']([^\"']+)[\"'][^>]*name=[\"']securityToken[\"']", login_page.text)
+    check(token_match is not None, "login race: login form security token found")
+    capture(mode="slow")
+    try:
+        if prelogin_zenid and token_match is not None:
+            result: dict[str, requests.Response] = {}
+
+            race_keyword = f"{keyword} login-race"
+
+            def race_reached_gateway() -> bool:
+                rows = capture().get("captures") or []
+                for row in rows:
+                    if row.get("path") == "/v1/suggest" and race_keyword in str(row.get("body", "")):
+                        return True
+                return False
+
+            def run_suggest() -> None:
+                # The legacy suggest endpoint is still a supported storefront
+                # surface and is the one whose successful answer writes the
+                # suggest attribution into the shopper session.
+                result["response"] = browser.request(
+                    "GET",
+                    "index.php",
+                    params={"seekmodo_endpoint": "suggest", "q": race_keyword, "seekmodo_nocache": "1"},
+                    timeout=30,
+                )
+
+            slow_suggest = threading.Thread(target=run_suggest)
+            slow_suggest.start()
+            reached_gateway = False
+            for _ in range(60):
+                if race_reached_gateway():
+                    reached_gateway = True
+                    break
+                time.sleep(0.05)
+            login_response = browser.request(
+                "POST",
+                "index.php",
+                params={"main_page": "login", "action": "process"},
+                data={
+                    "email_address": str(login_customer.get("email")),
+                    "password": "zctest-login-password",
+                    "securityToken": token_match.group(1),
+                },
+                timeout=30,
+            )
+            login_cookie = browser.cookie("zenid")
+            overlapped = slow_suggest.is_alive()
+            capture(mode="ok")
+            slow_suggest.join()
+            suggest_response = result.get("response")
+            check(login_response.status_code in {301, 302, 303}, "login race: storefront login succeeded", f"status={login_response.status_code} body={login_response.text[:160]!r}")
+            check(login_cookie != "" and login_cookie != prelogin_zenid, "login race: login regenerated the Zen Cart session cookie", f"pre={prelogin_zenid} post={login_cookie}")
+            check(reached_gateway, "login race: suggestion reached the capture gateway before login")
+            check(overlapped, "login race: suggestion was still in flight when login completed")
+            if suggest_response is not None:
+                try:
+                    suggest_payload = suggest_response.json()
+                except ValueError:
+                    suggest_payload = {}
+                check(suggest_payload.get("ok") is True, "login race: slow suggestion used the successful attribution-writing path", suggest_response.text[:240])
+                stale_cookies = []
+                for header in BrowserEmulator.set_cookie_headers(suggest_response):
+                    pair = BrowserEmulator.cookie_pair(header)
+                    if pair is not None and pair[0] == "zenid":
+                        stale_cookies.append(header)
+                check(stale_cookies == [], "login race: late suggestion does not send a session cookie", "; ".join(stale_cookies))
+            else:
+                check(False, "login race: slow suggestion response captured")
+            check(browser.cookie("zenid") == login_cookie, "login race: browser remains on the post-login session", f"final={browser.cookie('zenid')} post={login_cookie}")
+            account = browser.request("GET", "index.php", params={"main_page": "account"})
+            check(account.status_code == 200, "login race: next account page load is still logged in", f"status={account.status_code} location={account.headers.get('Location', '')}")
+            race_cart = browser.request("GET", "index.php", params={"main_page": "shopping_cart"}).text
+            check(
+                re.search(rf'<input[^>]*name="products_id\[\]"[^>]*value="{int(beta["id"])}"', race_cart) is not None,
+                "login race: cart contents survive the late suggestion",
+            )
+    finally:
+        capture(mode="ok")
 
 # --- Defect 2: Zen Cart 2.2 disp_order choices must reorder results -------
 series = tuple(int(part) for part in ZC_VERSION.split(".")[:2] if part.isdigit())

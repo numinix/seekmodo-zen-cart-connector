@@ -26,7 +26,7 @@ if (PHP_SAPI === 'cli-server') {
     return;
 }
 
-$library = dirname(__DIR__) . '/zc_plugins/SeekmodoAiChatbot/v1.1.14/catalog/includes/library/SeekmodoAiChatbot';
+$library = dirname(__DIR__) . '/zc_plugins/SeekmodoAiChatbot/v1.1.15/catalog/includes/library/SeekmodoAiChatbot';
 foreach (['ChatbotException', 'McpClient', 'KbStore', 'SitemapProductIndex', 'SeekmodoProductSearch', 'SeekmodoTenantChatTools', 'StoreTools', 'ChatAgent'] as $class) {
     require_once $library . '/' . $class . '.php';
 }

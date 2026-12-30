@@ -4,7 +4,7 @@
 
 ## v1.6.0 — 2026-12-29
 
-Bundles **Seekmodo AI Chatbot v1.1.14**.
+Bundles **Seekmodo AI Chatbot v1.1.15**.
 
 ### Added
 
@@ -16,6 +16,12 @@ Bundles **Seekmodo AI Chatbot v1.1.14**.
 - **Search results pages load faster.** The store now asks Seekmodo only for the product details it uses, compressed, and keeps one connection open while a page loads. The gain is largest for searches that match more than 250 products. Results and their order are unchanged.
 - **Shadow mode no longer slows down long results.** A search that matched more than 250 products waited for every page, although only the first one is compared.
 - **The Vehicle Fitment page shows real counts.** It always showed 0 products with fitment. It now counts them in the store, with the number of vehicles.
+
+### Fixed
+
+- **Chat stays connected when the shopper stays on one page.** Chat status checks and messages again keep the Zen Cart session alive, without saving over a login, cart, or order change made by another page.
+- **A slow search suggestion or first chat answer can no longer undo a login.** When its response arrives after the login response, it does not send the browser back to the pre-login session or empty that session's cart.
+- **A chat resumed after a break keeps the request's language and currency.** Support-ticket email no longer runs without them when the stored session has expired.
 
 ## v1.5.7 — 2026-12-29
 

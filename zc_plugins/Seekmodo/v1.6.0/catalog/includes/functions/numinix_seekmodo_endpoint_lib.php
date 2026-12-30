@@ -101,6 +101,12 @@ if (!function_exists('numinix_seekmodo_endpoint_session')) {
         if (isset($GLOBALS['queryCache']) && is_object($GLOBALS['queryCache'])) {
             $GLOBALS['queryCache']->reset('ALL');
         }
+        // PHP sends the session cookie again when a request opens the same
+        // session a second time. If the browser supplied that id, another
+        // response for it must not overwrite a newer login cookie.
+        if (session_id() !== '' && session_id() === ($_COOKIE[session_name()] ?? '')) {
+            ini_set('session.use_cookies', '0');
+        }
         session_cache_limiter('');
         session_start();
         $_SESSION = array_diff_key(array_replace($_SESSION, $changed), $removed);

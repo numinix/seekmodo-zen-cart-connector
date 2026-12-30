@@ -2864,6 +2864,22 @@ final class ChatAgent
      */
     public static function openSession(): void
     {
+        // Values Zen Cart fills while booting this request are not in the
+        // stored row when an endpoint closed the session without saving it.
+        // Keep only those request/environment values if the fresh row has
+        // none; shopper-owned state such as customer_id and the cart must
+        // always come from storage.
+        $bootstrapKeys = [
+            'language', 'languages_id', 'languages_code', 'currency',
+            'customers_host_address', 'SESSION_USER_AGENT', 'SESSION_IP_ADDRESS',
+            'SSL_SESSION_ID', 'securityToken',
+        ];
+        $bootstrapValues = [];
+        foreach ($bootstrapKeys as $key) {
+            if (isset($_SESSION) && is_array($_SESSION) && array_key_exists($key, $_SESSION)) {
+                $bootstrapValues[$key] = $_SESSION[$key];
+            }
+        }
         if (session_status() === PHP_SESSION_ACTIVE) {
             session_abort();
         }
@@ -2871,8 +2887,78 @@ final class ChatAgent
         if (isset($GLOBALS['queryCache']) && is_object($GLOBALS['queryCache'])) {
             $GLOBALS['queryCache']->reset('ALL');
         }
+        // PHP sends the session cookie again when a request opens the same
+        // session a second time. If the browser supplied that id, another
+        // response for it must not overwrite a newer login cookie.
+        if (session_id() !== '' && session_id() === ($_COOKIE[session_name()] ?? '')) {
+            ini_set('session.use_cookies', '0');
+        }
         session_cache_limiter('');
         session_start();
+        foreach ($bootstrapValues as $key => $value) {
+            if (!array_key_exists($key, $_SESSION)) {
+                $_SESSION[$key] = $value;
+            }
+        }
+        self::restoreMissingSessionContext();
+    }
+
+    /**
+     * A missing/expired stored row cannot tell us the shopper's language or
+     * currency. Give the rest of this endpoint request the same safe starting
+     * default context rather than leaving the keys missing; a row that still has
+     * either value always wins. This keeps core mail/template helpers from
+     * reading missing session keys when a chat opens a ticket after a break.
+     */
+    private static function restoreMissingSessionContext(): void
+    {
+        if (
+            (!isset($_SESSION['language']) || !isset($_SESSION['languages_id']) || !isset($_SESSION['languages_code']))
+            && class_exists('language')
+            && defined('DEFAULT_LANGUAGE')
+        ) {
+            try {
+                $lng = new \language();
+                if (defined('LANGUAGE_DEFAULT_SELECTOR') && LANGUAGE_DEFAULT_SELECTOR === 'Browser') {
+                    $lng->get_browser_language();
+                    if (empty($lng->language['id'])) {
+                        $lng->set_language((string) DEFAULT_LANGUAGE);
+                    }
+                } else {
+                    $lng->set_language((string) DEFAULT_LANGUAGE);
+                }
+                if (!isset($_SESSION['language'])) {
+                    $_SESSION['language'] = (string) ($lng->language['directory'] ?? 'english');
+                }
+                if (!isset($_SESSION['languages_id'])) {
+                    $_SESSION['languages_id'] = (int) ($lng->language['id'] ?? 1);
+                }
+                if (!isset($_SESSION['languages_code'])) {
+                    $_SESSION['languages_code'] = (string) ($lng->language['code'] ?? DEFAULT_LANGUAGE);
+                }
+            } catch (\Throwable $e) {
+                // Language restoration is best-effort; never break the chat write.
+            }
+        }
+
+        if (!isset($_SESSION['currency']) && defined('DEFAULT_CURRENCY')) {
+            $currency = (string) DEFAULT_CURRENCY;
+            if ($currency !== '' && function_exists('zen_currency_exists')) {
+                $validCurrency = zen_currency_exists($currency);
+                if (!is_string($validCurrency) || $validCurrency === '') {
+                    // Core's last resort is the first currency in exchange-rate order.
+                    $validCurrency = zen_currency_exists($currency, true);
+                }
+                if (is_string($validCurrency) && $validCurrency !== '') {
+                    $currency = $validCurrency;
+                } else {
+                    $currency = '';
+                }
+            }
+            if ($currency !== '') {
+                $_SESSION['currency'] = $currency;
+            }
+        }
     }
 
     /**
@@ -2885,10 +2971,12 @@ final class ChatAgent
         }
         self::openSession();
         if (!isset($_SESSION['cart']) || !is_object($_SESSION['cart'])) {
+            session_write_close();
             return false;
         }
         $cart = $_SESSION['cart'];
         if (!method_exists($cart, 'add_cart')) {
+            session_write_close();
             return false;
         }
 
