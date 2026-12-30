@@ -19,6 +19,13 @@ package:
     - zctest/**
 repository:
   sibling_plugins: [Seekmodo]
+dependencies:
+  # Chat consumes the connector's paired search client and vehicle picker.
+  # Install the sibling connector first so the fitment assertions exercise
+  # the real integration instead of a reimplementation inside this test.
+  - key: Seekmodo
+    version: v1.6.0
+    contract: zctest/Seekmodo.yaml
 modules: []
 pages:
   storefront:

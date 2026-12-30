@@ -386,8 +386,13 @@ $tools = ['mcp_shipping_upgrade_options', 'mcp_shipping_upgrade_start', 'mcp_shi
     'mcp_order_confirmation_resend', 'mcp_return_request', 'mcp_store_credit_balance', 'mcp_newsletter_set',
     'mcp_bulk_request', 'mcp_warranty_request'];
 $reached = [];
-$calls = static function () use ($log): array {
+$allCalls = static function () use ($log): array {
     return array_map(static fn (string $line): array => json_decode($line, true), file($log, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) ?: []);
+};
+// The access assertions audit store/MCP tool calls. Seekmodo's own policy
+// lookup is expected before every answer and is not store data access.
+$calls = static function () use ($allCalls): array {
+    return array_values(array_filter($allCalls(), static fn (array $call): bool => strpos((string) ($call['name'] ?? ''), '/v1/') !== 0));
 };
 foreach ($tools as $name) {
     $seen = count($calls());
@@ -763,8 +768,8 @@ $check('chat keepalive: a missing session row is not recreated', !is_array($recr
 // Vehicle fitment must follow chat into both Seekmodo product search and
 // the local MCP fallback. The stand-in returns the Camry part whenever the
 // chatbot forgets the vehicle filter, so these checks cannot pass by accident.
-$searchCalls = static function () use ($calls): array {
-    return array_values(array_filter($calls(), static fn (array $call): bool => ($call['name'] ?? '') === '/v1/search'));
+$searchCalls = static function () use ($allCalls): array {
+    return array_values(array_filter($allCalls(), static fn (array $call): bool => ($call['name'] ?? '') === '/v1/search'));
 };
 $fitmentChat = static function (ZctestCookieBrowser $fitmentBrowser, string $sessionId) use ($check): array {
     $answer = $fitmentBrowser->request(
