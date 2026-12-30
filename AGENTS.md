@@ -89,13 +89,51 @@ seekmodo.com artefact.
 
 ### When to run
 
-After the connector tag is on GitHub (`git push origin vX.Y.Z`) and
-seekmodo.com publish (steps 1–4 above) are complete:
+Run this only after the full release matrices for **both** zctest
+contracts pass on the exact origin default-branch commit, the signed
+merchant bundle has been built from that same clean commit, the connector
+tag is on GitHub (`git push origin vX.Y.Z`), and seekmodo.com publish
+(steps 1–4 above) is complete.
+
+The matrix artifacts are component packages: the Seekmodo artifact does
+not contain the chatbot tree, and the chatbot artifact does not contain
+the connector tree. Before publishing, prove that the merchant-facing
+bundle contains both matrix-tested plugin trees byte-for-byte. The
+component `.zip.evidence.json` sidecars must sit beside the component
+zips:
 
 ```bash
-python tools/publish_numinix_release.py --tag vX.Y.Z --dry-run
-python tools/publish_numinix_release.py --tag vX.Y.Z
+python tools/verify_release_bundle.py \
+  --bundle dist/seekmodo-zen-cart-vX.Y.Z.zip \
+  --component Seekmodo=C:/path/to/Seekmodo-vX.Y.Z-<commit>.zip \
+  --component SeekmodoAiChatbot=C:/path/to/SeekmodoAiChatbot-vA.B.C-<commit>.zip
 ```
+
+That writes `dist/seekmodo-zen-cart-vX.Y.Z.zip.evidence.json`. Then use
+the evidence-gated Numinix publisher, dry-run first:
+
+```bash
+python tools/publish_numinix_release.py --tag vX.Y.Z \
+  --matrix-summary C:/path/to/<connector-matrix>/matrix-summary.json \
+  --chatbot-matrix-summary C:/path/to/<chatbot-matrix>/matrix-summary.json \
+  --artifact dist/seekmodo-zen-cart-vX.Y.Z.zip \
+  --skip-zencart-com --dry-run
+
+python tools/publish_numinix_release.py --tag vX.Y.Z \
+  --matrix-summary C:/path/to/<connector-matrix>/matrix-summary.json \
+  --chatbot-matrix-summary C:/path/to/<chatbot-matrix>/matrix-summary.json \
+  --artifact dist/seekmodo-zen-cart-vX.Y.Z.zip \
+  --skip-zencart-com
+```
+
+The publisher fails closed unless both matrix evidence sets are eligible
+for the same commit and same contiguous Zen Cart claim, the bundle
+evidence ties the exact zip to both component matrix artifact hashes,
+the origin default-branch HEAD is the evidenced commit, and any existing
+remote tag peels exactly to that commit. `--skip-zencart-com` is
+required: the exact artifact is synchronized and submitted after the
+Numinix release instead of letting the legacy broad drain upload a
+server-normalized zip.
 
 Dry-run first. `description` in that payload is the Numinix download
 blurb **and** the zen-cart.com changelog. It must be the full
@@ -113,16 +151,23 @@ The one-paragraph summary in seekmodo.com `VERSION_HISTORY` (step 3)
 is a different page. It does not fill the Numinix or zen-cart.com notes.
 
 This calls `release_plugin` on `https://www.numinix.com/mcp/`, which
-clones `numinix/seekmodo-zen-cart-connector`, creates the git tag,
-archives into `free_download_manager/`, inserts a
+clones `numinix/seekmodo-zen-cart-connector`, uses or creates the git
+tag, archives into `free_download_manager/`, inserts a
 `free_download_manager` row, and updates `products_model`.
 
 If product `2044` has **Zen Cart.com Plugin ID** `2441` set, Releaser
-also queues a zen-cart.com Plugins Library update. This script then
-drains the queue via
-`numinix.com-local/scripts/publish_zencart_com_release.py` (SeleniumBase
-UC on the operator workstation). Use `--skip-zencart-com` to leave the
-queue pending.
+also queues a zen-cart.com Plugins Library update. Do not drain that
+row with the broad legacy queue drain for a normal release. First read
+the exact `download_filename` from the release result/history and correct
+the Numinix download with the testbed's
+`tools/sync_exact_release_artifact.py` (when the product deliberately uses
+its legacy noncanonical download name, verify that name and pass
+`--allow-noncanonical-remote-name`); then dry-run and submit exactly
+that one queue row with the testbed's
+`tools/submit_exact_marketplace_release.py`, passing the verified merchant
+bundle as `--artifact` and the evidence-derived version list. The broad
+drain is manual recovery tooling only after every pending row has been
+intentionally reviewed.
 
 ### Zen Cart.com Plugins Library
 
@@ -130,10 +175,14 @@ queue pending.
 - After moderator activation, set **Admin → Catalog → product → Zen Cart.com Plugin ID**
   to the numeric `id=` from `downloads.php?do=file&id=NNNN` (Seekmodo = `2441`).
 - Subsequent releases auto-queue updates only when that field is set.
-- Credentials: `NX/secrets/zencart.com.txt`. Drain manually anytime:
+- Normal release submission is the targeted exact-artifact flow in the
+  zc-plugin-testbed `tools/submit_exact_marketplace_release.py` wrapper.
+  The broad command
   `python numinix.com-local/scripts/publish_zencart_com_release.py --drain-numinix-queue`
-  (submits **only the latest pending version per product**; older
-  pending queue rows are ACK'd `skipped` — never uploaded).
+  is manual recovery tooling only: it submits **only the latest pending
+  version per product**, ACKs older pending rows as `skipped`, and can
+  upload a server-normalized zip rather than the exact matrix-bound
+  merchant bundle.
 - Inventory / backfill helpers:
   `inventory-zencart-com-plugins.py`, `backfill-zencart-com-plugin-ids.sql`
 
