@@ -44,6 +44,7 @@ echo $stage . ': ' . (implode("\n  ", $found) ?: 'no files') . "\n";
 require $root . '/includes/configure.php';
 $db = new mysqli(DB_SERVER, DB_SERVER_USERNAME, DB_SERVER_PASSWORD, DB_DATABASE);
 $permissions = DB_PREFIX . 'admin_pages_to_profiles';
+$adminPages = DB_PREFIX . 'admin_pages';
 $errors = [];
 
 if ($stage === 'before_upgrade') {
@@ -62,10 +63,32 @@ if ($stage === 'before_upgrade') {
 } elseif ($found !== []) {
     $errors[] = 'left in the store: ' . implode(', ', $found);
 }
+
+if ($stage === 'after_upgrade' && $plugin === 'SeekmodoAiChatbot') {
+    // v1.1.15 moves staff conversation work to the centralized Seekmodo
+    // inbox. Upgrade must remove the two embedded conversation pages and
+    // their profile permissions while keeping settings and mailbox setup.
+    foreach (['seekmodoAiChatbotChats', 'seekmodoAiChatbotTickets'] as $page) {
+        foreach ([$permissions => 'admin_pages_to_profiles', $adminPages => 'admin_pages'] as $table => $label) {
+            $rows = $db->query("SELECT page_key FROM {$table} WHERE page_key = '{$page}'");
+            if ($rows && $rows->num_rows > 0) {
+                $errors[] = "removed central-inbox page {$page} is still in {$label}";
+            }
+        }
+    }
+    foreach (['seekmodoAiChatbotSettings', 'seekmodoAiChatbotMail'] as $page) {
+        $rows = $db->query("SELECT page_key FROM {$adminPages} WHERE page_key = '{$page}'");
+        if (!$rows || $rows->num_rows < 1) {
+            $errors[] = "remaining settings page {$page} is missing from admin_pages";
+        }
+    }
+}
 if ($stage === 'after_uninstall') {
-    $rows = $db->query("SELECT page_key FROM {$permissions} WHERE page_key IN ('" . implode("', '", $pages) . "')");
-    foreach ($rows->fetch_all() as $row) {
-        $errors[] = "the permission for {$row[0]} is left in admin_pages_to_profiles";
+    foreach ([$permissions => 'admin_pages_to_profiles', $adminPages => 'admin_pages'] as $table => $label) {
+        $rows = $db->query("SELECT page_key FROM {$table} WHERE page_key IN ('" . implode("', '", $pages) . "')");
+        foreach ($rows ? $rows->fetch_all() : [] as $row) {
+            $errors[] = "the page {$row[0]} is left in {$label}";
+        }
     }
 }
 foreach ($errors as $error) {

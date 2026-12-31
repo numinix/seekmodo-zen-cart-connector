@@ -15,8 +15,8 @@ function ticket_inbox_scalar($value, string $default = ''): string
 }
 
 /**
- * Operator-facing ticket actions shared by admin UI, MCP tools, and the
- * Seekmodo cloud Inbox HMAC API.
+ * Operator-facing ticket actions shared by the Seekmodo cloud inbox and
+ * MCP tools.
  */
 final class TicketInboxService
 {
@@ -24,7 +24,7 @@ final class TicketInboxService
         'list', 'get', 'poll', 'reply', 'claim', 'note',
         'resume_ai', 'resolve', 'reopen', 'archive', 'unarchive', 'presence',
         'assign', 'assignees', 'list_assignees',
-        'create', 'mail_status',
+        'create', 'open_from_session', 'mail_status', 'inbound_email',
         'shopper_list', 'shopper_get', 'shopper_reply',
     ];
 
@@ -58,7 +58,7 @@ final class TicketInboxService
     }
 
     /**
-     * Dashboard / console poll payload (near-parity with ajax=inbox_poll).
+     * Central-inbox poll payload (near-parity with the removed ajax=inbox_poll).
      *
      * @return array<string, mixed>
      */
@@ -462,6 +462,8 @@ final class TicketInboxService
                 return $this->openFromSession($payload);
             case 'mail_status':
                 return $this->mailStatus();
+            case 'inbound_email':
+                return $this->inboundEmail($chatId, $payload);
             case 'shopper_list':
                 return $this->shopperList($payload);
             case 'shopper_get':
@@ -654,6 +656,81 @@ final class TicketInboxService
             'created' => true,
             'ack_ok' => !empty($ack['ok']),
         ];
+    }
+
+    /**
+     * Append a customer reply that central Seekmodo mail received for an
+     * existing ticket. The store transcript remains the central inbox's
+     * source of truth, so the signed gateway inbound-mail path writes the
+     * message here instead of only in the ticket service. No customer or
+     * staff notice is sent from this path: the customer wrote the message,
+     * and staff are already looking at it in Seekmodo.
+     *
+     * @param array<string, mixed> $payload
+     * @return array<string, mixed>
+     */
+    public function inboundEmail(int $chatId, array $payload): array
+    {
+        $body = trim(ticket_inbox_scalar($payload['body'] ?? ''));
+        if ($body === '') {
+            throw new \InvalidArgumentException('body_required');
+        }
+        if (class_exists(EmailReplyExtractor::class)) {
+            $extracted = trim(EmailReplyExtractor::extractLatest($body));
+            if ($extracted !== '') {
+                $body = $extracted;
+            }
+        }
+        $row = ChatArchive::getById($chatId);
+        if ($row === null) {
+            throw new \InvalidArgumentException('chat_not_found');
+        }
+
+        $messageId = trim(ticket_inbox_scalar($payload['inbound_message_id'] ?? $payload['message_id'] ?? ''));
+        $messages = is_array($row['messages'] ?? null) ? $row['messages'] : [];
+        if ($messageId !== '') {
+            foreach ($messages as $message) {
+                if (is_array($message) && (string) ($message['inbound_message_id'] ?? '') === $messageId) {
+                    return ['ok' => true, 'chat_id' => $chatId, 'deduplicated' => true];
+                }
+            }
+        } else {
+            // The current central Resend webhook sends only the body. Avoid a
+            // duplicate transcript entry when its exact delivery is retried in
+            // the normal webhook retry window, without suppressing a shopper
+            // who intentionally sends the same words later.
+            $cutoff = time() - 600;
+            foreach (array_reverse($messages) as $message) {
+                if (!is_array($message)) {
+                    continue;
+                }
+                $date = strtotime((string) ($message['date'] ?? ''));
+                if (($message['role'] ?? '') === 'user'
+                    && ($message['channel'] ?? '') === 'email'
+                    && trim((string) ($message['content'] ?? '')) === $body
+                    && $date !== false
+                    && $date >= $cutoff
+                ) {
+                    return ['ok' => true, 'chat_id' => $chatId, 'deduplicated' => true];
+                }
+            }
+        }
+
+        $fromEmail = strtolower(trim(ticket_inbox_scalar($payload['from_email'] ?? $payload['customer_email'] ?? '')));
+        if ($fromEmail !== '' && !filter_var($fromEmail, FILTER_VALIDATE_EMAIL)) {
+            $fromEmail = '';
+        }
+        $meta = [
+            'channel' => 'email',
+            'from_email' => $fromEmail,
+        ];
+        if ($messageId !== '') {
+            $meta['inbound_message_id'] = substr($messageId, 0, 255);
+        }
+        if (!ChatArchive::appendInboundMessage($chatId, 'user', $body, $meta)) {
+            throw new \RuntimeException('inbound_failed');
+        }
+        return ['ok' => true, 'chat_id' => $chatId, 'status' => 'handed_off'];
     }
 
     /**

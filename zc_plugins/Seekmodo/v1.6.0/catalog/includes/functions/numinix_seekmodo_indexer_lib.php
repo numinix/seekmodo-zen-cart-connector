@@ -129,8 +129,7 @@ if (!function_exists('numinix_seekmodo_run_bulk_upsert')) {
 
         _numinix_seekmodo_indexer_log($mode, $collection, $batch, $result, $elapsedMs);
 
-        // Once per indexer run, invoke the FSM compatibility hook. In
-        // this build that hook is local-only and performs no network I/O.
+        // Once per indexer run, publish narrow endpoint/service registration metadata.
         _numinix_seekmodo_indexer_push_snapshot();
 
         if ($mode === 'shadow') {
@@ -293,29 +292,19 @@ if (!function_exists('_numinix_seekmodo_indexer_request_first_run_if_needed')) {
 
 if (!function_exists('_numinix_seekmodo_indexer_push_snapshot')) {
     /**
-     * Compatibility hook retained for older indexer paths. In the
-     * Plugins Library build the AutoPromoter method it calls is a local
-     * no-op and performs no network I/O.
+     * Compatibility hook retained for older indexer paths. It now means
+     * narrow service-endpoint registration, not a tenant settings or FSM
+     * snapshot; the registration class owns its payload hash/failure throttle.
      */
     function _numinix_seekmodo_indexer_push_snapshot(): void
     {
-        $key = numinix_seekmodo_installation_cache_key('numinix.seekmodo.indexer_push_at');
-        if (function_exists('apcu_fetch')) {
-            $last = (int) apcu_fetch($key);
-            if ($last > 0 && (time() - $last) < 300) {
-                return;
-            }
-        }
-        if (!class_exists(\Numinix\Seekmodo\AutoPromoter::class)) {
+        if (!class_exists(\Numinix\Seekmodo\ServiceEndpointRegistration::class)) {
             return;
         }
         try {
-            (new \Numinix\Seekmodo\AutoPromoter())->pushSnapshot('indexer_run');
+            \Numinix\Seekmodo\ServiceEndpointRegistration::push('indexer_run');
         } catch (\Throwable $e) {
             return;
-        }
-        if (function_exists('apcu_store')) {
-            apcu_store($key, time(), 600);
         }
     }
 }
@@ -923,6 +912,10 @@ if (!function_exists('numinix_seekmodo_record_indexer_run')) {
         }
         foreach ($writes as $key => $value) {
             try {
+                if (class_exists(\Numinix\Seekmodo\AdminApi::class)) {
+                    \Numinix\Seekmodo\AdminApi::upsertConfigValue($key, $value);
+                    continue;
+                }
                 $GLOBALS['db']->Execute(
                     'UPDATE ' . TABLE_CONFIGURATION
                     . " SET configuration_value = '" . zen_db_input($value) . "', last_modified = NOW()"
@@ -932,9 +925,18 @@ if (!function_exists('numinix_seekmodo_record_indexer_run')) {
                 // best-effort
             }
         }
-        if (class_exists(\Numinix\Seekmodo\AutoPromoter::class)) {
+        if (class_exists(\Numinix\Seekmodo\ServiceEndpointRegistration::class)) {
             try {
-                (new \Numinix\Seekmodo\AutoPromoter())->pushSnapshot('indexer_run');
+                $registrationExtra = [];
+                if ($kind === 'full_push') {
+                    $registrationExtra = [
+                        'last_full_push_at' => $now,
+                        'last_full_push_duration_s' => max(0, $durationS),
+                        'last_full_push_doc_count' => max(0, $docCount),
+                        'last_full_push_skipped_reason' => null,
+                    ];
+                }
+                \Numinix\Seekmodo\ServiceEndpointRegistration::push('indexer_run', $registrationExtra);
             } catch (\Throwable $e) {
                 // best-effort
             }

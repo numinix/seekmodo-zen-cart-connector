@@ -1,9 +1,14 @@
 # Seekmodo AI Chatbot for Zen Cart — changelog
 
-## v1.1.15 — 2026-12-29
+## v1.1.15 — 2026-12-31
+
+### Removed
+
+- The local Zen Cart Chats and Tickets admin consoles and the dashboard ticket widget are removed. Staff manage shopper conversations, live takeover, assignment, and tickets in the centralized Seekmodo inbox at `admin.seekmodo.com/inbox`. Upgrading removes the two admin menu pages and their admin-profile permissions. Support Ticket Mail remains because it configures the store mailbox that forwards customer email into that workflow.
 
 ### Fixed
 
+- The paired connector again publishes the exact encapsulated inbox endpoint, capabilities, and plugin version the centralized Seekmodo inbox needs, including stores installed in a catalog subdirectory. The registration is one-way and does not include merchant settings or server-environment inventory.
 - When a shopper has picked a vehicle, chat product search uses the same fitment filter as storefront search and rechecks returned products in the store. Direct catalog lookups, sitemap results, and linked product recommendations are checked the same way, so chat no longer offers a part made for another vehicle, including when the local catalog search is used as a fallback.
 - Chat status checks and messages once again keep the shopper's Zen Cart session alive while the chat is open, without saving over login, cart, or order changes made by another page.
 - A slow first chat answer that arrives just after login no longer sends the browser back to the pre-login session; on Zen Cart 2.1.1 and 2.2.3 it no longer empties that session's cart.
@@ -11,6 +16,7 @@
 - The MCP fee helper closes the session when no usable cart is present.
 - Answers about store policies link the store's actual policy page when the local knowledge backup answers. A link that names a retrieved page is anchored to that page instead of an invented address.
 - A correct answer that mentions contacting the store no longer counts as a chatbot failure. Policy answers no longer end with an irrelevant request to verify email or open a ticket only because the policy itself says to contact the store.
+- Support-ticket and verification email works from the encapsulated chat/inbox API endpoints when the store uses Zen Cart mail. Those endpoints run before Zen Cart loads its email-template language values; the mailer now loads them itself instead of failing before the message is sent.
 
 ## v1.1.14 — 2026-12-29
 

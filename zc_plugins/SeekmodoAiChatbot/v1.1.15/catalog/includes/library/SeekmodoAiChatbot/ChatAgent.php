@@ -3153,7 +3153,7 @@ final class ChatAgent
         // Live-notify subject still uses a short line.
         $summary = $aiSummary;
 
-        // Prefer live agent when an admin is online in admin (Chat Inbox / dashboard poll).
+        // Prefer a live agent when staff recently touched presence through the centralized Seekmodo inbox.
         // Live path does not require email verification — the agent can still claim and reply in-widget.
         // After an escalation timeout, do not immediately re-enter live handoff — offer email ticket.
         $confirmEmailTicket = !empty($arguments['confirm_email_ticket'])
@@ -3180,7 +3180,7 @@ final class ChatAgent
             return [
                 'ok' => false,
                 'error' => 'no_admin_online',
-                'message' => 'No store admin is currently online. Tell the shopper clearly that a live human agent is not available right now, and that you can open an email support ticket instead if they want. If they agree, call open_support_ticket again with the same customer_email and confirm_email_ticket=true (guests must complete email verification first). Do not pretend a live agent was notified.',
+                'message' => 'No live agent is currently online. Tell the shopper clearly that a live human agent is not available right now, and that you can open an email support ticket instead if they want. If they agree, call open_support_ticket again with the same customer_email and confirm_email_ticket=true (guests must complete email verification first). Do not pretend a live agent was notified.',
                 'can_open_email_ticket' => true,
                 'customer_email' => $customerEmail,
                 'contact_url' => $contactUrl,
@@ -3419,7 +3419,7 @@ final class ChatAgent
     }
 
     /**
-     * Admin is online in Chat Inbox — queue for live takeover instead of email ticket.
+     * Staff are online in the centralized Seekmodo inbox — queue for live takeover instead of email ticket.
      *
      * @param array<string, mixed> $meta
      * @return array<string, mixed>
@@ -3482,7 +3482,7 @@ final class ChatAgent
                 . ($chatId > 0 ? (' #' . $chatId) : '')
                 . ' — ' . $customerEmail;
             $body = "A shopper asked for a human agent in the storefront chatbot.\n\n"
-                . "An admin session is currently active — please open Chat Inbox and Claim live.\n\n"
+                . "An agent session is currently active — please open the centralized Seekmodo Inbox and claim the chat.\n\n"
                 . "Customer: {$customerName} <{$customerEmail}>\n"
                 . "Session: {$sessionId}\n"
                 . ($chatId > 0 ? "Chat ID: #{$chatId}\n" : '')
@@ -3507,7 +3507,7 @@ final class ChatAgent
         return [
             'ok' => true,
             'mode' => 'live',
-            'message' => 'A human agent has been notified in Chat Inbox. Tell the shopper an agent will join this chat shortly — they can keep typing here. Do not say a support email ticket was opened.',
+            'message' => 'A human agent has been notified in the centralized Seekmodo inbox. Tell the shopper an agent will join this chat shortly — they can keep typing here. Do not say a support email ticket was opened.',
             'customer_email' => $customerEmail,
             'chat_id' => $chatId,
             'contact_url' => $contactUrl,
@@ -3918,7 +3918,7 @@ final class ChatAgent
               . "- Do not use customer_email from chat for order ownership checks — that remains login-only. Support tickets are the exception where collecting an email is allowed.\n"
             : "- Support tickets are not configured for this store; use the Contact us link (or Contact Us page) instead.\n";
 
-        $nameGuidance = "- When the shopper clearly states their name (e.g. \"I'm Alex\", \"My name is Sam Taylor\"), call set_shopper_name with that name so store admins see it in the chat Inbox instead of Guest. Greeting them is not enough — you must call the tool.\n"
+        $nameGuidance = "- When the shopper clearly states their name (e.g. \"I'm Alex\", \"My name is Sam Taylor\"), call set_shopper_name with that name so staff see it in the centralized Seekmodo inbox instead of Guest. Greeting them is not enough — you must call the tool.\n"
             . "- Do not invent or guess a name. Only call set_shopper_name with a name they actually provided.\n";
 
         $availableToolNames = [];
@@ -5156,7 +5156,7 @@ TXT;
             'type' => 'function',
             'function' => [
                 'name' => 'set_shopper_name',
-                'description' => 'Save the shopper\'s display name on this chat so store admins see it in the Inbox (instead of Guest). Call whenever a guest (or logged-in shopper without a name on file) clearly gives their name — e.g. "I\'m Sarah", "My name is Jeff". Do not invent a name.',
+                'description' => 'Save the shopper\'s display name on this chat so staff see it in the centralized Seekmodo inbox (instead of Guest). Call whenever a guest (or logged-in shopper without a name on file) clearly gives their name — e.g. "I\'m Sarah", "My name is Jeff". Do not invent a name.',
                 'parameters' => [
                     'type' => 'object',
                     'properties' => [
@@ -5223,7 +5223,7 @@ TXT;
                 'type' => 'function',
                 'function' => [
                     'name' => 'open_support_ticket',
-                    'description' => 'Escalate when you cannot help or the shopper asks for a human. Pass customer_question in the shopper\'s words; put AI findings in ai_summary (internal). If a store admin is online (admin/dashboard), notifies them for live chat (no guest email verification). If no admin is online, returns no_admin_online — tell the shopper a live agent is unavailable and offer an email ticket; only if they agree, call again with confirm_email_ticket=true (guests must verify email first). On failure, share contact_url Markdown.',
+                    'description' => 'Escalate when you cannot help or the shopper asks for a human. Pass customer_question in the shopper\'s words; put AI findings in ai_summary (internal). If staff are online in the centralized Seekmodo inbox, notifies them for live chat (no guest email verification). If no agent is online, returns no_admin_online — tell the shopper a live agent is unavailable and offer an email ticket; only if they agree, call again with confirm_email_ticket=true (guests must verify email first). On failure, share contact_url Markdown.',
                     'parameters' => [
                         'type' => 'object',
                         'properties' => [

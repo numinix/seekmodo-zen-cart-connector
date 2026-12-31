@@ -57,11 +57,38 @@ foreach ($allFiles as $file) {
     $codeText .= "\n/* {$file} */\n" . (string) file_get_contents($file);
 }
 
+$tenantSnapshotFiles = [];
+foreach ($allFiles as $file) {
+    if (!preg_match('/\.(php|js|css|html?|json)$/i', $file)) {
+        continue;
+    }
+    if (basename($file) === 'CHANGELOG.md' || basename($file) === 'manifest.php') {
+        continue;
+    }
+    if (strpos((string) file_get_contents($file), 'tenant.snapshot') !== false) {
+        $tenantSnapshotFiles[] = $file;
+    }
+}
+boundaryCheck(
+    $tenantSnapshotFiles === ['zc_plugins/Seekmodo/v1.6.0/catalog/includes/library/Numinix/Seekmodo/ServiceEndpointRegistration.php'],
+    'tenant.snapshot is confined to the narrow service-endpoint registration class' . ($tenantSnapshotFiles ? ': ' . implode(', ', $tenantSnapshotFiles) : '')
+);
+$registration = (string) file_get_contents('zc_plugins/Seekmodo/v1.6.0/catalog/includes/library/Numinix/Seekmodo/ServiceEndpointRegistration.php');
+boundaryCheck(substr_count($registration, "'tenant.snapshot'") === 1, 'service endpoint registration uses tenant.snapshot exactly once');
+foreach ([
+    'auto_state' => 'service endpoint registration omits FSM auto_state',
+    'observed_count' => 'service endpoint registration omits promotion observation counters',
+    'EnvProbe' => 'service endpoint registration omits server environment diagnostics',
+    'AutoPromoter' => 'service endpoint registration is independent of the local FSM promoter',
+    'settings.write' => 'service endpoint registration never writes remote settings',
+] as $needle => $label) {
+    boundaryCheck(strpos($registration, $needle) === false, $label);
+}
+
 foreach ([
     'bot-check.numinix.com' => 'no dormant standalone bot-check endpoint',
     'numinix_bot_check_client.php' => 'no dormant bot-check client reference',
     'plugins/manifest.json' => 'no release-manifest polling reference',
-    'tenant.snapshot' => 'no tenant.snapshot remote settings reference',
     'fonts.googleapis.com' => 'no Google Fonts stylesheet dependency',
     'fonts.gstatic.com' => 'no Google Fonts static asset dependency',
     'ensureDashboardWidgetInclude' => 'no active dashboard core-file patch helper',

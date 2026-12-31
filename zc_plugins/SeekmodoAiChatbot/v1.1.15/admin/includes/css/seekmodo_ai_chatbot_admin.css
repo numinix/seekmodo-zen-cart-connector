@@ -2,11 +2,9 @@
 /* ==========================================================================
    Seekmodo AI Chatbot — Admin Component Library
    --------------------------------------------------------------------------
-   Single stylesheet shared by every Seekmodo AI Chatbot admin screen:
-   Chat Inbox / Chat Archive (seekmodo_ai_chatbot_chats.php), the two-pane
-   live console (ogc-console, progressively enhanced by
-   seekmodo_ai_chatbot_console.js), Settings, Support Ticket Mail, and the
-   zc158 home dashboard "Chat Inbox" widget.
+   Single stylesheet shared by the remaining Seekmodo AI Chatbot admin
+   screens: Settings and Support Ticket Mail. Staff chat and ticket
+   management live in the centralized Seekmodo inbox.
 
    Namespacing:
      .nmx-*  — generic Numinix/Seekmodo admin chrome (buttons, forms, panels,
@@ -14,13 +12,9 @@
      .ogc-*  — screens/components specific to the chat inbox / console
                ("OpenAI Gpt Chat" was the historical internal name).
 
-   Everything below is backward compatible with class names already emitted
-   by seekmodo_ai_chatbot_chats.php, seekmodo_ai_chatbot_settings.php,
-   seekmodo_ai_chatbot_mail.php and SupportTicketsDashboardWidget.php — this
-   file only *adds to* and restyles those selectors, it does not rename any
-   of them. New, previously-unstyled classes referenced by those PHP files
-   (nmx-btn-secondary, nmx-form-help, seekmodo-gate-card, ogc-toolbar-right)
-   are now defined for the first time.
+   Everything below keeps the generic .nmx-* admin chrome used by those
+   screens. Older .ogc-* inbox/console selectors remain only as inert legacy
+   styling; the local conversation pages that emitted them were removed.
    ========================================================================== */
 
 /* --------------------------------------------------------------------------

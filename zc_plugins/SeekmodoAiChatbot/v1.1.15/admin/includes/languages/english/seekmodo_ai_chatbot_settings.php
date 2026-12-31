@@ -28,7 +28,13 @@ if (!defined('TEXT_SEEKMODO_AI_CHATBOT_SETTINGS_SECTION_TOOLS')) {
     define('TEXT_SEEKMODO_AI_CHATBOT_SETTINGS_SECTION_TOOLS', 'Tools');
 }
 if (!defined('TEXT_SEEKMODO_AI_CHATBOT_SETTINGS_SECTION_INBOX')) {
-    define('TEXT_SEEKMODO_AI_CHATBOT_SETTINGS_SECTION_INBOX', 'Chat Inbox');
+    define('TEXT_SEEKMODO_AI_CHATBOT_SETTINGS_SECTION_INBOX', 'Chat Archive');
+}
+if (!defined('TEXT_SEEKMODO_AI_CHATBOT_OPEN_CENTRAL_INBOX')) {
+    define('TEXT_SEEKMODO_AI_CHATBOT_OPEN_CENTRAL_INBOX', 'Open Seekmodo Inbox');
+}
+if (!defined('TEXT_SEEKMODO_AI_CHATBOT_CENTRAL_INBOX_NOTE')) {
+    define('TEXT_SEEKMODO_AI_CHATBOT_CENTRAL_INBOX_NOTE', 'Chat and ticket management live in the centralized Seekmodo inbox. Use Seekmodo Inbox for staff replies, assignment, and ticket work.');
 }
 if (!defined('TEXT_SEEKMODO_AI_CHATBOT_SETTINGS_SECTION_POST_CHAT')) {
     define('TEXT_SEEKMODO_AI_CHATBOT_SETTINGS_SECTION_POST_CHAT', 'Post-Chat Analysis');
@@ -187,7 +193,7 @@ if (!defined('TEXT_SEEKMODO_AI_CHATBOT_POST_CHAT_JOB_BATCH_SIZE')) {
     define('TEXT_SEEKMODO_AI_CHATBOT_POST_CHAT_JOB_BATCH_SIZE', 'Analysis Jobs Per Cron Run');
 }
 if (!defined('TEXT_SEEKMODO_AI_CHATBOT_AUTO_ARCHIVE_HELP')) {
-    define('TEXT_SEEKMODO_AI_CHATBOT_AUTO_ARCHIVE_HELP', 'Soft-archives resolved chats after the configured number of days so the live inbox stays lean. Transcripts remain under Show archived and can be unarchived. Set days to 0 to disable. Requires the daily cron below (same pattern as inbound mail).');
+    define('TEXT_SEEKMODO_AI_CHATBOT_AUTO_ARCHIVE_HELP', 'Soft-archives resolved chats after the configured number of days so the centralized Seekmodo inbox stays lean. Archived transcripts remain searchable there and can be unarchived. Set days to 0 to disable. Requires the daily cron below (same pattern as inbound mail).');
 }
 if (!defined('TEXT_SEEKMODO_AI_CHATBOT_AUTO_ARCHIVE_RESOLVED_DAYS')) {
     define('TEXT_SEEKMODO_AI_CHATBOT_AUTO_ARCHIVE_RESOLVED_DAYS', 'Auto-Archive Resolved After (days)');

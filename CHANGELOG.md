@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-## v1.6.0 — 2026-12-29
+## v1.6.0 — 2026-12-31
 
 Bundles **Seekmodo AI Chatbot v1.1.15**.
 
@@ -13,9 +13,14 @@ Bundles **Seekmodo AI Chatbot v1.1.15**.
 
 ### Changed
 
+- **The centralized Seekmodo inbox can find the store's exact endpoints.** Pairing, opening Connect to Seekmodo, refreshing service status, or completing catalog sync registers only the exact inbox/index-trigger endpoint URLs, plugin versions, inbox capabilities, and catalog-push completion state with the paired tenant. This preserves catalog-in-subdirectory installs without sending merchant settings, server-environment inventory, or promotion state, and the store still never pulls remote settings.
 - **Search results pages load faster.** The store now asks Seekmodo only for the product details it uses, compressed, and keeps one connection open while a page loads. The gain is largest for searches that match more than 250 products. Results and their order are unchanged.
 - **Shadow mode no longer slows down long results.** A search that matched more than 250 products waited for every page, although only the first one is compared.
 - **The Vehicle Fitment page shows real counts.** It always showed 0 products with fitment. It now counts them in the store, with the number of vehicles.
+
+### Removed
+
+- **The chatbot's local Chats and Tickets admin consoles are removed.** Staff manage shopper conversations, live takeover, assignment, and tickets in the centralized Seekmodo inbox at `admin.seekmodo.com/inbox`. Upgrading removes those two Zen Cart admin menu pages and their admin-profile permissions, along with the old dashboard ticket widget. The Support Ticket Mail settings page remains because it configures the store mailbox that forwards customer email into the centralized workflow.
 
 ### Fixed
 
@@ -27,6 +32,7 @@ Bundles **Seekmodo AI Chatbot v1.1.15**.
 - **Restock order sync is accepted for signed-in customers.** The store sent the shorter shopper-correlation token where Seekmodo requires a separate opaque customer key, so the order batch was rejected. Guest orders still send no customer key.
 - **Policy answers link the store's actual policy page even when the local knowledge backup answers.** The backup previously carried the policy text without the page address, and the chat now corrects a wrong invented page address when the answer names that policy page.
 - **A correct answer that mentions contacting the store no longer turns into a ticket request.** The chat treated any "contact us" wording as a failure, so a policy answer could end with an irrelevant request to verify email or open a ticket.
+- **Support-ticket and verification email works from the chat API endpoints when the store uses Zen Cart mail.** Those endpoints run before Zen Cart loads its email-template language values; the mailer now loads them itself instead of failing before the message is sent.
 
 ## v1.5.7 — 2026-12-29
 

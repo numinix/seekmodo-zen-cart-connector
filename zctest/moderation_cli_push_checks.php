@@ -52,6 +52,19 @@ function zc_cli_body(array $capture): array
     return is_array($decoded) ? $decoded : [];
 }
 
+function zc_cli_config_value(mysqli $db, string $prefix, string $key): ?string
+{
+    $stmt = $db->prepare('SELECT configuration_value FROM ' . $prefix . 'configuration WHERE configuration_key = ? LIMIT 1');
+    if (!$stmt) {
+        return null;
+    }
+    $stmt->bind_param('s', $key);
+    $stmt->execute();
+    $row = $stmt->get_result()->fetch_assoc();
+    $stmt->close();
+    return is_array($row) ? (string) $row['configuration_value'] : null;
+}
+
 function zc_cli_docs(array $capture): array
 {
     $decoded = json_decode((string) ($capture['body'] ?? ''), true);
@@ -102,6 +115,16 @@ zc_cli_check(is_array($meta) && isset($meta['products']['alpha']['id']), 'modera
 if (!is_array($meta) || !isset($meta['products']['alpha']['id'])) {
     exit(1);
 }
+
+if (!defined('IS_ADMIN_FLAG')) {
+    define('IS_ADMIN_FLAG', false);
+}
+require $root . '/includes/configure.php';
+$fixtureDb = new mysqli(DB_SERVER, DB_SERVER_USERNAME, DB_SERVER_PASSWORD, DB_DATABASE);
+zc_cli_check(!$fixtureDb->connect_errno, 'fixture database connection opened for indexer state assertions');
+if ($fixtureDb->connect_errno) {
+    exit(1);
+}
 $targetIds = [];
 foreach (['alpha', 'zeta', 'beta'] as $label) {
     $targetIds[$label] = (int) ($meta['products'][$label]['id'] ?? 0);
@@ -127,6 +150,60 @@ $rows = zc_cli_read_captures($capturesPath);
 zc_cli_validate_hmac($rows, 'catalog push');
 $indexRows = zc_cli_paths($rows, '/v1/index');
 zc_cli_check($indexRows !== [], 'catalog push sent at least one /v1/index batch');
+$registrationRows = zc_cli_paths($rows, '/v1/tenant.snapshot');
+zc_cli_check($registrationRows !== [], 'catalog push published narrow service endpoint registration');
+$completedRegistration = null;
+$registrationPayloadsValid = true;
+foreach ($registrationRows as $registrationRow) {
+    $registrationBody = zc_cli_body($registrationRow);
+    $push = isset($registrationBody['push']) && is_array($registrationBody['push']) ? $registrationBody['push'] : [];
+    if ($push === []) {
+        $registrationPayloadsValid = false;
+        continue;
+    }
+    foreach ($push as $key => $value) {
+        if (!in_array($key, [
+            'inbox',
+            'index_trigger',
+            'last_full_push_at',
+            'last_full_push_duration_s',
+            'last_full_push_doc_count',
+            'last_full_push_skipped_reason',
+        ], true)) {
+            $registrationPayloadsValid = false;
+            echo 'unexpected service registration key: ' . $key . "\n";
+        }
+    }
+    $rawRegistration = json_encode($push);
+    if (!is_string($rawRegistration)
+        || strpos($rawRegistration, 'zctest-sm-secret') !== false
+        || array_key_exists('auto_state', $push)
+        || array_key_exists('observed_count', $push)
+        || array_key_exists('settings', $push)
+        || array_key_exists('env', $push)) {
+        $registrationPayloadsValid = false;
+    }
+    if (isset($push['last_full_push_at'])) {
+        $completedRegistration = $push;
+    }
+}
+zc_cli_check($registrationPayloadsValid, 'service endpoint registration payloads contain no broad settings/environment/FSM data or secrets');
+zc_cli_check(is_array($completedRegistration), 'completed catalog push republishes endpoint registration with completion metadata');
+if (is_array($completedRegistration)) {
+    zc_cli_check(
+        !array_key_exists('inbox', $completedRegistration),
+        'connector-only registration does not publish a chatbot inbox endpoint'
+    );
+    $trigger = isset($completedRegistration['index_trigger']) && is_array($completedRegistration['index_trigger']) ? $completedRegistration['index_trigger'] : [];
+    zc_cli_check(
+        strpos((string) ($trigger['url'] ?? ''), 'index.php?seekmodo_endpoint=index-trigger') !== false,
+        'service registration publishes the exact encapsulated index-trigger endpoint'
+    );
+    zc_cli_check(
+        isset($completedRegistration['last_full_push_duration_s'], $completedRegistration['last_full_push_doc_count']),
+        'service registration publishes full-push duration and document count'
+    );
+}
 $totalDocs = 0;
 $seenIds = [];
 foreach ($indexRows as $row) {
@@ -147,6 +224,12 @@ foreach ($targetIds as $label => $id) {
     zc_cli_check(isset($seenIds[$id]), "catalog push included controlled {$label} product {$id}");
 }
 zc_cli_check(zc_cli_paths($rows, '/v1/catalog.prune') !== [], 'catalog push completed its prune/reconcile call');
+$lastPushAt = zc_cli_config_value($fixtureDb, DB_PREFIX, 'NUMINIX_SEEKMODO_LAST_FULL_PUSH_AT');
+$lastPushDuration = zc_cli_config_value($fixtureDb, DB_PREFIX, 'NUMINIX_SEEKMODO_LAST_FULL_PUSH_DURATION_S');
+$lastPushDocs = zc_cli_config_value($fixtureDb, DB_PREFIX, 'NUMINIX_SEEKMODO_LAST_FULL_PUSH_DOC_COUNT');
+zc_cli_check($lastPushAt !== null && (int) $lastPushAt >= time() - 3600, 'catalog push persisted its completion timestamp locally');
+zc_cli_check($lastPushDuration !== null && is_numeric($lastPushDuration) && (int) $lastPushDuration >= 0, 'catalog push persisted its duration locally');
+zc_cli_check($lastPushDocs !== null && (int) $lastPushDocs >= 100, 'catalog push persisted its document count locally');
 if (preg_match('/docs_failed=([0-9]+)/', $catalog['output'], $m)) {
     zc_cli_check((int) $m[1] === 0, 'catalog push final summary reports zero failed docs');
 }

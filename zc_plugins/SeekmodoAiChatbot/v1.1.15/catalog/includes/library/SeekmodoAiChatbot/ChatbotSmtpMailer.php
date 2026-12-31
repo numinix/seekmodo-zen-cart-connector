@@ -69,6 +69,8 @@ final class ChatbotSmtpMailer
             return ['ok' => false, 'message_id' => '', 'error' => 'mailer_unavailable'];
         }
 
+        self::ensureEmailLanguageDefines();
+
         if (empty($block['EMAIL_TEMPLATE_FILENAME'])) {
             // zen_build_html_email_from_template() accepts a full path in this
             // block key (without the .html suffix). Using the in-plugin template
@@ -108,6 +110,65 @@ final class ChatbotSmtpMailer
             return ['ok' => false, 'message_id' => '', 'error' => 'send_failed'];
         }
         return ['ok' => true, 'message_id' => $messageId];
+    }
+
+    /**
+     * API endpoints dispatch before Zen Cart's page language loader, but
+     * zen_mail()'s template builder still expects the email-extras defines.
+     * Load the store's own language file in that context; when it is absent,
+     * fall back to the core default logo metadata so ticket mail cannot fail
+     * before the message body is even assembled.
+     */
+    private static function ensureEmailLanguageDefines(): void
+    {
+        if (self::hasEmailLogoDefines()) {
+            return;
+        }
+        if (defined('DIR_FS_CATALOG') && is_string(DIR_FS_CATALOG) && DIR_FS_CATALOG !== '') {
+            $root = rtrim(str_replace(chr(92), '/', DIR_FS_CATALOG), '/');
+            $language = 'english';
+            if (isset($_SESSION['language']) && is_string($_SESSION['language']) && preg_match('/^[A-Za-z0-9_-]+$/', $_SESSION['language']) === 1) {
+                $language = $_SESSION['language'];
+            }
+            foreach (array_values(array_unique([$language, 'english'])) as $lang) {
+                foreach (['lang.email_extras.php', 'email_extras.php'] as $filename) {
+                    $file = $root . '/includes/languages/' . $lang . '/' . $filename;
+                    if (!is_file($file)) {
+                        continue;
+                    }
+                    $define = [];
+                    include $file;
+                    if (is_array($define)) {
+                        foreach ($define as $key => $value) {
+                            if (is_string($key) && preg_match('/^[A-Z0-9_]+$/', $key) === 1 && !defined($key) && is_scalar($value)) {
+                                define($key, $value);
+                            }
+                        }
+                    }
+                    if (self::hasEmailLogoDefines()) {
+                        break 2;
+                    }
+                }
+            }
+        }
+        foreach ([
+            'EMAIL_LOGO_FILENAME' => 'header.jpg',
+            'EMAIL_LOGO_ALT_TITLE_TEXT' => '',
+            'EMAIL_LOGO_WIDTH' => '550',
+            'EMAIL_LOGO_HEIGHT' => '110',
+        ] as $key => $value) {
+            if (!defined($key)) {
+                define($key, $value);
+            }
+        }
+    }
+
+    private static function hasEmailLogoDefines(): bool
+    {
+        return defined('EMAIL_LOGO_FILENAME')
+            && defined('EMAIL_LOGO_ALT_TITLE_TEXT')
+            && defined('EMAIL_LOGO_WIDTH')
+            && defined('EMAIL_LOGO_HEIGHT');
     }
 
     private static function templateText(string $text): string

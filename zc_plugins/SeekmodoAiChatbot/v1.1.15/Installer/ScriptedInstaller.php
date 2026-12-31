@@ -278,9 +278,9 @@ class ScriptedInstaller extends ScriptedInstallBase
             'sort' => 164,
         ],
         'SEEKMODO_AI_CHATBOT_AUTO_ARCHIVE_RESOLVED_DAYS' => [
-            'title' => 'Chat Inbox: Auto-Archive Resolved After Days',
+            'title' => 'Chat Archive: Auto-Archive Resolved After Days',
             'value' => '30',
-            'description' => 'Nightly cron soft-archives resolved chats this many days after resolve (default 30). Set 0 to disable. Archived chats remain searchable under Show archived; they are not deleted.',
+            'description' => 'Nightly cron soft-archives resolved chats this many days after resolve (default 30). Set 0 to disable. Archived chats remain searchable in the centralized Seekmodo inbox; they are not deleted.',
             'sort' => 170,
         ],
     ];
@@ -289,6 +289,7 @@ class ScriptedInstaller extends ScriptedInstallBase
     {
         $groupId = $this->ensureGroup();
         $this->ensureAdminPages();
+        $this->removeCentralizedChatTicketAdminPages();
         $this->ensureChatArchiveTables();
         $this->hideGroupFromAdmin($groupId);
 
@@ -457,8 +458,6 @@ class ScriptedInstaller extends ScriptedInstallBase
     {
         $pages = [
             'seekmodoAiChatbotSettings' => ['BOX_TOOLS_SEEKMODO_AI_CHATBOT_SETTINGS', 'FILENAME_SEEKMODO_AI_CHATBOT_SETTINGS', 'tools', 520],
-            'seekmodoAiChatbotChats' => ['BOX_TOOLS_SEEKMODO_AI_CHATBOT_CHATS', 'FILENAME_SEEKMODO_AI_CHATBOT_CHATS', 'tools', 521],
-            'seekmodoAiChatbotTickets' => ['BOX_TOOLS_SEEKMODO_AI_CHATBOT_TICKETS', 'FILENAME_SEEKMODO_AI_CHATBOT_TICKETS', 'tools', 522],
             'seekmodoAiChatbotMail' => ['BOX_CONFIGURATION_SEEKMODO_AI_CHATBOT_MAIL', 'FILENAME_SEEKMODO_AI_CHATBOT_MAIL', 'configuration', 522],
         ];
         foreach ($pages as $pageKey => $meta) {
@@ -491,6 +490,40 @@ class ScriptedInstaller extends ScriptedInstallBase
                     'Y',
                     " . (int) $meta[3] . "
                  )"
+            );
+        }
+    }
+
+    /**
+     * Chat and ticket management live in the centralized Seekmodo admin/app.
+     * Remove the embedded Zen Cart inbox pages left by chatbot versions before
+     * v1.1.15, including any admin-profile permissions for them.
+     */
+    private function removeCentralizedChatTicketAdminPages(): void
+    {
+        $pages = ['seekmodoAiChatbotChats', 'seekmodoAiChatbotTickets'];
+        if (defined('TABLE_ADMIN_PAGES_TO_PROFILES')) {
+            $this->dbConn->Execute(
+                'DELETE FROM ' . TABLE_ADMIN_PAGES_TO_PROFILES . " WHERE page_key IN ('" . implode("', '", $pages) . "')"
+            );
+        }
+        if (function_exists('zen_deregister_admin_pages')) {
+            zen_deregister_admin_pages($pages);
+            return;
+        }
+        if (function_exists('zen_deregister_admin_page')) {
+            foreach ($pages as $page) {
+                zen_deregister_admin_page($page);
+            }
+            return;
+        }
+        if (!defined('TABLE_ADMIN_PAGES')) {
+            return;
+        }
+        foreach ($pages as $page) {
+            $this->dbConn->Execute(
+                "DELETE FROM " . TABLE_ADMIN_PAGES
+                . " WHERE page_key = '" . $this->dbConn->prepareInput($page) . "'"
             );
         }
     }

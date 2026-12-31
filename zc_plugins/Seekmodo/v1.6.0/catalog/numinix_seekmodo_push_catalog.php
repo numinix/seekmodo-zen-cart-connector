@@ -263,10 +263,10 @@ function _push_log(string $level, string $msg): void
 function _push_report_skipped_reason(string $reason): void
 {
     try {
-        if (!class_exists(\Numinix\Seekmodo\AutoPromoter::class)) {
+        if (!class_exists(\Numinix\Seekmodo\ServiceEndpointRegistration::class)) {
             return;
         }
-        (new \Numinix\Seekmodo\AutoPromoter())->pushSnapshot('full_push_skipped', [
+        \Numinix\Seekmodo\ServiceEndpointRegistration::push('full_push_skipped', [
             'last_full_push_skipped_reason' => $reason,
         ]);
     } catch (\Throwable $e) {

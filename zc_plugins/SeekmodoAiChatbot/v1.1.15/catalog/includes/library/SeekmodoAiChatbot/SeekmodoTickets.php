@@ -2,11 +2,10 @@
 /**
  * Seekmodo central ticketing client.
  *
- * Tickets live in Seekmodo (one queue per tenant). The Zen Cart admin proxies
- * the shared ticket UI through this class: every call is signed with the
- * chatbot's Seekmodo pairing (body-only HMAC-SHA256, same envelope as the
- * inbox API) and carries the logged-in admin as acting_agent so Seekmodo can
- * map them to a support agent by email.
+ * Tickets live in Seekmodo (one queue per tenant). Storefront chat, ticket
+ * mail, inbound email, and the HMAC inbox API use this client. Every call is
+ * signed with the chatbot's Seekmodo pairing (body-only HMAC-SHA256, same
+ * envelope as the inbox API); staff work in the centralized Seekmodo admin/app.
  */
 
 namespace SeekmodoAiChatbot;
@@ -16,7 +15,7 @@ class SeekmodoTickets
     public const DEFAULT_API_URL = 'https://seekmodo.com/api/platform/tickets_api';
 
     /**
-     * Actions the admin UI may call (least privilege).
+     * Actions the store integration may call (least privilege).
      *
      * inbound_email is reserved for the mail poller; shopper_* and csat_submit
      * belong to the storefront portal. Tenant-config and bulk actions

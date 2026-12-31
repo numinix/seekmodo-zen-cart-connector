@@ -25,8 +25,8 @@ if (!is_file($ogcBoot) && defined('DIR_FS_CATALOG')) {
 }
 require_once $ogcBoot;
 // Zen Cart 2.2 does not load an encapsulated plugin's legacy define()
-// page language files (the page fataled on undefined constants), so load this page's strings the way the chats, mail,
-// and tickets pages do. Every define in it is guarded.
+// page language files (the page fataled on undefined constants), so load this page's strings the way the mail
+// page does. Every define in it is guarded.
 seekmodo_ai_chatbot_require_admin_include('languages/english/seekmodo_ai_chatbot_settings.php');
 
 /**
@@ -306,7 +306,7 @@ function seekmodo_ai_chatbot_seed_empty_store_context(object $db): void
 }
 
 /**
- * Ensure chat history admin page + DB table exist for upgraded installs.
+ * Keep the mailbox settings page under Configuration for upgraded installs.
  */
 function seekmodo_ai_chatbot_migrate_mail_admin_page(): void
 {
@@ -324,7 +324,7 @@ function seekmodo_ai_chatbot_migrate_mail_admin_page(): void
     );
 }
 
-function seekmodo_ai_chatbot_ensure_chat_history_page(object $db): void
+function seekmodo_ai_chatbot_ensure_chat_history_table(object $db): void
 {
     $prefix = defined('DB_PREFIX') ? DB_PREFIX : '';
     $table = $prefix . 'seekmodo_ai_chatbot_chats';
@@ -379,15 +379,6 @@ function seekmodo_ai_chatbot_ensure_chat_history_page(object $db): void
 
     if (function_exists('zen_register_admin_pages')) {
         zen_register_admin_pages(
-            'seekmodoAiChatbotChats',
-            'BOX_TOOLS_SEEKMODO_AI_CHATBOT_CHATS',
-            'FILENAME_SEEKMODO_AI_CHATBOT_CHATS',
-            '',
-            'tools',
-            'Y',
-            521
-        );
-        zen_register_admin_pages(
             'seekmodoAiChatbotMail',
             'BOX_CONFIGURATION_SEEKMODO_AI_CHATBOT_MAIL',
             'FILENAME_SEEKMODO_AI_CHATBOT_MAIL',
@@ -400,17 +391,6 @@ function seekmodo_ai_chatbot_ensure_chat_history_page(object $db): void
         return;
     }
     if (function_exists('zen_register_admin_page') && function_exists('zen_page_key_exists')) {
-        if (!zen_page_key_exists('seekmodoAiChatbotChats')) {
-            zen_register_admin_page(
-                'seekmodoAiChatbotChats',
-                'BOX_TOOLS_SEEKMODO_AI_CHATBOT_CHATS',
-                'FILENAME_SEEKMODO_AI_CHATBOT_CHATS',
-                '',
-                'tools',
-                'Y',
-                521
-            );
-        }
         if (!zen_page_key_exists('seekmodoAiChatbotMail')) {
             zen_register_admin_page(
                 'seekmodoAiChatbotMail',
@@ -519,15 +499,15 @@ seekmodo_ai_chatbot_ensure_config_keys($db, [
         'sort' => 164,
     ],
     'SEEKMODO_AI_CHATBOT_AUTO_ARCHIVE_RESOLVED_DAYS' => [
-        'title' => 'Chat Inbox: Auto-Archive Resolved After Days',
+        'title' => 'Chat Archive: Auto-Archive Resolved After Days',
         'value' => '30',
-        'description' => 'Nightly cron soft-archives resolved chats this many days after resolve (default 30). Set 0 to disable. Archived chats remain searchable under Show archived; they are not deleted.',
+        'description' => 'Nightly cron soft-archives resolved chats this many days after resolve (default 30). Set 0 to disable. Archived chats remain searchable in the centralized Seekmodo inbox; they are not deleted.',
         'sort' => 170,
     ],
 ]);
 seekmodo_ai_chatbot_seed_empty_additional_rules($db);
 seekmodo_ai_chatbot_seed_empty_store_context($db);
-seekmodo_ai_chatbot_ensure_chat_history_page($db);
+seekmodo_ai_chatbot_ensure_chat_history_table($db);
 
 $action = (string) seekmodo_ai_chatbot_input_scalar($_POST, 'action', '');
 
@@ -781,9 +761,10 @@ foreach ($keys as $key) {
         $config[$key] = '';
     }
 }
-$chatsHref = zen_href_link(FILENAME_SEEKMODO_AI_CHATBOT_CHATS);
+$centralInboxUrl = function_exists('seekmodo_ai_chatbot_central_inbox_url')
+    ? seekmodo_ai_chatbot_central_inbox_url()
+    : 'https://admin.seekmodo.com/inbox';
 $mailHref = zen_href_link(defined('FILENAME_SEEKMODO_AI_CHATBOT_MAIL') ? FILENAME_SEEKMODO_AI_CHATBOT_MAIL : 'seekmodo_ai_chatbot_mail');
-$chatsLabel = defined('BOX_TOOLS_SEEKMODO_AI_CHATBOT_CHATS') ? BOX_TOOLS_SEEKMODO_AI_CHATBOT_CHATS : 'Support Tickets';
 $mailLabel = defined('BOX_CONFIGURATION_SEEKMODO_AI_CHATBOT_MAIL')
     ? BOX_CONFIGURATION_SEEKMODO_AI_CHATBOT_MAIL
     : (defined('BOX_TOOLS_SEEKMODO_AI_CHATBOT_MAIL') ? BOX_TOOLS_SEEKMODO_AI_CHATBOT_MAIL : 'Support Ticket Mail');
@@ -820,7 +801,7 @@ $cssUrl = function_exists('seekmodo_ai_chatbot_admin_asset_url')
       <?php endif; ?>
     </div>
     <div class="nmx-page-header-actions">
-      <a href="<?php echo htmlspecialchars($chatsHref, ENT_QUOTES); ?>"><?php echo htmlspecialchars($chatsLabel, ENT_QUOTES); ?></a>
+      <a href="<?php echo htmlspecialchars($centralInboxUrl, ENT_QUOTES); ?>" target="_blank" rel="noopener"><?php echo htmlspecialchars(TEXT_SEEKMODO_AI_CHATBOT_OPEN_CENTRAL_INBOX, ENT_QUOTES); ?></a>
       <a href="<?php echo htmlspecialchars($mailHref, ENT_QUOTES); ?>"><?php echo htmlspecialchars($mailLabel, ENT_QUOTES); ?></a>
     </div>
   </div>
@@ -828,6 +809,11 @@ $cssUrl = function_exists('seekmodo_ai_chatbot_admin_asset_url')
   <?php foreach ($messages as $msg): ?>
   <div class="nmx-alert nmx-alert-<?php echo htmlspecialchars($msg['type'], ENT_QUOTES); ?>"><?php echo $msg['text']; ?></div>
   <?php endforeach; ?>
+
+  <div class="nmx-alert nmx-alert-info">
+    <?php echo htmlspecialchars(TEXT_SEEKMODO_AI_CHATBOT_CENTRAL_INBOX_NOTE, ENT_QUOTES); ?>
+    <a href="<?php echo htmlspecialchars($centralInboxUrl, ENT_QUOTES); ?>" target="_blank" rel="noopener"><?php echo htmlspecialchars(TEXT_SEEKMODO_AI_CHATBOT_OPEN_CENTRAL_INBOX, ENT_QUOTES); ?></a>
+  </div>
 
   <?php
     $gate = ['ok' => false, 'reason' => 'unknown', 'message' => 'Seekmodo gate unavailable.', 'paired' => false, 'subscription' => 'unknown', 'tenant_id' => ''];

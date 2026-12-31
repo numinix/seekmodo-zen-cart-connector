@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace SeekmodoAiChatbot;
 
 /**
- * Tracks whether any admin has the Chat Inbox (or related admin UI) open recently.
+ * Tracks whether staff recently touched presence through the centralized Seekmodo inbox.
  */
 final class AdminPresence
 {

@@ -189,7 +189,7 @@ final class SeekmodoTicketPollTool extends SeekmodoTicketToolBase
 
     public function description(): string
     {
-        return 'Poll Seekmodo inbox counts and awaiting-human previews (matches admin console inbox_poll).';
+        return 'Poll Seekmodo inbox counts and awaiting-human previews for the centralized Seekmodo inbox.';
     }
 
     public function isMutating(): bool

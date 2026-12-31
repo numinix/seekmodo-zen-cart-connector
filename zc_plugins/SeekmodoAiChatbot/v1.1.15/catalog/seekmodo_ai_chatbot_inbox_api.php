@@ -5,7 +5,7 @@
  * Gateway admin.seekmodo.com proxies agent actions here. Auth matches the
  * connector envelope, plus a timestamp-covered v2 signature and replay cache.
  *
- *   POST seekmodo_ai_chatbot_inbox_api.php
+ *   POST index.php?seekmodo_ai_chatbot_endpoint=inbox-api
  *   Headers:
  *     X-Seekmodo-Tenant: <tenant_id>
  *     X-Seekmodo-Signature-V2: <hex hmac of timestamp + LF + raw body>
