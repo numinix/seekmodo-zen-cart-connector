@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-## v1.6.0 — 2026-12-29
+## v1.6.0 — 2026-12-31
 
 Bundles **Seekmodo AI Chatbot v1.1.15**.
 
@@ -13,17 +13,22 @@ Bundles **Seekmodo AI Chatbot v1.1.15**.
 
 ### Changed
 
+- **The centralized Seekmodo inbox can find the store's exact endpoints.** Pairing, opening Connect to Seekmodo, refreshing service status, or completing catalog sync registers only the exact inbox/index-trigger endpoint URLs, plugin versions, inbox capabilities, and catalog-push completion state with the paired tenant. This preserves catalog-in-subdirectory installs without sending merchant settings, server-environment inventory, or promotion state, and the store still never pulls remote settings.
 - **Search results pages load faster.** The store now asks Seekmodo only for the product details it uses, compressed, and keeps one connection open while a page loads. The gain is largest for searches that match more than 250 products. Results and their order are unchanged.
 - **Shadow mode no longer slows down long results.** A search that matched more than 250 products waited for every page, although only the first one is compared.
 - **The Vehicle Fitment page shows real counts.** It always showed 0 products with fitment. It now counts them in the store, with the number of vehicles.
 
+### Removed
+
+- **The chatbot's local Chats and Tickets admin consoles are removed.** Staff manage shopper conversations, live takeover, assignment, and tickets in the centralized Seekmodo inbox at `admin.seekmodo.com/inbox`. Upgrading removes those two Zen Cart admin menu pages and their admin-profile permissions, along with the old dashboard ticket widget. The Support Ticket Mail settings page remains because it configures the store mailbox that forwards customer email into the centralized workflow.
+
 ### Fixed
 
 - **The vehicle picker keeps overlapping year ranges distinct.** It reads the year start and end fields Seekmodo returns, so range options are selectable and choosing the longer range no longer selects the shorter one.
+- **Chat follows the vehicle the shopper picked.** When vehicle fitment is on, chat product search uses the same fitment filter as storefront search and rechecks returned products in the store. Direct product lookups, sitemap results, and linked product recommendations are checked the same way, so chat does not offer a part made for another vehicle.
 - **Chat stays connected when the shopper stays on one page.** Chat status checks and messages again keep the Zen Cart session alive, without saving over a login, cart, or order change made by another page.
 - **A slow search suggestion or first chat answer can no longer undo a login.** When its response arrives after the login response, it does not send the browser back to the pre-login session or empty that session's cart.
 - **A chat resumed after a break keeps the request's language and currency.** Support-ticket email no longer runs without them when the stored session has expired.
-- **Chat follows the vehicle the shopper picked.** When vehicle fitment is on, chat product search uses the same fitment filter as storefront search and no longer offers a part made for another vehicle.
 - **Restock order sync is accepted for signed-in customers.** The store sent the shorter shopper-correlation token where Seekmodo requires a separate opaque customer key, so the order batch was rejected. Guest orders still send no customer key.
 - **Policy answers link the store's actual policy page even when the local knowledge backup answers.** The backup previously carried the policy text without the page address, and the chat now corrects a wrong invented page address when the answer names that policy page.
 - **A correct answer that mentions contacting the store no longer turns into a ticket request.** The chat treated any "contact us" wording as a failure, so a policy answer could end with an irrelevant request to verify email or open a ticket.
@@ -200,7 +205,7 @@ Bundles **Seekmodo AI Chatbot v1.1.3**.
 
 ### Added
 
-- **Chat sees EZ-Page and define-page edits right away.** Adding, editing, deleting, or toggling the status of an EZ-Page, or saving a page in the Define Pages Editor (shipping info, privacy, conditions, page 2–4, and the other public define pages), asks Seekmodo's `knowledge.refresh` tool to re-crawl that storefront page into the store's chat knowledge, instead of waiting for the nightly sitemap crawl. A deleted page's re-crawl removes it from chat knowledge. URLs come from Zen Cart's own catalog link helpers, so SEO-URL modules apply. The request is sent after the save completes and the admin redirect is sent, and a failure is logged to the PHP error log and never blocks the save. Stores whose chat knowledge crawl is not active get a silent no-op.
+- **Chat sees EZ-Page and define-page edits right away.** Adding, editing, deleting, or toggling the status of an EZ-Page, or saving a page in the Define Pages Editor (shipping info, privacy, conditions, page 2–4, and the other public define pages), asks Seekmodo's `knowledge.refresh` tool to re-crawl that storefront page into the store's chat knowledge, instead of waiting for the nightly sitemap crawl. A deleted page's re-crawl removes it from chat knowledge. URLs come from Zen Cart's own catalog link helpers, so SEO-URL modules apply. The request is sent after the save completes and the admin redirect has been delivered (on PHP-FPM, LiteSpeed, and mod_php hosts alike), so a slow gateway never delays the save, and a failure is logged to the PHP error log and never blocks the save. Stores whose chat knowledge crawl is not active get a silent no-op.
 
 ### Changed
 

@@ -117,8 +117,8 @@ $pairCallback = (string) file_get_contents($connectorRoot . '/catalog/numinix_se
 rejectionCheck(strpos($pairCallback, "error_log('[seekmodo-pair-callback] ' .") === false, 'unauthenticated pairing verification failures are not written to the store log');
 $pairing = (string) file_get_contents($connectorRoot . '/catalog/includes/library/Numinix/Seekmodo/Pairing.php');
 rejectionCheck(strpos($pairing, 'body token must be a string') !== false, 'pairing JSON token is type-checked before use');
-$ticketsProxy = (string) file_get_contents($chatbotRoot . '/admin/seekmodo_ai_chatbot_tickets.php');
-rejectionCheck(strpos($ticketsProxy, "seekmodo_ai_chatbot_input_scalar(\$payload, 'action', '')") !== false, 'tickets admin proxy treats decoded JSON action as scalar-only');
+$inboxApi = (string) file_get_contents($chatbotRoot . '/catalog/seekmodo_ai_chatbot_inbox_api.php');
+rejectionCheck(strpos($inboxApi, 'is_scalar($actionRaw)') !== false, 'central inbox API treats decoded JSON action as scalar-only');
 
 // 4. Mode off must mean stock Zen Cart search unless Enhanced Native is an explicit opt-in.
 $adminApi = (string) file_get_contents($connectorRoot . '/catalog/includes/library/Numinix/Seekmodo/AdminApi.php');

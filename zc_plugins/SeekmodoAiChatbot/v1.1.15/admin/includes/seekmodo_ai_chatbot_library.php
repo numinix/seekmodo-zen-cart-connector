@@ -7,6 +7,17 @@
  * catalog/ tree. Prefer the highest zc_plugins version under DIR_FS_CATALOG.
  */
 
+if (!function_exists('seekmodo_ai_chatbot_central_inbox_url')) {
+    /**
+     * Centralized staff console for chats and tickets. The store keeps the
+     * transcript/mailbox integration endpoints, but staff work in Seekmodo.
+     */
+    function seekmodo_ai_chatbot_central_inbox_url(): string
+    {
+        return 'https://admin.seekmodo.com/inbox';
+    }
+}
+
 if (!function_exists('seekmodo_ai_chatbot_input_scalar')) {
     /**
      * Read one scalar request value without ever casting an array.

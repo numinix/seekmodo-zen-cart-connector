@@ -8,6 +8,12 @@ if (!defined('BOX_CONFIGURATION_SEEKMODO_AI_CHATBOT_MAIL')) {
 if (!defined('BOX_TOOLS_SEEKMODO_AI_CHATBOT_MAIL')) {
     define('BOX_TOOLS_SEEKMODO_AI_CHATBOT_MAIL', BOX_CONFIGURATION_SEEKMODO_AI_CHATBOT_MAIL);
 }
+if (!defined('TEXT_SEEKMODO_AI_CHATBOT_OPEN_CENTRAL_INBOX')) {
+    define('TEXT_SEEKMODO_AI_CHATBOT_OPEN_CENTRAL_INBOX', 'Open Seekmodo Inbox');
+}
+if (!defined('TEXT_SEEKMODO_AI_CHATBOT_CENTRAL_INBOX_NOTE')) {
+    define('TEXT_SEEKMODO_AI_CHATBOT_CENTRAL_INBOX_NOTE', 'Chat and ticket management live in the centralized Seekmodo inbox. This page only configures the store mailbox that forwards customer email there.');
+}
 define('TEXT_SEEKMODO_AI_CHATBOT_MAIL_HEADING', 'Support Ticket Mail');
 define('TEXT_SEEKMODO_AI_CHATBOT_MAIL_SUBTITLE', 'IMAP inbox for inbound replies and SMTP for sending ticket emails from the same mailbox.');
 define('TEXT_SEEKMODO_AI_CHATBOT_MAIL_TICKETS_PAIRED', 'This store is paired with Seekmodo Tickets. Support tickets and replies to customers are emailed from Seekmodo, and customers\' answers come back there, so they do not need SMTP here. If IMAP is set up, mail sent straight to this mailbox is still forwarded to Seekmodo Tickets.');

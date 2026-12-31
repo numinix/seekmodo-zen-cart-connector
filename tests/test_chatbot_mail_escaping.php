@@ -4,6 +4,23 @@ declare(strict_types=1);
 // Chat text, names, and subjects must reach core's HTML email as text only,
 // and zen_mail() must get no attachment from the mailer.
 
+$emailFixtureRoot = sys_get_temp_dir() . '/sm320_email_defines_' . getmypid();
+@mkdir($emailFixtureRoot . '/includes/languages/english', 0777, true);
+file_put_contents(
+    $emailFixtureRoot . '/includes/languages/english/lang.email_extras.php',
+    "<?php
+$" . "define = [
+    'EMAIL_LOGO_FILENAME' => 'fixture-header.jpg',
+    'EMAIL_LOGO_ALT_TITLE_TEXT' => 'Fixture Store',
+    'EMAIL_LOGO_WIDTH' => '550',
+    'EMAIL_LOGO_HEIGHT' => '110',
+];
+"
+);
+if (!defined('DIR_FS_CATALOG')) {
+    define('DIR_FS_CATALOG', $emailFixtureRoot);
+}
+
 $library = dirname(__DIR__) . '/zc_plugins/SeekmodoAiChatbot/v1.1.15/catalog/includes/library/SeekmodoAiChatbot';
 require_once $library . '/MailConfig.php';
 require_once $library . '/ChatbotSmtpMailer.php';
@@ -57,6 +74,7 @@ function send_mail(string $toName, string $subject, string $body, array $block =
 $tag = '<img src="images/a.png" alt="x" />';
 
 send_mail('Support', 'Request', "First line\nCosts \$25 & up {$tag}");
+mail_check(defined('EMAIL_LOGO_FILENAME') && EMAIL_LOGO_FILENAME === 'fixture-header.jpg', 'endpoint-context mail loads the store email-extras defines');
 mail_check(strpos($sentHtml, '<img') === false, 'message text is escaped');
 mail_check(strpos($sentHtml, "First line<br />\nCosts &#36;25 &amp; up &lt;img") !== false, 'message keeps its line breaks and characters');
 mail_check($sentAttachments === '', 'plain message passes no attachment');

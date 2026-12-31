@@ -135,8 +135,13 @@ $suggestObserver = (string) file_get_contents($tree . '/catalog/includes/classes
 scopeCheck(strpos($suggestObserver, 'InstallationScope::key($cacheKey)') !== false, 'browser-token cache is installation-scoped');
 scopeCheck(strpos($suggestObserver, 'apcu_fetch($cacheKey') !== false && strpos($suggestObserver, 'apcu_store($cacheKey') !== false, 'browser-token cache uses the scoped key variable');
 
+$serviceRegistration = (string) file_get_contents($tree . '/catalog/includes/library/Numinix/Seekmodo/ServiceEndpointRegistration.php');
+scopeCheck(substr_count($serviceRegistration, 'InstallationScope::key(self::STATE_CACHE_KEY)') === 2, 'service endpoint registration APCu/file state is installation-scoped');
+scopeCheck(strpos($serviceRegistration, 'InstallationScope::scopeHash()') !== false, 'service endpoint registration fallback filename is installation-scoped');
+scopeCheck(strpos($serviceRegistration, 'apcu_fetch(self::STATE_CACHE_KEY') === false && strpos($serviceRegistration, 'apcu_store(self::STATE_CACHE_KEY') === false, 'service endpoint registration does not use a fixed global APCu key');
+
 $proceduralExpectations = [
-    'numinix_seekmodo_indexer_lib.php' => ['numinix.seekmodo.rerank_reindex_check', 'numinix.seekmodo.indexer_push_at'],
+    'numinix_seekmodo_indexer_lib.php' => ['numinix.seekmodo.rerank_reindex_check'],
     'numinix_seekmodo_category_redirect_lib.php' => ['numinix_seekmodo_catredir:', 'numinix_seekmodo_catlist:'],
     'numinix_seekmodo_events_lib.php' => ['seekmodo_zc_atc_sp_', 'seekmodo_zc_atc_sess_', 'seekmodo_zc_atc_ip_'],
     'numinix_seekmodo_redirect_lib.php' => ['sm_redirect_rules_v1'],

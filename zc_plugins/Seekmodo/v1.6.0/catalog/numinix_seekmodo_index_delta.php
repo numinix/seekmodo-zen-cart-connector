@@ -132,9 +132,9 @@ if ($verbose) {
     );
 }
 
-if (class_exists(\Numinix\Seekmodo\AutoPromoter::class)) {
+if (class_exists(\Numinix\Seekmodo\ServiceEndpointRegistration::class)) {
     try {
-        (new \Numinix\Seekmodo\AutoPromoter())->pushSnapshot('delta_tick');
+        \Numinix\Seekmodo\ServiceEndpointRegistration::push('indexer_run');
     } catch (\Throwable $e) {
         // best-effort
     }

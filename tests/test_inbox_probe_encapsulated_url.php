@@ -45,6 +45,36 @@ $apiUrl = is_array($probe) ? (string) ($probe['api_url'] ?? '') : '';
 inbox_probe_check($apiUrl === 'https://store.example.com/index.php?seekmodo_ai_chatbot_endpoint=inbox-api', 'published inbox URL uses index.php endpoint route');
 inbox_probe_check(strpos($apiUrl, 'zc_plugins/') === false, 'published inbox URL does not expose the plugin implementation path');
 
+// In a real Zen Cart boot the enabled-plugin list is authoritative. Files
+// can exist immediately after upload before the merchant clicks install;
+// they must not make the endpoint appear live.
+$installedPlugins = ['SeekmodoAiChatbot' => ['version' => 'v1.1.1']];
+inbox_probe_check(\Numinix\Seekmodo\InboxProbe::current() === null, 'enabled older chatbot without the encapsulated dispatcher is not published');
+$installedPlugins = ['SeekmodoAiChatbot' => ['version' => 'v1.1.2']];
+$enabledProbe = \Numinix\Seekmodo\InboxProbe::current();
+inbox_probe_check(is_array($enabledProbe) && ($enabledProbe['plugin_version'] ?? '') === 'v1.1.2', 'enabled dispatcher-capable chatbot version is published');
+// Zen Cart's real boot stores PluginControl model objects, not plain arrays;
+// they expose array-style access through ArrayAccess.
+$installedPlugins = ['SeekmodoAiChatbot' => new ArrayObject(['version' => 'v1.1.2'])];
+$modelProbe = \Numinix\Seekmodo\InboxProbe::current();
+inbox_probe_check(is_array($modelProbe) && ($modelProbe['plugin_version'] ?? '') === 'v1.1.2', 'Zen Cart PluginControl model-shaped enabled row is published');
+$installedPlugins = [];
+inbox_probe_check(\Numinix\Seekmodo\InboxProbe::current() === null, 'uploaded but not installed chatbot is not published');
+unset($installedPlugins);
+
+// Keep the connector's advertised capability contract in lockstep with the
+// chatbot service it describes; the central ChatTool uses open_from_session
+// when a hosted chat failure becomes a store ticket.
+$probeReflection = new ReflectionClass(\Numinix\Seekmodo\InboxProbe::class);
+$probeCaps = $probeReflection->getConstant('CAPABILITIES');
+$serviceFile = $tree . '/../..' . '/SeekmodoAiChatbot/v1.1.15/catalog/includes/library/SeekmodoAiChatbot/TicketInboxService.php';
+if (!is_file($serviceFile)) {
+    $serviceFile = dirname(__DIR__) . '/zc_plugins/SeekmodoAiChatbot/v1.1.15/catalog/includes/library/SeekmodoAiChatbot/TicketInboxService.php';
+}
+require_once $serviceFile;
+$serviceCaps = \SeekmodoAiChatbot\TicketInboxService::CAPABILITIES;
+inbox_probe_check(is_array($probeCaps) && array_values($probeCaps) === array_values($serviceCaps), 'advertised inbox capabilities match TicketInboxService exactly');
+
 $src = file_get_contents($tree . '/catalog/includes/library/Numinix/Seekmodo/InboxProbe.php');
 inbox_probe_check(is_string($src) && strpos($src, '/catalog/seekmodo_ai_chatbot_inbox_api.php') === false, 'direct implementation-file fallback is removed');
 

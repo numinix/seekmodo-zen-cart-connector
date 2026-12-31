@@ -174,16 +174,17 @@ jobs:
           php tests/test_chatbot_privacy_minimization.php
           php tests/test_click_nonce.php
           php tests/test_forget_me_identity_contract.php
-          php tests/test_secure_markdown.php
           php tests/test_chatbot_mail_escaping.php
           php tests/test_chatbot_admin_secret_handling.php
-          php tests/test_chatbot_dashboard_widget_notifier.php
           php tests/test_chatbot_no_host_conditional_tools.php
           php tests/test_inbox_probe_encapsulated_url.php
+          php tests/test_inbox_probe_mcp_url.php
+          php tests/test_service_endpoint_registration.php
           php tests/test_chatbot_knowledge_refresh.php
           php tests/test_chatbot_mcp_inactive.php
           php tests/test_chatbot_store_knowledge.php
           php tests/test_chatbot_admin_language_loading.php
+          php tests/test_chatbot_central_inbox_migration.php
           php tests/test_release_manifest.php
           php tests/test_admin_portal_base.php
           php tests/test_vehicle_fitment.php

@@ -247,8 +247,14 @@ secret without any copy-paste.
    verifies against the public JWKS at
    `https://seekmodo.com/.well-known/jwks.json`.
 5. On success, the plugin populates `NUMINIX_SEEKMODO_TENANT_ID` and
-   `NUMINIX_SEEKMODO_SHARED_SECRET` in your Zen Cart database. The
-   page shows a green "Paired" banner.
+   `NUMINIX_SEEKMODO_SHARED_SECRET` in your Zen Cart database. It also
+   sends a narrow one-way service registration to that paired tenant:
+   the exact inbox/index-trigger endpoint URLs (including a catalog
+   subdirectory), plugin versions, inbox capabilities, and catalog-push
+   completion state. It does not send merchant settings,
+   server-environment inventory, or promotion state, and it does not
+   pull remote settings back into the store. The page shows a green
+   "Paired" banner.
 
 If anything fails, you'll see the cause inline — the most common is a
 clock skew of more than 5 minutes between your Zen Cart host and the

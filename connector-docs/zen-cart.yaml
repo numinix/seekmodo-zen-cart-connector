@@ -48,7 +48,7 @@ sections:
       - type: list
         items:
           - "<strong>Seekmodo search connector</strong> — cloud-assisted product search, typeahead, recommendations, catalog indexing, click attribution, and analytics with native-search fallback."
-          - "<strong>Seekmodo AI Chatbot</strong> — optional shopper chat, live-agent inbox, ticket mail, and merchant-controlled LLM provider configuration."
+          - "<strong>Seekmodo AI Chatbot</strong> — optional shopper chat, centralized live-agent inbox, ticket mail, and merchant-controlled LLM provider configuration."
           - "<strong>GPL v2 license text</strong> and this installation/uninstall guide."
       - type: heading
         level: 3
@@ -66,7 +66,7 @@ sections:
         level: 3
         text: Privacy and data processing
       - type: paragraph
-        text: "The plugin's purpose is to connect the store to Seekmodo. Product catalog data and shopper search queries are sent to the configured Seekmodo tenant so the service can answer and improve search. When the chatbot's store knowledge is active, Seekmodo also reads the public pages in the store's sitemap each night, so the chat can answer from them. Telemetry uses tenant-scoped pseudonymous session/IP tokens and coarse browser classes rather than raw IP addresses, raw browser strings, or PHP session ids. If you switch on VIN lookup, a VIN that a shopper enters is sent from your server to NHTSA, the US vehicle safety agency, and the answer is cached for a day. The chosen vehicle is kept in a cookie on the shopper's device for 180 days. Purchase analytics can include order and line-total values required for conversion measurement. The storefront chat widget displays a notice before a shopper sends chat content to the merchant-configured AI/provider and support systems. Merchants should disclose these processors in their store privacy policy."
+        text: "The plugin's purpose is to connect the store to Seekmodo. Product catalog data and shopper search queries are sent to the configured Seekmodo tenant so the service can answer and improve search. Pairing and catalog sync also send a narrow service registration containing the exact inbox/index-trigger endpoint URLs, plugin versions, inbox capabilities, and catalog-push completion state; the build does not send merchant settings, server-environment inventory, or promotion state, and it does not pull remote settings back into the store. When the chatbot's store knowledge is active, Seekmodo also reads the public pages in the store's sitemap each night, so the chat can answer from them. Telemetry uses tenant-scoped pseudonymous session/IP tokens and coarse browser classes rather than raw IP addresses, raw browser strings, or PHP session ids. If you switch on VIN lookup, a VIN that a shopper enters is sent from your server to NHTSA, the US vehicle safety agency, and the answer is cached for a day. The chosen vehicle is kept in a cookie on the shopper's device for 180 days. Purchase analytics can include order and line-total values required for conversion measurement. The storefront chat widget displays a notice before a shopper sends chat content to the merchant-configured AI/provider and support systems. Merchants should disclose these processors in their store privacy policy."
       - type: paragraph
         text: "A shopper-initiated forget-me request sends the current pseudonymous identities plus the legacy numeric customer identity needed to erase data written by pre-v1.3.115 releases. Ordinary search and click telemetry does not send the raw numeric customer id."
 
@@ -113,7 +113,7 @@ sections:
           - title: Start pairing
             body: "Click <strong>Pair with Seekmodo</strong>. The browser is redirected to seekmodo.com with a short-lived install token."
           - title: Approve the tenant
-            body: "Sign in, choose the tenant for this storefront, and approve the pairing. The explicit approval writes the tenant id and HMAC secret to Zen Cart and starts an initial catalog push. Pairing currently activates enforce mode so the service can be tested immediately; you can change the mode locally at any time."
+            body: "Sign in, choose the tenant for this storefront, and approve the pairing. The explicit approval writes the tenant id and HMAC secret to Zen Cart, registers the exact inbox/index-trigger service endpoints with that paired tenant, and starts an initial catalog push. Pairing currently activates enforce mode so the service can be tested immediately; you can change the mode locally at any time."
           - title: Verify pairing
             body: "Return to <strong>Tools → Connect to Seekmodo</strong>. The page should show paired credentials, authenticated gateway access, and the first index progress."
       - type: callout
@@ -186,7 +186,7 @@ sections:
         level: 3
         text: Chatbot configuration
       - type: paragraph
-        text: "Open <strong>Tools → Seekmodo AI Chatbot</strong> to configure the widget, the merchant's OpenAI/Claude/Deepseek credentials, knowledge-base path, support address, ticket mail, and local launcher appearance. API keys are stored in Zen Cart configuration and are not displayed back as plain values in admin pages."
+        text: "Open <strong>Tools → Seekmodo AI Chatbot</strong> to configure the widget, the merchant's OpenAI/Claude/Deepseek credentials, knowledge-base path, support address, and local launcher appearance. Staff chat and ticket management live in the centralized Seekmodo inbox at <code>admin.seekmodo.com/inbox</code>; the store admin no longer includes local Chats or Tickets conversation consoles. The Support Ticket Mail page remains only for the store mailbox that forwards customer email into that workflow. API keys are stored in Zen Cart configuration and are not displayed back as plain values in admin pages."
 
   usage:
     title: Usage
@@ -196,7 +196,7 @@ sections:
         level: 3
         text: Catalog indexing
       - type: paragraph
-        text: "After pairing, the connector starts an initial full catalog push. Seekmodo can subsequently invoke the signed encapsulated endpoint <code>index.php?seekmodo_endpoint=index-trigger</code> for scheduled full or delta indexing. The endpoint requires the tenant HMAC signature and a fresh timestamp. The plugin never writes system cron entries."
+        text: "After pairing, the connector starts an initial full catalog push and registers the store's exact encapsulated service endpoints. Seekmodo can subsequently invoke the signed encapsulated endpoint <code>index.php?seekmodo_endpoint=index-trigger</code> for scheduled full or delta indexing. The endpoint requires the tenant HMAC signature and a fresh timestamp. The plugin never writes system cron entries."
       - type: paragraph
         text: "If you prefer your own scheduler, create cron entries yourself after installation. Run commands from the catalog root and adjust the versioned path after each plugin upgrade:"
       - type: code
@@ -223,7 +223,7 @@ sections:
         items:
           - "Enable the widget only after pairing and configuring an LLM provider or hosted-chat entitlement."
           - "The widget displays a privacy notice before the shopper's first message."
-          - "Chat transcripts are stored in the store database for merchant administration. Hosted mirror/analysis features are optional service behavior and are disabled or fail closed when the store is unpaired/unentitled."
+          - "Chat transcripts are stored in the store database and power the centralized Seekmodo inbox through the signed inbox API. Hosted mirror/analysis features are optional service behavior and are disabled or fail closed when the store is unpaired/unentitled."
           - "Optional maintenance commands are plugin-local CLI scripts under <code>zc_plugins/SeekmodoAiChatbot/v1.1.15/tools/</code>; they refuse direct web execution."
 
   upgrade:
@@ -240,7 +240,7 @@ sections:
           - title: Copy the new version onto the store
             body: "Unzip the package and copy the new versioned directories into the store's <code>zc_plugins</code> directory, then open <strong>Modules → Plugin Manager</strong> and use the normal upgrade action for Seekmodo and then Seekmodo AI Chatbot when both are installed. Managed git/rsync deployments may instead explicitly enable <code>NUMINIX_SEEKMODO_AUTO_ACTIVATE</code>; then already-local versions are activated through the same scripted installer without any download or background self-update. The first v1.4.1 rollout still requires one manual Plugin Manager upgrade because older active versions do not contain the activator. Managed deploys must keep the currently active version tree alongside the new tree until activation completes."
           - title: Let legacy cleanup run
-            body: "Upgrades from pre-v1.3.115 remove marker-verified legacy endpoint copies, email-template copies, dashboard core edits, cron files, and .well-known artifacts created by old installers. Merchant-replaced or unknown files are left untouched. Upgrading the chatbot from a version before v1.1.6 also clears the verified mark and customer link from existing chats, except tickets opened by email."
+            body: "Upgrades from pre-v1.3.115 remove marker-verified legacy endpoint copies, email-template copies, dashboard core edits, cron files, and .well-known artifacts created by old installers. Merchant-replaced or unknown files are left untouched. Upgrading the chatbot from a version before v1.1.6 also clears the verified mark and customer link from existing chats, except tickets opened by email. Upgrading to v1.1.15 removes the local Chats/Tickets admin page registrations and their admin-profile permissions; staff use the centralized Seekmodo inbox instead."
           - title: Review local settings and cron
             body: "Because endpoints are now encapsulated, review any custom cron or rewrite rules you created manually. Replace old catalog-root script paths with the plugin-local paths shown in the Usage section or use the signed Seekmodo index trigger."
       - type: heading

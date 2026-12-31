@@ -16,10 +16,10 @@
 require 'includes/application_top.php';
 
 use Numinix\Seekmodo\AdminApi;
-use Numinix\Seekmodo\AutoPromoter;
 use Numinix\Seekmodo\Client;
 use Numinix\Seekmodo\EnvProbe;
 use Numinix\Seekmodo\Pairing;
+use Numinix\Seekmodo\ServiceEndpointRegistration;
 
 if (!defined('IS_ADMIN_FLAG') || !IS_ADMIN_FLAG) {
     die('Illegal Access');
@@ -35,6 +35,18 @@ if (!class_exists(AdminApi::class)) {
 
 $tenantId = defined('NUMINIX_SEEKMODO_TENANT_ID') ? (string)NUMINIX_SEEKMODO_TENANT_ID : '';
 $isPaired = (bool)preg_match('~^[a-z0-9][a-z0-9_\-]{1,63}$~', $tenantId);
+
+// Opening the store's own integration admin is a merchant-initiated repair
+// point for already-paired stores. Keep the automatic call short and let the
+// registration class's installation-scoped payload/failure throttle prevent
+// repeated network work.
+if ($isPaired && class_exists(ServiceEndpointRegistration::class)) {
+    try {
+        ServiceEndpointRegistration::push('admin_connect_open', [], false, 1500);
+    } catch (\Throwable $e) {
+        // Best-effort; the Connect page must render even when the gateway is down.
+    }
+}
 
 function _seekmodo_check_csrf(?string $token = null): bool
 {

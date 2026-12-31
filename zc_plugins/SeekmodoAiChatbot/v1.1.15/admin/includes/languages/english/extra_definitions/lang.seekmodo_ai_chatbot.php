@@ -10,8 +10,6 @@
 
 $define = [
     'BOX_TOOLS_SEEKMODO_AI_CHATBOT_SETTINGS' => 'Seekmodo AI Chatbot',
-    'BOX_TOOLS_SEEKMODO_AI_CHATBOT_CHATS' => 'Seekmodo Chat',
-    'BOX_TOOLS_SEEKMODO_AI_CHATBOT_TICKETS' => 'Seekmodo Tickets',
     'BOX_CONFIGURATION_SEEKMODO_AI_CHATBOT_MAIL' => 'Support Ticket Mail',
     'BOX_TOOLS_SEEKMODO_AI_CHATBOT_MAIL' => 'Support Ticket Mail',
 ];

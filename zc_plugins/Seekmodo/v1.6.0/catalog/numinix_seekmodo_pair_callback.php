@@ -60,6 +60,7 @@ require $applicationTopPath;
 }
 
 use Numinix\Seekmodo\Pairing;
+use Numinix\Seekmodo\ServiceEndpointRegistration;
 
 // v1.3.24 — Zen Cart 1.5.7 / file-only installs often boot application_top
 // without merging zc_plugins auto_loaders. Load catalog init explicitly so
@@ -146,6 +147,27 @@ try {
     $activation['errors'][] = $e->getMessage();
 }
 
+
+// Pairing is merchant-initiated service setup. Publish the narrow endpoint
+// registration immediately because Zen Cart cannot redefine the just-written
+// credential constants during this request; the initial catalog push and later
+// index runs refresh the same metadata without broad settings/environment data.
+$serviceRegistration = ['attempted' => false, 'accepted' => false];
+try {
+    if (class_exists(ServiceEndpointRegistration::class)) {
+        $serviceRegistration['attempted'] = true;
+        $serviceRegistration['accepted'] = ServiceEndpointRegistration::push(
+            'pairing',
+            [],
+            true,
+            1500,
+            $claims
+        );
+    }
+} catch (\Throwable $e) {
+    $serviceRegistration['error'] = 'registration_failed';
+}
+
 http_response_code(200);
 echo json_encode([
     'ok' => true,
@@ -155,4 +177,5 @@ echo json_encode([
     // marketing-site /connect page can show "Search live in 1-2
     // minutes" with a confidence indicator. Not load-bearing.
     'activation' => $activation,
+    'service_registration' => $serviceRegistration,
 ]);

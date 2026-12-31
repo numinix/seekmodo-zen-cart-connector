@@ -14,9 +14,10 @@ require_once __DIR__ . '/InstallationScope.php';
  * HMAC-SHA256 of the raw body with the tenant shared secret). The store
  * then forks the full push or the delta indexer in the background.
  *
- * Plugins Library trust boundary: this build does not publish tenant
+ * Plugins Library trust boundary: this build does not publish broad tenant
  * snapshots or accept remote settings. Endpoint metadata is built locally
- * only; merchants can also use the admin push action or local cron.
+ * and may be registered one-way with the paired service; merchants can also
+ * use the admin push action or local cron.
  *
  * PHP 7.4-compatible.
  */
@@ -41,8 +42,8 @@ final class IndexTrigger
      * Local capability description for the signed trigger endpoint, or
      * null when Seekmodo must not trigger pushes on this host (a staging
      * or preview copy that cannot index, no https catalog URL, or the
-     * encapsulated endpoint is not deployed). This value is not transmitted
-     * automatically in the Plugins Library build.
+     * encapsulated endpoint is not deployed). This value is transmitted only
+     * as part of the narrow endpoint registration payload.
      *
      * @return array{url: string, actions: string[], plugin_version: string}|null
      */

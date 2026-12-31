@@ -311,7 +311,9 @@ $hasImapPass = seekmodo_ai_chatbot_mail_cfg('SEEKMODO_AI_CHATBOT_MAIL_IMAP_PASSW
 $hasSmtpPass = seekmodo_ai_chatbot_mail_cfg('SEEKMODO_AI_CHATBOT_MAIL_SMTP_PASSWORD') !== '';
 
 $settingsHref = zen_href_link(FILENAME_SEEKMODO_AI_CHATBOT_SETTINGS);
-$chatsHref = zen_href_link(FILENAME_SEEKMODO_AI_CHATBOT_CHATS);
+$centralInboxUrl = function_exists('seekmodo_ai_chatbot_central_inbox_url')
+    ? seekmodo_ai_chatbot_central_inbox_url()
+    : 'https://admin.seekmodo.com/inbox';
 $cssUrl = function_exists('seekmodo_ai_chatbot_admin_asset_url')
     ? seekmodo_ai_chatbot_admin_asset_url('includes/css/seekmodo_ai_chatbot_admin.css')
     : 'includes/css/seekmodo_ai_chatbot_admin.css';
@@ -351,7 +353,7 @@ $smtpFields = [
       <p class="nmx-page-header-subtitle"><?php echo htmlspecialchars(TEXT_SEEKMODO_AI_CHATBOT_MAIL_SUBTITLE, ENT_QUOTES); ?></p>
     </div>
     <div class="nmx-page-header-actions">
-      <a href="<?php echo htmlspecialchars($chatsHref, ENT_QUOTES); ?>"><?php echo htmlspecialchars(BOX_TOOLS_SEEKMODO_AI_CHATBOT_CHATS, ENT_QUOTES); ?></a>
+      <a href="<?php echo htmlspecialchars($centralInboxUrl, ENT_QUOTES); ?>" target="_blank" rel="noopener"><?php echo htmlspecialchars(TEXT_SEEKMODO_AI_CHATBOT_OPEN_CENTRAL_INBOX, ENT_QUOTES); ?></a>
       <a href="<?php echo htmlspecialchars($settingsHref, ENT_QUOTES); ?>"><?php echo htmlspecialchars(BOX_TOOLS_SEEKMODO_AI_CHATBOT_SETTINGS, ENT_QUOTES); ?></a>
     </div>
   </div>
@@ -361,6 +363,11 @@ $smtpFields = [
     <?php echo !empty($msg['html']) ? $msg['text'] : htmlspecialchars((string) $msg['text'], ENT_QUOTES, 'UTF-8'); ?>
   </div>
   <?php endforeach; ?>
+
+  <div class="nmx-alert nmx-alert-info">
+    <?php echo htmlspecialchars(TEXT_SEEKMODO_AI_CHATBOT_CENTRAL_INBOX_NOTE, ENT_QUOTES); ?>
+    <a href="<?php echo htmlspecialchars($centralInboxUrl, ENT_QUOTES); ?>" target="_blank" rel="noopener"><?php echo htmlspecialchars(TEXT_SEEKMODO_AI_CHATBOT_OPEN_CENTRAL_INBOX, ENT_QUOTES); ?></a>
+  </div>
 
   <?php if (SeekmodoTickets::isPaired()): ?>
   <div class="nmx-alert nmx-alert-info">

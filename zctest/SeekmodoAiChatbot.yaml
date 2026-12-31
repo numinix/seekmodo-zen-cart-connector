@@ -36,10 +36,6 @@ pages:
   admin:
     - name: chatbot_settings
       path: /index.php?cmd=seekmodo_ai_chatbot_settings
-    - name: chatbot_chats
-      path: /index.php?cmd=seekmodo_ai_chatbot_chats
-    - name: chatbot_tickets
-      path: /index.php?cmd=seekmodo_ai_chatbot_tickets
     - name: chatbot_mail
       path: /index.php?cmd=seekmodo_ai_chatbot_mail
     - name: define_pages_editor
@@ -84,6 +80,21 @@ custom_tests:
   - name: knowledge-refresh-admin-flow
     script: zctest/knowledge_refresh_admin_flow.py
     timeout_seconds: 420
+  # The connector-only contract must not publish an inbox endpoint. This
+  # chatbot cell installs the connector dependency too, so its catalog push
+  # proves the exact narrow endpoint-registration payload central Seekmodo
+  # consumes.
+  - name: service-registration-flow
+    executor: remote_php
+    script: zctest/service_registration_flow.php
+    timeout_seconds: 300
+  # v1.1.15 centralization: the signed inbox API used by the centralized
+  # Seekmodo staff inbox must authenticate, reject replays, and perform the
+  # staff ticket lifecycle without any local Chats/Tickets console.
+  - name: central-inbox-flow
+    executor: remote_php
+    script: zctest/central_inbox_flow.php
+    timeout_seconds: 180
   # v1.4.0 rejection: a typed email address must not be verified or linked to
   # a customer, and the upgrade must clear chats older versions marked.
   - name: chat-identity-flow
@@ -109,6 +120,9 @@ custom_tests:
     script: zctest/chat_settings_flow.py
     timeout_seconds: 300
 noise_allowlist:
+  - path_regex: '^logs/numinix_seekmodo\.log$'
+    contains: '"msg":"indexer_batch","mode":"enforce","collection":"t_zctest-sm_products"'
+    reason: service-registration-flow intentionally runs the connector catalog indexer; indexer_batch is the connector's deliberate per-batch operational observation row, not a PHP warning or visitor-written log entry.
   - path_regex: '^logs/myDEBUG-adm-[^/]+\.log$'
     contains: '/zc_plugins/SeekmodoAiChatbot/v1.1.1/filenames.php on line '
     reason: the released v1.1.1 that the upgrade test starts from defines two constants twice. Its folder is gone before the new version is checked.

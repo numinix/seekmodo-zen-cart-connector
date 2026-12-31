@@ -794,7 +794,21 @@ final class AdminApi
                 ];
 
             case 'snapshot_refresh':
-                return ['ok' => true, 'message' => 'Local connector configuration reloaded.'];
+                $registered = null;
+                if ($isPaired && class_exists(ServiceEndpointRegistration::class)) {
+                    try {
+                        $registered = ServiceEndpointRegistration::push('admin_refresh', [], true);
+                    } catch (\Throwable $e) {
+                        $registered = false;
+                    }
+                }
+                $message = 'Local connector configuration reloaded.';
+                if ($registered === true) {
+                    $message .= ' Seekmodo service endpoint registration was refreshed.';
+                } elseif ($registered === false) {
+                    $message .= ' Seekmodo service endpoint registration could not be refreshed; it will retry automatically.';
+                }
+                return ['ok' => true, 'message' => $message, 'service_registration' => $registered];
 
             case 'analytics':
                 $window = isset($payload['window']) && in_array($payload['window'], ['7d', '30d', '90d'], true)
