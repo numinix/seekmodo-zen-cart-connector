@@ -475,8 +475,10 @@ final class NuminixSeekmodoSuggestObserver extends base
 
     function say(text) { message.textContent = text || ''; message.hidden = !text; }
     function yearValue(item) {
-      var start = Number(item.value || 0);
-      var end = Number(item.year_end || 0);
+      var label = String(item.value || '');
+      var match = label.match(/^(\d{4})(?:-(\d{4}))?$/);
+      var start = Number(item.year_start || (match ? match[1] : item.value) || 0);
+      var end = Number(item.year_end || (match && match[2] ? match[2] : 0));
       return end > start ? String(start) + '-' + String(end) : String(start);
     }
     function fill(select, items, label, rangeValues) {

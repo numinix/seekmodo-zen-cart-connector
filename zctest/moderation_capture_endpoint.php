@@ -481,8 +481,8 @@ if ($path === '/v1/vehicles.picker.options') {
     if ($year === 0) {
         zctest_sm_json([
             'years' => [
-                ['value' => 2007, 'label' => '2007-2008', 'type' => 'range', 'year_end' => 2008],
-                ['value' => 2007, 'label' => '2007-2012', 'type' => 'range', 'year_end' => 2012],
+                ['value' => '2007-2008', 'label' => '2007-2008', 'type' => 'range', 'year_start' => 2007, 'year_end' => 2008],
+                ['value' => '2007-2012', 'label' => '2007-2012', 'type' => 'range', 'year_start' => 2007, 'year_end' => 2012],
             ],
             'makes' => [],
             'models' => [],

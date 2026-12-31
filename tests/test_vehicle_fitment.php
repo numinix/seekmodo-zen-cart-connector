@@ -323,7 +323,9 @@ $head = static function (): string {
     (new NuminixSeekmodoSuggestObserver())->update($page, 'NOTIFY_HTML_HEAD_END');
     return (string) ob_get_clean();
 };
-check(true, str_contains($head(), 'Remove vehicle'), 'suggestions off: picker shown');
+$pickerHead = $head();
+check(true, str_contains($pickerHead, 'Remove vehicle'), 'suggestions off: picker shown');
+check(true, str_contains($pickerHead, 'item.year_start'), 'picker reads the gateway range-start field');
 $fitment = ['enabled' => false];
 check('', $head(), 'suggestions and fitment off: nothing printed');
 
