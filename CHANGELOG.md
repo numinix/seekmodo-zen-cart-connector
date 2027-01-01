@@ -32,7 +32,7 @@ Bundles **Seekmodo AI Chatbot v1.1.15**.
 - **Restock order sync is accepted for signed-in customers.** The store sent the shorter shopper-correlation token where Seekmodo requires a separate opaque customer key, so the order batch was rejected. Guest orders still send no customer key.
 - **Policy answers link the store's actual policy page even when the local knowledge backup answers.** The backup previously carried the policy text without the page address, and the chat now corrects a wrong invented page address when the answer names that policy page.
 - **A correct answer that mentions contacting the store no longer turns into a ticket request.** The chat treated any "contact us" wording as a failure, so a policy answer could end with an irrelevant request to verify email or open a ticket.
-- **Support-ticket and verification email works from the chat API endpoints when the store uses Zen Cart mail.** Those endpoints run before Zen Cart loads its email-template language values; the mailer now loads them itself instead of failing before the message is sent.
+- **Support-ticket and verification email works from the chat and central-inbox API endpoints when the store uses Zen Cart mail.** Those endpoints now run after Zen Cart has loaded the language and template values core mail needs, instead of failing before the message is sent.
 
 ## v1.5.7 — 2026-12-29
 

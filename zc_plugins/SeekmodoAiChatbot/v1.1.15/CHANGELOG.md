@@ -16,7 +16,7 @@
 - The MCP fee helper closes the session when no usable cart is present.
 - Answers about store policies link the store's actual policy page when the local knowledge backup answers. A link that names a retrieved page is anchored to that page instead of an invented address.
 - A correct answer that mentions contacting the store no longer counts as a chatbot failure. Policy answers no longer end with an irrelevant request to verify email or open a ticket only because the policy itself says to contact the store.
-- Support-ticket and verification email works from the encapsulated chat/inbox API endpoints when the store uses Zen Cart mail. Those endpoints run before Zen Cart loads its email-template language values; the mailer now loads them itself instead of failing before the message is sent.
+- Support-ticket and verification email works from the encapsulated chat/inbox API endpoints when the store uses Zen Cart mail. Those endpoints now run after Zen Cart has loaded the language and template values core mail needs, instead of failing before the message is sent.
 
 ## v1.1.14 — 2026-12-29
 

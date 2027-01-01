@@ -113,11 +113,11 @@ final class ChatbotSmtpMailer
     }
 
     /**
-     * API endpoints dispatch before Zen Cart's page language loader, but
-     * zen_mail()'s template builder still expects the email-extras defines.
-     * Load the store's own language file in that context; when it is absent,
-     * fall back to the core default logo metadata so ticket mail cannot fail
-     * before the message body is even assembled.
+     * zen_mail()'s template builder expects the email-extras defines even in
+     * endpoint and CLI contexts where they were not part of the page language
+     * boot. Load the store's own language file in that context; when it is
+     * absent, fall back to the core default logo metadata so ticket mail
+     * cannot fail before the message body is even assembled.
      */
     private static function ensureEmailLanguageDefines(): void
     {

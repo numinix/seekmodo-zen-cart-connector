@@ -2,7 +2,7 @@
 /**
  * Seekmodo AI Chatbot auto-loader configuration.
  */
-$autoLoadConfig[91][] = [
+$autoLoadConfig[179][] = [
     'autoType' => 'init_script',
     'loadFile' => 'init_seekmodo_ai_chatbot_endpoints.php',
 ];
