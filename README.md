@@ -25,12 +25,12 @@ Seekmodo is a service connector: after explicit merchant pairing, product catalo
 
 | Component | Supported versions |
 |---|---|
-| Seekmodo search connector | Zen Cart 2.1.0 and 2.1.1 (PHP 8.2–8.3), 2.2.1 and 2.2.2 (PHP 8.2–8.5), 2.2.3 (PHP 8.2–8.6) |
-| Seekmodo AI Chatbot | Zen Cart 2.1.0 and 2.1.1 (PHP 8.2–8.3), 2.2.1 and 2.2.2 (PHP 8.2–8.5), 2.2.3 (PHP 8.2–8.6) |
+| Seekmodo search connector | Zen Cart 2.1.0 and 2.1.1 (PHP 8.3), 2.2.1 and 2.2.2 (PHP 8.3–8.5), 2.2.3 (PHP 8.3–8.6) |
+| Seekmodo AI Chatbot | Zen Cart 2.1.0 and 2.1.1 (PHP 8.3), 2.2.1 and 2.2.2 (PHP 8.3–8.5), 2.2.3 (PHP 8.3–8.6) |
 | PHP extensions | `curl`, `openssl`, `mysqli`, `sodium`; APCu/OPcache recommended |
 | Service | A paired Seekmodo tenant; cloud features require an active service plan |
 
-The declared versions are the ones each release passes on the Numinix Zen Cart plugin testbed. Zen Cart 1.5.7, 1.5.8, and 2.0.x are no longer declared because the testbed does not cover them.
+The declared versions are the ones each release passes on the Numinix Zen Cart plugin testbed. The PHP ranges are the officially supported combinations that remain in PHP security support at release time. Zen Cart 1.5.7, 1.5.8, and 2.0.x are no longer declared because the testbed does not cover them.
 
 ## Install
 
