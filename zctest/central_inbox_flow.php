@@ -137,6 +137,25 @@ foreach (($mail['json'] ?: []) as $key => $value) {
 }
 central_check($mail['status'] === 200 && ($mail['json']['ok'] ?? false) === true && $forbiddenMailKeys === [], 'mail status succeeds without mailbox secrets', implode(',', $forbiddenMailKeys) . ' ' . central_error($mail));
 
+$create = central_call([
+    'action' => 'create',
+    'from_email' => 'zctest-central-create@example.invalid',
+    'from_name' => 'ZCTest Central Create',
+    'subject' => 'ZCTest central create evidence',
+    'body' => 'Central inbox create action evidence.',
+], $tenant, $secret, $endpoint, $context);
+$createdChatId = (int) ($create['json']['chat_id'] ?? 0);
+central_check($create['status'] === 200 && ($create['json']['ok'] ?? false) === true && $createdChatId > 0, 'central email-ticket create action reaches the core mail bootstrap', central_error($create));
+if ($createdChatId > 0) {
+    $table = DB_PREFIX . 'seekmodo_ai_chatbot_chats';
+    $stmt = $db->prepare("DELETE FROM `{$table}` WHERE chat_id = ?");
+    if ($stmt) {
+        $stmt->bind_param('i', $createdChatId);
+        $stmt->execute();
+        $stmt->close();
+    }
+}
+
 $runPart = preg_replace('/[^A-Za-z0-9_-]/', '', (string) ($context['run_id'] ?? 'run'));
 $sessionId = 'zctest-central-' . substr($runPart !== '' ? $runPart : bin2hex(random_bytes(4)), 0, 40);
 $open = central_call([

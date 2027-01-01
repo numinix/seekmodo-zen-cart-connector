@@ -2,8 +2,11 @@
 /**
  * Encapsulated public endpoints for Seekmodo AI Chatbot.
  *
- * Runs before init_sanitize.php and dispatches index.php requests without
- * copying endpoint files into the catalog root.
+ * Runs at autoload breakpoint 179 after sessions/database/catalog boot,
+ * init_sanitize.php, language/template initialization, currencies, customer
+ * authorization, and cart handling, but before init_header.php and normal
+ * page rendering. It dispatches index.php requests without copying endpoint
+ * files into the catalog root.
  */
 if (!defined('IS_ADMIN_FLAG') || IS_ADMIN_FLAG) {
     return;

@@ -1,37 +1,43 @@
 <?php
 /**
  * Regression: encapsulated endpoint dispatch must happen after the core
- * catalog bootstrap needed by price/template helpers.
+ * catalog bootstrap needed by price/template helpers and core mail rendering.
  *
  * Codex/PR review found that dispatching at breakpoint 95 exited before
  * init_languages.php and init_templates.php (breakpoint 110). The suggest
  * price-hydration route calls zen_get_products_display_price(), which reads
  * those language/template constants for free/call-for-price products and
- * could therefore 500. Breakpoint 179 keeps endpoint requests out of page
- * rendering while giving them the same dependencies the legacy root files
- * had after requiring application_top.php.
+ * could therefore 500. The bundled chatbot's central-inbox endpoint can send
+ * through zen_mail(); before the same bootstrap, core mail rendering lacks
+ * the DATE_FORMAT constants, CHARSET, and the language session keys.
+ * Breakpoint 179 keeps endpoint requests out of page rendering while giving them the same
+ * dependencies the legacy root files had after requiring application_top.php.
  *
  *     php tests/test_encapsulated_endpoint_bootstrap_order.php
  */
 declare(strict_types=1);
 
 $repoRoot = dirname(__DIR__);
-$base = $repoRoot . DIRECTORY_SEPARATOR . 'zc_plugins' . DIRECTORY_SEPARATOR . 'Seekmodo';
-$best = null;
-$bestParts = [-1, -1, -1];
-foreach (glob($base . DIRECTORY_SEPARATOR . 'v*', GLOB_ONLYDIR) ?: [] as $dir) {
-    $name = basename($dir);
-    if (!preg_match('/^v(\d+)\.(\d+)\.(\d+)$/', $name, $m)) {
-        continue;
+$latestTree = static function (string $base): ?string {
+    $best = null;
+    $bestParts = [-1, -1, -1];
+    foreach (glob($base . DIRECTORY_SEPARATOR . 'v*', GLOB_ONLYDIR) ?: [] as $dir) {
+        $name = basename($dir);
+        if (!preg_match('/^v(\d+)\.(\d+)\.(\d+)$/', $name, $m)) {
+            continue;
+        }
+        $parts = [(int) $m[1], (int) $m[2], (int) $m[3]];
+        if ($parts > $bestParts) {
+            $bestParts = $parts;
+            $best = $dir;
+        }
     }
-    $parts = [(int) $m[1], (int) $m[2], (int) $m[3]];
-    if ($parts > $bestParts) {
-        $bestParts = $parts;
-        $best = $dir;
-    }
-}
-if (!is_string($best)) {
-    fwrite(STDERR, "FAIL: no zc_plugins/Seekmodo/v* tree\n");
+    return is_string($best) ? $best : null;
+};
+$best = $latestTree($repoRoot . DIRECTORY_SEPARATOR . 'zc_plugins' . DIRECTORY_SEPARATOR . 'Seekmodo');
+$bestChatbot = $latestTree($repoRoot . DIRECTORY_SEPARATOR . 'zc_plugins' . DIRECTORY_SEPARATOR . 'SeekmodoAiChatbot');
+if (!is_string($best) || !is_string($bestChatbot)) {
+    fwrite(STDERR, "FAIL: no zc_plugins/Seekmodo/v* or zc_plugins/SeekmodoAiChatbot/v* tree\n");
     exit(1);
 }
 
@@ -48,7 +54,7 @@ $assert = static function (bool $ok, string $label) use (&$errors, &$passed): vo
 };
 
 $ver = basename($best);
-echo "Using {$ver}\n";
+echo "Using {$ver} + " . basename($bestChatbot) . "\n";
 
 $autoloader = $best . '/catalog/includes/auto_loaders/config.numinix_seekmodo.php';
 $autoloadSrc = is_file($autoloader) ? (string) file_get_contents($autoloader) : '';
@@ -65,6 +71,31 @@ $assert(
 $assert(
     preg_match('/\$autoLoadConfig\[95\]\[\]\s*=\s*\[\s*\'autoType\'\s*=>\s*\'init_script\',\s*\'loadFile\'\s*=>\s*\'init_numinix_seekmodo_endpoints\.php\'/s', $autoloadSrc) !== 1,
     'endpoint dispatcher no longer exits at pre-language breakpoint 95'
+);
+
+$chatbotAutoloader = $bestChatbot . '/catalog/includes/auto_loaders/config.seekmodo_ai_chatbot.php';
+$chatbotAutoloadSrc = is_file($chatbotAutoloader) ? (string) file_get_contents($chatbotAutoloader) : '';
+$assert($chatbotAutoloadSrc !== '', 'chatbot autoloader config present');
+$assert(
+    preg_match('/\$autoLoadConfig\[179\]\[\]\s*=\s*\[\s*\'autoType\'\s*=>\s*\'init_script\',\s*\'loadFile\'\s*=>\s*\'init_seekmodo_ai_chatbot_endpoints\.php\'/s', $chatbotAutoloadSrc) === 1,
+    'chatbot endpoint dispatcher registered at post-bootstrap breakpoint 179'
+);
+$assert(
+    preg_match('/\$autoLoadConfig\[(?:91|95)\]\[\]\s*=\s*\[\s*\'autoType\'\s*=>\s*\'init_script\',\s*\'loadFile\'\s*=>\s*\'init_seekmodo_ai_chatbot_endpoints\.php\'/s', $chatbotAutoloadSrc) !== 1,
+    'chatbot endpoint dispatcher no longer exits before language/template bootstrap'
+);
+
+$chatbotDispatcher = $bestChatbot . '/catalog/includes/init_includes/init_seekmodo_ai_chatbot_endpoints.php';
+$chatbotDispatcherSrc = is_file($chatbotDispatcher) ? (string) file_get_contents($chatbotDispatcher) : '';
+$assert($chatbotDispatcherSrc !== '', 'chatbot endpoint dispatcher present');
+$assert(
+    strpos($chatbotDispatcherSrc, 'language/template initialization') !== false
+        && strpos($chatbotDispatcherSrc, 'init_header.php') !== false,
+    'chatbot dispatcher contract documents language/template + pre-header ordering'
+);
+$assert(
+    strpos($chatbotDispatcherSrc, "'inbox-api'") !== false,
+    'chatbot dispatcher still routes the central inbox endpoint'
 );
 
 $presanitize = $best . '/catalog/includes/init_includes/init_numinix_seekmodo_endpoint_presanitize.php';
